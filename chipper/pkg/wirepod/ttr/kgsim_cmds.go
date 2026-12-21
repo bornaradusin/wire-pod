@@ -452,10 +452,14 @@ func DoGetImage(msgs []openai.ChatCompletionMessage, param string, robot *vector
 		Role: openai.ChatMessageRoleUser,
 		MultiContent: []openai.ChatMessagePart{
 			{
+				Type: openai.ChatMessagePartTypeText,
+				Text: "This is the photo you just took with your camera. Describe what you see, in character.",
+			},
+			{
 				Type: openai.ChatMessagePartTypeImageURL,
 				ImageURL: &openai.ChatMessageImageURL{
 					URL:    fmt.Sprintf("data:image/jpeg;base64,%s", reqBase64),
-					Detail: openai.ImageURLDetailLow,
+					Detail: openai.ImageURLDetailHigh,
 				},
 			},
 		},

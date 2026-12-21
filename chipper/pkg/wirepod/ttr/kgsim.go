@@ -436,7 +436,9 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 			}
 			logger.Println(respSlice[numInResp])
 			acts := GetActionsFromString(respSlice[numInResp])
-			nChat[len(nChat)-1].Content = fullRespText
+			// what he has said so far (fullRespText is only the unfinished tail, often empty,
+			// and an empty assistant message makes the AI server reject the photo request)
+			nChat[len(nChat)-1].Content = strings.Join(respSlice[:numInResp+1], " ")
 			disconnect = PerformActions(nChat, acts, robot, stopStop)
 			if disconnect {
 				break
