@@ -41,3 +41,25 @@ window.addEventListener("load", () => {
   const choice = document.getElementById("speech" + saved);
   if (choice) choice.checked = true;
 });
+
+// WallyOS smoother animations (60 fps), off by default. The robot can't report it, so the page remembers the last choice made here.
+function setFps60(on) {
+  const status = document.querySelector("#fps60Status small");
+  fetch("/api-sdk/fps60?serial=" + esn + "&enable=" + on, { method: "POST" })
+    .then((r) => r.text())
+    .then((t) => {
+      if (t == "success") {
+        localStorage.setItem("fps60-" + esn, on ? "on" : "off");
+        status.textContent = (on ? "On" : "Off") + ". Applies after he restarts.";
+      } else {
+        status.textContent = "Couldn't set it: " + t;
+      }
+    })
+    .catch(() => (status.textContent = "Couldn't reach wire-pod."));
+}
+
+window.addEventListener("load", () => {
+  const on = localStorage.getItem("fps60-" + esn) == "on";
+  const choice = document.getElementById(on ? "fps60on" : "fps60off");
+  if (choice) choice.checked = true;
+});

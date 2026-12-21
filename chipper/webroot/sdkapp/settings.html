@@ -30,6 +30,8 @@
               class="fa-solid fa-id-card" id="icon-name" name="icon"></i><br />Name</a></div>
         <div class="main-nav-child"><a href="#" onclick="showSection('section-volume'); return false;"><i
               class="fa-solid fa-volume-high" id="icon-volume" name="icon"></i><br />Volume</a></div>
+        <div class="main-nav-child"><a href="#" onclick="showSection('section-fps'); return false;"><i
+              class="fa-solid fa-film" id="icon-fps" name="icon"></i><br />Animations</a></div>
         <div class="main-nav-child"><a href="#" onclick="showSection('section-eyes'); return false;"><i
               class="fa-solid fa-eye" id="icon-eyes" name="icon"></i><br />Eye Color</a></div>
         <div class="main-nav-child"><a href="#" onclick="showSection('section-face'); return false;"><i
@@ -130,6 +132,22 @@
           </div>
         </div>
         <div id="speechVolumeStatus" class="center"><small>Speaking needs WallyOS 1.1.0 or later.</small></div>
+        <hr>
+      </div>
+
+      <div id="section-fps" class="toggleable-section" style="display:none;">
+        <h2 class="center">Smoother animations (60 fps)</h2>
+        <hr class="small-hr">
+        <p class="center">Uses more power and gets warmer. Turn it off if he gets too warm.</p>
+        <div style="text-align: left;" class="center">
+          <label>
+            <input type="radio" name="fps60" id="fps60off" value="Off" onclick="setFps60(false)">Off<br>
+          </label>
+          <label>
+            <input type="radio" name="fps60" id="fps60on" value="On" onclick="setFps60(true)">On<br>
+          </label>
+        </div>
+        <div id="fps60Status" class="center"><small>Applies after he restarts. Needs WallyOS 1.2.0 or later.</small></div>
         <hr>
       </div>
 

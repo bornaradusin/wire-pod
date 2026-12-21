@@ -409,6 +409,25 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		fmt.Fprintf(w, "success")
 		return
+	case r.URL.Path == "/api-sdk/fps60":
+		// WallyOS: smoother animations (60 fps) on or off; the robot applies it after a restart
+		param := "off"
+		if r.FormValue("enable") == "true" {
+			param = "on"
+		}
+		_, err := robot.Conn.AppIntent(
+			ctx,
+			&vectorpb.AppIntentRequest{
+				Intent: "intent_wally_fps60",
+				Param:  param,
+			},
+		)
+		if err != nil {
+			fmt.Fprint(w, err.Error())
+			return
+		}
+		fmt.Fprintf(w, "success")
+		return
 	case r.URL.Path == "/api-sdk/add_face":
 		name := r.FormValue("name")
 		_, err := robot.Conn.AppIntent(
