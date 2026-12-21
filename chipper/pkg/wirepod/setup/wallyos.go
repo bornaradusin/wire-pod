@@ -124,8 +124,13 @@ func serveWallyOSOTA(w http.ResponseWriter, r *http.Request) {
 }
 
 func dialRobot(ip string, key []byte) (*ssh.Client, error) {
-	if net.ParseIP(ip) == nil {
+	parsed := net.ParseIP(ip)
+	if parsed == nil {
 		return nil, errors.New("invalid IP address")
+	}
+	// robots are on the local network: never SSH out to the internet from here
+	if !(parsed.IsPrivate() || parsed.IsLinkLocalUnicast()) {
+		return nil, errors.New("the robot's address must be on your local network")
 	}
 	signer, err := sshSigner(key)
 	if err != nil {
