@@ -1,1 +1,4 @@
 * text=auto
+
+# our README stays ours when merging the official wire-pod
+README.md merge=ours

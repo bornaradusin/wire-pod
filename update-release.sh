@@ -1,17 +1,17 @@
 #!/bin/bash
-# Updates this wire-pod to the latest Wally build: the source from GitHub plus the prebuilt
+# Updates this wire-pod to the latest release: the source from GitHub plus the prebuilt
 # chipper-whisper for this machine. If wire-pod does not come back up, it rolls back.
-# Run as root from anywhere: /root/wire-pod/wally/update.sh   (--force reinstalls the latest)
+# Run as root from anywhere: /root/wire-pod/update-release.sh   (--force reinstalls the latest)
 set -euo pipefail
 REPO=bornaradusin/wire-pod
-DIR=$(cd "$(dirname "$0")/.." && pwd)
-STATE="$DIR/.git/wally-release"
+DIR=$(cd "$(dirname "$0")" && pwd)
+STATE="$DIR/.git/wirepod-release"
 cd "$DIR"
 
 case "$(uname -m)" in
   x86_64) ARCH=amd64 ;;
   aarch64) ARCH=arm64 ;;
-  *) echo "No Wally build for $(uname -m)"; exit 1 ;;
+  *) echo "No build for $(uname -m)"; exit 1 ;;
 esac
 
 TAG=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')

@@ -1,19 +1,19 @@
-name: Wally build
+name: Build
 
 # Builds chipper-whisper (wire-pod with Whisper speech-to-text) for x86-64 and 64-bit ARM
-# and publishes it as a GitHub release that wally/update.sh installs.
+# and publishes it as a GitHub release that update-release.sh installs.
 on:
   workflow_dispatch:
   workflow_call:
   push:
     branches: [main]
-    paths: ['chipper/**', 'wally/**', '.github/workflows/wally-build.yml']
+    paths: ['chipper/**', 'update-release.sh', '.github/workflows/build.yml']
 
 permissions:
   contents: write
 
 concurrency:
-  group: wally-build
+  group: build
   cancel-in-progress: false
 
 jobs:
@@ -64,6 +64,6 @@ jobs:
         run: |
           cd out && sha256sum chipper-whisper-linux-* > SHA256SUMS && cd ..
           sha=$(git rev-parse HEAD)
-          tag="wally-$(date -u +%Y%m%d-%H%M)-${sha::7}"
+          tag="wirepod-$(date -u +%Y%m%d-%H%M)-${sha::7}"
           gh release create "$tag" out/* --target "$sha" --title "$tag" \
-            --notes "wire-pod with Whisper speech-to-text, built from ${sha::7}. Install or update with wally/update.sh (see wally/README.md)."
+            --notes "wire-pod with Whisper speech-to-text, built from ${sha::7}. Install or update with update-release.sh (see README)."

@@ -27,6 +27,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config merge.ours.driver true   # keeps our README (see .gitattributes)
           git remote add upstream https://github.com/kercre123/wire-pod
           git fetch -q upstream main
           if git merge-base --is-ancestor upstream/main HEAD; then
@@ -48,4 +49,4 @@ jobs:
   build:
     needs: sync
     if: needs.sync.outputs.changed == 'true'
-    uses: ./.github/workflows/wally-build.yml
+    uses: ./.github/workflows/build.yml
