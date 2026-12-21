@@ -26,7 +26,8 @@ curl -fsSL -o "$TMP/SHA256SUMS" "https://github.com/$REPO/releases/download/$TAG
 (cd "$TMP" && grep " $BIN\$" SHA256SUMS | sha256sum -c --quiet -)
 
 PREV=$(git rev-parse HEAD)
-git fetch -q origin tag "$TAG"
+# --force: a same-named tag from the official wire-pod (v1.1.0 ...) must not block ours
+git fetch -q --force origin "refs/tags/$TAG:refs/tags/$TAG"
 git merge -q --ff-only "$TAG"
 [ -f chipper/chipper-whisper ] && cp -p chipper/chipper-whisper "$TMP/chipper-whisper.prev"
 install -m 755 "$TMP/$BIN" chipper/chipper-whisper
