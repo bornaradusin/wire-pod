@@ -390,10 +390,10 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "success")
 		return
 	case r.URL.Path == "/api-sdk/speech_volume":
-		// WallyOS: the loudness of his voice only, 1 to 10 (other sounds keep the main volume)
+		// WallyOS: the loudness of his voice only, 0 (mute) to 10 (other sounds keep the main volume)
 		level, err := strconv.Atoi(r.FormValue("level"))
-		if err != nil || level < 1 || level > 10 {
-			fmt.Fprint(w, "level must be 1 to 10")
+		if err != nil || level < 0 || level > 10 {
+			fmt.Fprint(w, "level must be 0 to 10")
 			return
 		}
 		_, err = robot.Conn.AppIntent(
