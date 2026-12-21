@@ -62,8 +62,8 @@ if [[ ${STT_SERVICE} == "leopard" ]]; then
         "${GO}" run -tags $GOTAGS -ldflags="${GOLDFLAGS}" cmd/experimental/houndify/main.go
     fi
     elif [[ ${STT_SERVICE} == "whisper" ]]; then
-    if [[ -f ./chipper ]]; then
-        ./chipper
+    if [[ -f ./chipper-whisper ]]; then
+        ./chipper-whisper
     else
         "${GO}" run -tags $GOTAGS -ldflags="${GOLDFLAGS}" cmd/experimental/whisper/main.go
     fi

@@ -108,7 +108,7 @@ func BytesToIntVAD(stream opus.OggStream, data []byte, die bool, isOpus bool) []
 // Uses VAD to detect when the user stops speaking
 func (req *SpeechRequest) DetectEndOfSpeech() (bool, bool) {
 	// changes InactiveFrames and ActiveFrames in req
-	inactiveNumMax := 23
+	inactiveNumMax := 60 // was 23 (0.23 s of silence ended listening); 0.6 s
 	for _, chunk := range SplitVAD(req.LastAudioChunk) {
 		active, err := req.VADInst.Process(16000, chunk)
 		if err != nil {
@@ -122,7 +122,7 @@ func (req *SpeechRequest) DetectEndOfSpeech() (bool, bool) {
 		} else {
 			req.InactiveFrames = req.InactiveFrames + 1
 		}
-		if req.InactiveFrames >= inactiveNumMax && req.ActiveFrames > 18 {
+		if req.InactiveFrames >= inactiveNumMax && req.ActiveFrames > 30 { // was 18: 0.3 s of voice before it can end
 			logger.Println("(Bot " + req.Device + ") End of speech detected.")
 			return true, true
 		}

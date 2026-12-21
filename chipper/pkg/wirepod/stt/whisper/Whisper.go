@@ -100,7 +100,10 @@ func buildVocabPrompt() string {
 }
 
 func makeOpenAIReq(in []byte) string {
-	url := "https://api.openai.com/v1/audio/transcriptions"
+	url := os.Getenv("WHISPER_URL")
+	if url == "" {
+		url = "https://api.openai.com/v1/audio/transcriptions"
+	}
 
 	buf := new(bytes.Buffer)
 	w := multipart.NewWriter(buf)
