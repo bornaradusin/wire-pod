@@ -1,6 +1,7 @@
 package wirepod_ttr
 
 import (
+	"regexp"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -173,10 +174,13 @@ func CreatePrompt(origPrompt string, model string, isKG bool) string {
 	return prompt
 }
 
+var commandLeftover = regexp.MustCompile(`\{+[^{}]*\}*|[A-Za-z]*\s*\|\|\s*[A-Za-z]*|[{}|]`)
+
 func GetActionsFromString(input string) []RobotAction {
 	var actions []RobotAction
 	addText := func(text string) {
-		text = strings.TrimSpace(strings.ReplaceAll(text, "}}", ""))
+		// never speak command leftovers (a cut-off or malformed {{command||param}}): drop them and any stray braces or pipes
+		text = strings.TrimSpace(commandLeftover.ReplaceAllString(text, " "))
 		if text != "" {
 			actions = append(actions, RobotAction{
 				Action:    ActionSayText,
