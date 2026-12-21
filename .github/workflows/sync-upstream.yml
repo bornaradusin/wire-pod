@@ -1,0 +1,51 @@
+name: Sync with wire-pod
+
+# Every Monday: merge the latest kercre123/wire-pod into main, then build a new release.
+# If the merge needs a hand, it opens an issue instead and changes nothing.
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.merge.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/kercre123/wire-pod
+          git fetch -q upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date with wire-pod."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          report() {
+            title="wire-pod update needs a hand merge"
+            if [ -z "$(gh issue list --state open --search "in:title $title" --json number -q '.[].number')" ]; then
+              gh issue create --title "$title" --body "$1 Upstream is at $(git rev-parse --short upstream/main). Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            fi
+            exit 1
+          }
+          git merge --no-edit upstream/main || { git merge --abort; report "Merging the latest wire-pod into main has conflicts."; }
+          git push origin HEAD:main || report "The merge worked but could not be pushed (it may change workflow files)."
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: sync
+    if: needs.sync.outputs.changed == 'true'
+    uses: ./.github/workflows/wally-build.yml
