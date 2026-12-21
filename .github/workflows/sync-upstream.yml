@@ -1,6 +1,7 @@
 name: Sync with wire-pod
 
-# Every Monday: merge the latest kercre123/wire-pod into main, then build a new release.
+# Every Monday: merge the latest kercre123/wire-pod into main, raise the patch version with
+# release-notes/<new version>.md listing what came from wire-pod, then build and release it.
 # If the merge needs a hand, it opens an issue instead and changes nothing.
 on:
   schedule:
@@ -42,7 +43,29 @@ jobs:
             fi
             exit 1
           }
+          # what wire-pod changed, one line per commit, without merge commits; #123 points at wire-pod's PR,
+          # and @names lose the @ so nobody is notified
+          changes=$(git log --no-merges --reverse --format=%s HEAD..upstream/main \
+            | { grep -v -i -E '^(merge|update readme|readme)' || true; } \
+            | sed -E 's/(^|[^A-Za-z0-9\/])#([0-9]+)/\1kercre123\/wire-pod#\2/g; s/@([A-Za-z0-9-]+)/\1/g; s/[[:space:]]+$//' | awk 'NF && !seen[$0]++')
           git merge --no-edit upstream/main || { git merge --abort; report "Merging the latest wire-pod into main has conflicts."; }
+          last=$(ls release-notes | sed -n 's/^\([0-9]*\.[0-9]*\.[0-9]*\)\.md$/\1/p' | sort -V | tail -1)
+          version="${last%.*}.$(( ${last##*.} + 1 ))"
+          {
+            echo "wire-pod $version is **updated from upstream wire-pod**: the latest changes from the official [wire-pod](https://github.com/kercre123/wire-pod), with everything this build adds kept as it was."
+            echo
+            echo "### Install"
+            echo
+            echo "- **Update**: run \`./update-release.sh\` in your wire-pod folder, or let a weekly timer run it. It checks the download, restarts wire-pod, and goes back to the version before by itself if wire-pod doesn't start."
+            echo "- **New install**: see the [guide](https://github.com/bornaradusin/wire-pod/wiki#install)."
+            echo
+            echo "### Changed"
+            echo
+            echo "- **Updated from upstream wire-pod** (up to [kercre123/wire-pod@$(git rev-parse --short upstream/main)](https://github.com/kercre123/wire-pod/commit/$(git rev-parse upstream/main)))."
+            if [ -n "$changes" ]; then printf '%s\n' "$changes" | sed 's/^/- /'; fi
+          } > "release-notes/$version.md"
+          git add "release-notes/$version.md"
+          git commit -q -m "wire-pod $version: updated from upstream wire-pod"
           git push origin HEAD:main || report "The merge worked but could not be pushed (it may change workflow files)."
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
