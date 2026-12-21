@@ -78,39 +78,70 @@
         <h2 class="center">Volume</h2>
         <hr class="small-hr">
         <div id="currentVolume" class="center"></div>
-        <div style="text-align: left;" class="center">
-          <label>
-            <input type="radio" name="vol" id="Mute" value="Mute" onclick="sendForm('/api-sdk/volume?volume=0')">Mute
-          </label>
-          <label>
-            <input type="radio" name="vol" id="Low" value="Low" onclick="sendForm('/api-sdk/volume?volume=1')">Low
-          </label>
-          <label>
-            <input type="radio" name="vol" id="Medium Low" value="Medium Low"
-              onclick="sendForm('/api-sdk/volume?volume=2')">Medium Low
-          </label>
-          <label>
-            <input type="radio" name="vol" id="Medium" value="Medium"
-              onclick="sendForm('/api-sdk/volume?volume=3')">Medium
-          </label>
-          <label>
-            <input type="radio" name="vol" id="Medium High" value="Medium High"
-              onclick="sendForm('/api-sdk/volume?volume=4')">Medium High
-          </label>
-          <label>
-            <input type="radio" name="vol" id="High" value="High" onclick="sendForm('/api-sdk/volume?volume=5')">High
-          </label>
+        <div style="display: flex; justify-content: center; gap: 48px; flex-wrap: wrap;">
+          <div>
+            <h3 class="center" style="margin-bottom: 4px;">Sounds</h3>
+            <div style="text-align: left;" class="center">
+            <label>
+              <input type="radio" name="vol" id="Mute" value="Mute" onclick="sendForm('/api-sdk/volume?volume=0')">Mute
+            </label>
+            <label>
+              <input type="radio" name="vol" id="Low" value="Low" onclick="sendForm('/api-sdk/volume?volume=1')">Low
+            </label>
+            <label>
+              <input type="radio" name="vol" id="Medium Low" value="Medium Low"
+                onclick="sendForm('/api-sdk/volume?volume=2')">Medium Low
+            </label>
+            <label>
+              <input type="radio" name="vol" id="Medium" value="Medium"
+                onclick="sendForm('/api-sdk/volume?volume=3')">Medium
+            </label>
+            <label>
+              <input type="radio" name="vol" id="Medium High" value="Medium High"
+                onclick="sendForm('/api-sdk/volume?volume=4')">Medium High
+            </label>
+            <label>
+              <input type="radio" name="vol" id="High" value="High" onclick="sendForm('/api-sdk/volume?volume=5')">High
+            </label>
+          </div>
+          </div>
+          <div>
+            <h3 class="center" style="margin-bottom: 4px;">Speaking</h3>
+            <div style="text-align: left;" class="center">
+            <label>
+              <input type="radio" name="speechvol" id="speech1" value="1" onclick="setSpeechVolume(1)">1 (quietest)
+            </label>
+            <label>
+              <input type="radio" name="speechvol" id="speech2" value="2" onclick="setSpeechVolume(2)">2
+            </label>
+            <label>
+              <input type="radio" name="speechvol" id="speech3" value="3" onclick="setSpeechVolume(3)">3
+            </label>
+            <label>
+              <input type="radio" name="speechvol" id="speech4" value="4" onclick="setSpeechVolume(4)">4
+            </label>
+            <label>
+              <input type="radio" name="speechvol" id="speech5" value="5" onclick="setSpeechVolume(5)">5
+            </label>
+            <label>
+              <input type="radio" name="speechvol" id="speech6" value="6" onclick="setSpeechVolume(6)">6
+            </label>
+            <label>
+              <input type="radio" name="speechvol" id="speech7" value="7" onclick="setSpeechVolume(7)">7
+            </label>
+            <label>
+              <input type="radio" name="speechvol" id="speech8" value="8" onclick="setSpeechVolume(8)">8
+            </label>
+            <label>
+              <input type="radio" name="speechvol" id="speech9" value="9" onclick="setSpeechVolume(9)">9
+            </label>
+            <label>
+              <input type="radio" name="speechvol" id="speech10" value="10" onclick="setSpeechVolume(10)">10 (loudest)
+            </label>
+            </div>
+          </div>
         </div>
-        <br>
-        <h3 class="center" style="margin-bottom: 0px;">Speaking volume</h3>
-        <div class="center"><small>WallyOS only: his voice when he talks or answers, separate from the volume above.</small></div>
-        <div class="center">
-          <input type="range" id="speechVolume" min="1" max="10" step="1" value="8"
-            oninput="document.getElementById('speechVolumeValue').textContent = this.value"
-            onchange="setSpeechVolume(this.value)">
-          <span id="speechVolumeValue">8</span> / 10
-        </div>
-        <div id="speechVolumeStatus" class="center"><small></small></div>
+        <div id="speechVolumeStatus" class="center"><small>Speaking needs WallyOS 1.1.0 or later.</small></div>
         <hr>
       </div>
 

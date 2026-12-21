@@ -17,7 +17,7 @@ function updateColor(id) {
   }
 }
 
-// WallyOS speaking volume (1-10). The robot can't report it, so the page remembers the last level set here.
+// WallyOS speaking volume (1-10). The robot can't report it, so the page remembers the last level set here (8 by default).
 function setSpeechVolume(level) {
   const status = document.querySelector("#speechVolumeStatus small");
   fetch("/api-sdk/speech_volume?serial=" + esn + "&level=" + level, { method: "POST" })
@@ -34,10 +34,7 @@ function setSpeechVolume(level) {
 }
 
 window.addEventListener("load", () => {
-  const saved = localStorage.getItem("speechVolume-" + esn);
-  const slider = document.getElementById("speechVolume");
-  if (saved && slider) {
-    slider.value = saved;
-    document.getElementById("speechVolumeValue").textContent = saved;
-  }
+  const saved = localStorage.getItem("speechVolume-" + esn) || "8";
+  const choice = document.getElementById("speech" + saved);
+  if (choice) choice.checked = true;
 });
