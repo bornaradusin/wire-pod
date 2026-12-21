@@ -312,10 +312,10 @@ function makeBotChip(bot) {
   return { chip, face, name, statusText, face_url: "" };
 }
 
-// Battery: Vector has no fuel gauge, only its battery voltage and charging state. The voltage sags
-// while motors run and rises on the charger, so the level is only worked out off the charger, from
-// the median of the last readings, on a Li-ion curve for Vector's cell (about 4.1 V full, 3.6 V empty).
-const batteryPollMs = 60000;
+// Battery: Vector has no fuel gauge, only its battery voltage and charging state. Each reading is
+// shown as it is (it dips while motors run and rises on the charger), on a Li-ion curve for Vector's
+// cell (about 4.1 V full, 3.6 V empty).
+const batteryPollMs = 10000;
 const batteryCurve = [[3.6, 0], [3.7, 20], [3.8, 40], [3.9, 60], [4.0, 80], [4.1, 100]];
 
 function batteryPercent(volts) {
@@ -342,14 +342,10 @@ async function updateBattery(c, esn) {
     }
     const b = JSON.parse(text);
     const volts = b.battery_volts || 0;
-    if (b.is_on_charger_platform) {
-      c.readings = [];
-      c.battery = b.is_charging ? "charging" : "charged";
-    } else if (volts > 0) {
-      c.readings = (c.readings || []).concat([volts]).slice(-5);
-      const sorted = c.readings.slice().sort();
-      const median = sorted[Math.floor(sorted.length / 2)];
-      c.battery = (b.battery_level === 1 ? "battery low, " : "battery ") + "about " + batteryPercent(median) + "%";
+    if (volts > 0) {
+      const level = batteryPercent(volts) + "% (" + volts.toFixed(2) + " V)";
+      c.battery = b.is_on_charger_platform ? (b.is_charging ? "charging, " : "charged, ") + level
+                                           : (b.battery_level === 1 ? "battery low, " : "battery ") + level;
     }
     c.batteryTitle = "Battery: " + volts.toFixed(2) + " V" + (b.is_on_charger_platform ? (b.is_charging ? ", charging" : ", on the charger") : "");
   } catch (error) {
