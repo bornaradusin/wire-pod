@@ -100,6 +100,8 @@ func removeEmojis(input string) string {
 	return result
 }
 
+var visionQuestion = regexp.MustCompile(`\b(do|can) you see\b|\bsee (this|that|me|it)\b|\blook(ing)? at (this|that|me|it)\b|\bhave a look\b|\bholding\b|\bin front of you\b|\bwhat (is|'s) (this|that)\b|\bwhat colou?r is (this|that|it)\b|\bhow many\b.*\b(here|see|holding)\b|\bwho is (this|that)\b`)
+
 func CreateAIReq(transcribedText, esn string, gpt3tryagain, isKG bool) openai.ChatCompletionRequest {
 	defaultPrompt := "You are a helpful, animated robot called Vector. Keep the response concise yet informative."
 
@@ -132,14 +134,22 @@ func CreateAIReq(transcribedText, esn string, gpt3tryagain, isKG bool) openai.Ch
 	smsg.Content = CreatePrompt(smsg.Content, model, isKG)
 
 	nChat = append(nChat, smsg)
-	if vars.Config().Knowledge.SaveChat {
+	// a question about what he sees always needs a new photo: without the chat history the AI can't
+	// answer from an earlier photo's description, and the note makes it take the photo
+	userText := transcribedText
+	vision := vars.Config().Knowledge.CommandsEnable && visionQuestion.MatchString(strings.ToLower(transcribedText))
+	if vision {
+		logger.Println("Vision question: new photo, no chat history")
+		userText += " (Take a new photo for this: reply only Let me have a look {{getImage||front}})"
+	}
+	if vars.Config().Knowledge.SaveChat && !vision {
 		rchat := vars.GetRememberedChat(esn)
 		logger.Println("Using remembered chats, length of " + fmt.Sprint(len(rchat.Chats)) + " messages")
 		nChat = append(nChat, rchat.Chats...)
 	}
 	nChat = append(nChat, openai.ChatCompletionMessage{
 		Role:    openai.ChatMessageRoleUser,
-		Content: transcribedText,
+		Content: userText,
 	})
 
 	aireq := openai.ChatCompletionRequest{
