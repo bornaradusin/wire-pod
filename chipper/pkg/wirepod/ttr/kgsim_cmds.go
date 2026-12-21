@@ -106,21 +106,21 @@ type LLMCommand struct {
 var ValidLLMCommands []LLMCommand = []LLMCommand{
 	{
 		Command:         "playAnimationWI",
-		Description:     "Plays an animation on the robot without interrupting speech. This should be used FAR more than the playAnimation command. This is great for storytelling and making any normal response animated. Don't put two of these right next to each other. Use this MANY times. The param choices are the only choices you have. You can't create any.",
+		Description:     "Animation that plays while you keep talking. Your main way to show emotion.",
 		ParamChoices:    "happy, veryHappy, sad, verySad, angry, frustrated, dartingEyes, confused, thinking, celebrate, love",
 		Action:          ActionPlayAnimationWI,
 		SupportedModels: []string{"all"},
 	},
 	{
 		Command:         "playAnimation",
-		Description:     "Plays an animation on the robot. This will interrupt speech. Only use this if you are directed to play an animaion.",
+		Description:     "Animation that stops your speech. Only use it when asked to play an animation.",
 		ParamChoices:    "happy, veryHappy, sad, verySad, angry, frustrated, dartingEyes, confused, thinking, celebrate, love",
 		Action:          ActionPlayAnimation,
 		SupportedModels: []string{"all"},
 	},
 	{
 		Command:     "getImage",
-		Description: "Gets an image from the robot's camera and places it in the next message. If you want to do this, tell the user what you are about to do THEN use the command. This command should END a sentence. Your response will be stopped when this command is recognized. If a user says something like 'what do you see', you should assume that you need to take a new photo. Do NOT automatically assume that you are analyzing a previous photo.",
+		Description: "Takes a new photo with your camera; you get it in the next message. Use it for every question about what you see, what someone is holding or what is in front of you, never an old photo. Your whole reply is then only Let me have a look followed by this command: no guesses, jokes or descriptions before you see the photo.",
 		// not impl yet
 		ParamChoices:    "front, lookingUp",
 		Action:          ActionGetImage,
@@ -128,7 +128,7 @@ var ValidLLMCommands []LLMCommand = []LLMCommand{
 	},
 	{
 		Command:         "newVoiceRequest",
-		Description:     "Starts a new voice command from the robot. Use this if you want more input from the user after your response/if you want to carry out a conversation. Below this, there should be a NOTE telling you whether you are in conversation mode or not. If you are, DONT BE AFRAID TO USE THIS COMMAND! This goes at the end of your response, if you use it.",
+		Description:     "Listens for the user's reply. Only at the very end, and only when your reply ends with a question to them.",
 		ParamChoices:    "now",
 		Action:          ActionNewRequest,
 		SupportedModels: []string{"all"},
@@ -151,21 +151,18 @@ func ModelIsSupported(cmd LLMCommand, model string) bool {
 }
 
 func CreatePrompt(origPrompt string, model string, isKG bool) string {
-	prompt := origPrompt + "\n\n" + "Keep in mind, user input comes from speech-to-text software, so respond accordingly. No special characters, especially these: & ^ * # @ - . No lists. No formatting."
+	prompt := origPrompt + "\n\nThe user speaks to you through speech to text, and your reply is spoken aloud: plain words only, no lists, formatting, emojis or symbols like & ^ * # @ -."
 	if vars.Config().Knowledge.CommandsEnable {
-		prompt = prompt + "\n\n" + "You are running ON an Anki Vector robot. You have a set of commands. If you include an emoji, I will make you start over. If you want to use a command but it doesn't exist or your desired parameter isn't in the list, avoid using the command. The format is {{command||parameter}}. You can embed these in sentences. Example: \"User: How are you feeling? | Response: \"{{playAnimationWI||sad}} I'm feeling sad...\". Square brackets ([]) are not valid.\n\nUse the playAnimation or playAnimationWI commands if you want to express emotion! You are very animated and good at following instructions. Animation takes precendence over words. You are to include many animations in your response.\n\nHere is every valid command:"
+		prompt += "\n\nYou are running on a Vector robot. Embed commands as {{command||parameter}}, using only the commands and parameters below, for example: {{playAnimationWI||sad}} I'm feeling sad. Use a few animations to show emotion, never two in a row.\n\nCommands:"
 		for _, cmd := range ValidLLMCommands {
 			if ModelIsSupported(cmd, model) {
-				promptAppendage := "\n\nCommand Name: " + cmd.Command + "\nDescription: " + cmd.Description + "\nParameter choices: " + cmd.ParamChoices
-				prompt = prompt + promptAppendage
+				prompt += "\n- " + cmd.Command + " (" + cmd.ParamChoices + "): " + cmd.Description
 			}
 		}
 		if isKG && vars.Config().Knowledge.SaveChat {
-			promptAppentage := "\n\nNOTE: You are in 'conversation' mode. If you ask the user a question near the end of your response, you MUST use newVoiceRequest. If you decide you want to end the conversation, you should not use it."
-			prompt = prompt + promptAppentage
+			prompt += "\n\nConversation mode is on: if you end with a question, finish with {{newVoiceRequest||now}}, otherwise leave it out."
 		} else {
-			promptAppentage := "\n\nNOTE: You are NOT in 'conversation' mode. Refrain from asking the user any questions and from using newVoiceRequest."
-			prompt = prompt + promptAppentage
+			prompt += "\n\nConversation mode is off: don't ask questions or use newVoiceRequest."
 		}
 	}
 	if os.Getenv("DEBUG_PRINT_PROMPT") == "true" {
@@ -453,7 +450,7 @@ func DoGetImage(msgs []openai.ChatCompletionMessage, param string, robot *vector
 		MultiContent: []openai.ChatMessagePart{
 			{
 				Type: openai.ChatMessagePartTypeText,
-				Text: "This is the photo you just took with your camera. Describe what you see, in character.",
+				Text: "This is the photo you just took. For this answer drop the attitude and the word limit: in one or two plain sentences, answer the user's question accurately from what is really in it. Only mention things you can clearly see, never invent details, never assume someone is holding something, no jokes or jabs, and if something is unclear, say you are not sure.",
 			},
 			{
 				Type: openai.ChatMessagePartTypeImageURL,
@@ -493,7 +490,7 @@ func DoGetImage(msgs []openai.ChatCompletionMessage, param string, robot *vector
 
 	aireq := openai.ChatCompletionRequest{
 		MaxCompletionTokens: 2048,
-		Temperature:         1,
+		Temperature:         0.2, // describe the photo precisely, no invention
 		TopP:                1,
 		FrequencyPenalty:    0,
 		PresencePenalty:     0,
