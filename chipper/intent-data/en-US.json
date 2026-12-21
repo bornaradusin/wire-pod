@@ -1,5 +1,70 @@
 [
 	{
+		"name" : "intent_wally_talklouder",
+		"keyphrases": ["talk louder", "speak louder", "speak up", "talk a bit louder", "talk loud", "speak loud", "louder voice", "raise your voice"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_talkquieter",
+		"keyphrases": ["talk quieter", "speak quieter", "talk softer", "speak softer", "talk quietly", "speak quietly", "talk more quietly", "quieter voice", "lower your voice"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_goodnighteveryone",
+		"keyphrases": ["goodnight everyone", "night everyone", "night, everyone", "night to everyone", "night everybody", "night, everybody", "night to everybody", "say goodnight", "say good night"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_sing",
+		"keyphrases": ["sing me a song", "sing a song", "sing me a", "sing me some", "sing us a", "sing something", "sing for me", "sing to me", "sing for us"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_rolldice",
+		"keyphrases": ["roll a dice", "roll the dice", "roll a die", "roll dice", "throw a dice", "throw the dice", "roll the die"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_flipcoin",
+		"keyphrases": ["flip a coin", "toss a coin", "flip the coin", "toss the coin", "coin flip", "coin toss", "heads or tails"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_rockpaperscissors",
+		"keyphrases": ["rock paper scissors", "rock, paper", "rock paper", "paper, scissors", "paper scissors", "scissors"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_highfive",
+		"keyphrases": ["high five", "high-five", "highfive", "hi five", "hi-five", "give me five", "gimme five", "up top"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_counttoten",
+		"keyphrases": ["count to ten", "count to 10", "count up to", "counting to", "count to then", "count to tan", "count for me"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_magic8ball",
+		"keyphrases": ["magic 8 ball", "magic 8", "magic eight", "magic ate", "eight ball", "8 ball", "8-ball", "eight-ball", "magic ball"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_staringcontest",
+		"keyphrases": ["staring contest", "staring competition", "staring game", "staring match", "stare contest", "stare off", "stare-off"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_playdead",
+		"keyphrases": ["play dead", "played dead", "playing dead", "play death"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_beatbox",
+		"keyphrases": ["beatbox", "beat box", "beat-box", "drop a beat", "do a beat"],
+		"requiresexact": false
+	},
+	{
 		"name" : "intent_names_username_extend", 
 		"keyphrases": ["name is", "native is", "names", "name's", "my name is" ],
 		"requiresexact": false
