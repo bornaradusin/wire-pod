@@ -1,3 +1,5 @@
+![wire-pod — A voice for Vector](docs/branding/wire-pod-banner.png)
+
 # wire-pod
 
 A voice for Vector. This build of [wire-pod](https://github.com/kercre123/wire-pod) brings voice commands to Anki / Digital Dream Labs Vector 1.0 and 2.0, with local Whisper support and ready-made downloads.
