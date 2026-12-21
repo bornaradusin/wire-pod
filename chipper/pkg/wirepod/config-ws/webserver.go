@@ -370,6 +370,26 @@ func handleGetOTA(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleGetVersionInfo(w http.ResponseWriter) {
+	// a release build of this fork compares itself with this fork's newest release, not the
+	// original wire-pod's newest commit (which a fork never matches)
+	if vars.Version != "" {
+		latest, err := GetLatestReleaseTag("bornaradusin", "wire-pod")
+		if err != nil {
+			http.Error(w, "error communicating with github (ver): "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		latest = strings.TrimPrefix(strings.TrimSpace(latest), "v")
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"fromsource":       false,
+			"installedversion": vars.Version,
+			"installedcommit":  vars.CommitSHA,
+			"currentversion":   latest,
+			"currentcommit":    "",
+			"avail":            latest != vars.Version,
+		})
+		return
+	}
 	var installedVer string
 	ver, err := os.ReadFile(vars.VersionFile)
 	if err == nil {

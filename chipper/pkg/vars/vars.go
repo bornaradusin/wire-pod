@@ -21,6 +21,9 @@ import (
 
 var CommitSHA string
 
+// Version is this build's release version (set at build time); empty when built from source
+var Version string
+
 // initialize variables so they don't have to be found during runtime
 
 var VarsInited bool

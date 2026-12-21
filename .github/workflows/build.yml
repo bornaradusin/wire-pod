@@ -68,7 +68,7 @@ jobs:
         working-directory: chipper
         run: |
           go build -tags nolibopusfile \
-            -ldflags="-X 'github.com/kercre123/wire-pod/chipper/pkg/vars.CommitSHA=$(git rev-parse --short HEAD)'" \
+            -ldflags="-X 'github.com/kercre123/wire-pod/chipper/pkg/vars.CommitSHA=$(git rev-parse --short HEAD)' -X 'github.com/kercre123/wire-pod/chipper/pkg/vars.Version=${{ needs.prepare.outputs.version }}'" \
             -o ../chipper-whisper-linux-${{ matrix.arch }} ./cmd/experimental/whisper
       - uses: actions/upload-artifact@v4
         if: needs.prepare.outputs.publish == 'true'
