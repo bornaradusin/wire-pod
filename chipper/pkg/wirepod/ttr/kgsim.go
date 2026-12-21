@@ -208,9 +208,21 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 	if err != nil {
 		return "", err
 	}
-	if isKG {
+	// every question shows the knowledge "searching" face while the answer is on its way; his
+	// normal face (and the AI's emotions) come back when he starts speaking
+	if !isKG {
+		IntentPass(req, "intent_greeting_hello", transcribedText, map[string]string{}, false)
+		time.Sleep(time.Millisecond * 200)
+	}
+	{
 		BControl(robot, ctx, start, stop)
 		go func() {
+			if !isKG {
+				robot.Conn.PlayAnimation(ctx, &vectorpb.PlayAnimationRequest{
+					Animation: &vectorpb.Animation{Name: "anim_knowledgegraph_searching_getin_01"},
+					Loops:     1,
+				})
+			}
 			for {
 				if kgStopLooping {
 					kgReadyToAnswer <- true
@@ -225,6 +237,23 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 				time.Sleep(time.Second / 3)
 			}
 		}()
+	}
+	// no answer after all: stop the searching face and hand the robot back
+	endThinking := func() {
+		kgStopLooping = true
+		select {
+		case <-kgReadyToAnswer:
+		case <-time.After(3 * time.Second):
+		}
+		select {
+		case <-start:
+		case <-time.After(5 * time.Second):
+		}
+		select {
+		case stop <- true:
+		case <-time.After(5 * time.Second):
+		}
+		time.Sleep(time.Second / 3)
 	}
 	var fullRespText string
 	var fullRespSlice []string
@@ -268,13 +297,8 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 				return "", err
 			}
 		} else {
+			endThinking()
 			if isKG {
-				kgStopLooping = true
-				for range kgReadyToAnswer {
-					break
-				}
-				stop <- true
-				time.Sleep(time.Second / 3)
 				KGSim(esn, "There was an error getting data from the L. L. M.")
 			}
 			return "", err
@@ -313,16 +337,11 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 				// prevents a crash
 				if len(fullRespSlice) == 0 {
 					logger.Println("LLM returned no response")
-					successIntent <- false
+					endThinking()
 					if isKG {
-						kgStopLooping = true
-						for range kgReadyToAnswer {
-							break
-						}
-						stop <- true
-						time.Sleep(time.Second / 3)
 						KGSim(esn, "There was an error getting data from the L. L. M.")
 					}
+					successIntent <- false
 					return
 				}
 				newStr := strings.Join(fullRespSlice, " ")
@@ -361,18 +380,12 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 	}()
 	for is := range successIntent {
 		if is {
-			if !isKG {
-				IntentPass(req, "intent_greeting_hello", transcribedText, map[string]string{}, false)
-			}
 			break
 		} else {
 			return "", errors.New("llm returned no response")
 		}
 	}
 	time.Sleep(time.Millisecond * 200)
-	if !isKG {
-		BControl(robot, ctx, start, stop)
-	}
 	interrupted := false
 	go func() {
 		interrupted = InterruptKGSimWhenTouchedOrWaked(robot, stop, stopStop)
@@ -390,13 +403,15 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 	var stopTTSLoop bool
 	TTSLoopStopped := make(chan bool)
 	for range start {
-		if isKG {
-			kgStopLooping = true
-			for range kgReadyToAnswer {
-				break
-			}
-		} else {
-			time.Sleep(time.Millisecond * 300)
+		kgStopLooping = true
+		for range kgReadyToAnswer {
+			break
+		}
+		if !isKG {
+			robot.Conn.PlayAnimation(ctx, &vectorpb.PlayAnimationRequest{
+				Animation: &vectorpb.Animation{Name: "anim_knowledgegraph_searching_getout_01"},
+				Loops:     1,
+			})
 		}
 		robot.Conn.PlayAnimation(
 			ctx,
