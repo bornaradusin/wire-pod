@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -200,9 +201,9 @@ func RobotStatus(client *ble.VectorBLE) (string, error) {
 	esn := status.ESN
 	firmware := status.Version
 	switch {
-	case IsDevRobot(esn, firmware) && (strings.Contains(firmware, "0.9.0") || strings.Contains(firmware, "0.9.3")):
+	case IsDevRobot(esn, firmware) && isRecoveryVersion(firmware):
 		return "in_recovery_dev", nil
-	case (strings.Contains(firmware, "0.9.0") || strings.Contains(firmware, "0.9.3")):
+	case isRecoveryVersion(firmware):
 		return "in_recovery_prod", nil
 	case IsDevRobot(esn, firmware):
 		if ip, err := bleRobotIP(client); err == nil && sshDoneFor(ip) {
@@ -213,6 +214,18 @@ func RobotStatus(client *ble.VectorBLE) (string, error) {
 		return "in_firmware_ep", nil
 	}
 	return "in_firmware_nonep", nil
+}
+
+var versionNumRe = regexp.MustCompile(`\d+\.\d+\.\d+(\.\d+)?`)
+
+// recovery reports 0.9.x; whole version numbers are compared so ones like 3.0.9.36 or 1.0.9 don't match
+func isRecoveryVersion(firmware string) bool {
+	for _, v := range versionNumRe.FindAllString(firmware, -1) {
+		if strings.HasPrefix(v, "0.9.0") || strings.HasPrefix(v, "0.9.3") {
+			return true
+		}
+	}
+	return false
 }
 
 func bleRobotIP(client *ble.VectorBLE) (string, error) {
@@ -336,10 +349,34 @@ func BluetoothSetupAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		_, osVer, found := strings.Cut(resp.Version, "_os")
 		if !found {
+			if v := versionNumRe.FindString(resp.Version); v != "" {
+				fmt.Fprint(w, v)
+				return
+			}
 			fmt.Fprint(w, "error: unexpected version format: "+resp.Version)
 			return
 		}
 		fmt.Fprint(w, strings.Split(osVer, "-")[0])
+	case "/api-ble/get_robot_info":
+		resp, err := bleClient.GetStatus()
+		if err != nil {
+			fmt.Fprint(w, "error: "+err.Error())
+			return
+		}
+		status, err := RobotStatus(bleClient)
+		if err != nil {
+			fmt.Fprint(w, "error: "+err.Error())
+			return
+		}
+		ip, _ := bleRobotIP(bleClient)
+		returnBytes, _ := json.Marshal(map[string]any{
+			"esn":        strings.ToLower(strings.TrimSpace(resp.ESN)),
+			"version":    resp.Version,
+			"wifi_state": resp.WifiState,
+			"status":     status,
+			"ip":         ip,
+		})
+		w.Write(returnBytes)
 	case "/api-ble/get_ip_address":
 		resp, err := bleClient.WifiIP()
 		if err != nil {
@@ -353,6 +390,9 @@ func BluetoothSetupAPI(w http.ResponseWriter, r *http.Request) {
 			logger.Println("Starting proxy download from archive.org")
 			otaUrl = "http://" + vars.GetOutboundIP().String() + ":" + vars.WebPort + "/api/get_ota/vicos-2.0.1.6076ep.ota"
 			logger.Println("(" + otaUrl + ")")
+		} else if otaUrl == "wallyos" {
+			otaUrl = WallyOSLocalOTAURL()
+			logger.Println("Starting WallyOS install over BLE (" + otaUrl + ")")
 		}
 		if strings.Contains(otaUrl, "https://") {
 			fmt.Fprint(w, "error: ota URL must be http")

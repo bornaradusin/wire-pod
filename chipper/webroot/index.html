@@ -115,6 +115,15 @@
       </div>
 
       <div id="section-botauth" style="display: none">
+        <h2>Set up WallyOS</h2>
+        <small class="desc">Installs the newest WallyOS on an unlocked Vector and connects it to this wire-pod.</small>
+        <hr class="small-hr">
+        <div id="wallySteps" style="text-align: left; display: inline-block;"></div>
+        <hr class="small-hr">
+        <div id="wallyPanel"></div>
+        <hr />
+        <details id="advancedSetup" ontoggle="if (this.open) checkBLECapability()">
+        <summary>Advanced: standard wire-pod setup</summary>
         <h2>Authentication</h2>
         <small class="desc" id="bleDesc" style="display: none;">Can be used with any bot in any state, including dev.</small>
         <hr class="small-hr">
@@ -151,6 +160,7 @@
         <div id="legacySetup" style="display: none;">
           <button class="small-button" onclick="useLegacySetup()">Legacy setup</button>
         </div>
+        </details>
       </div>
 
       <div id="section-log" style="display: none">
@@ -216,6 +226,7 @@
 <script src="./js/main.js"></script>
 <script src="./js/ble.js"></script>
 <script src="./js/ssh.js"></script>
+<script src="./js/wallyos.js"></script>
 <script src="./js/ui.js"></script>
 <script src="./sdkapp/js/common.js"></script>
 <script src="./js/botstatus.js"></script>

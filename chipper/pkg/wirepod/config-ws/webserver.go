@@ -456,6 +456,7 @@ func DisableCachingAndSniffing(next http.Handler) http.Handler {
 func StartWebServer() {
 	botsetup.RegisterSSHAPI()
 	botsetup.RegisterBLEAPI()
+	botsetup.RegisterWallyOSAPI()
 	http.HandleFunc("/api/", apiHandler)
 	http.HandleFunc("/session-certs/", certHandler)
 	var webRoot http.Handler

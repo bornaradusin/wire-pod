@@ -12,7 +12,7 @@ externalSetup.innerHTML = vectorEpodSetup;
 function showBotAuth() {
   GetLog = false;
   toggleSections("section-botauth", "icon-BotAuth");
-  checkBLECapability();
+  wallySetupShow();
 }
 
 function toggleSections(showSection, icon) {
