@@ -102,6 +102,15 @@
           </label>
         </div>
         <br>
+        <h3 class="center" style="margin-bottom: 0px;">Speaking volume</h3>
+        <div class="center"><small>WallyOS only: his voice when he talks or answers, separate from the volume above.</small></div>
+        <div class="center">
+          <input type="range" id="speechVolume" min="1" max="10" step="1" value="8"
+            oninput="document.getElementById('speechVolumeValue').textContent = this.value"
+            onchange="setSpeechVolume(this.value)">
+          <span id="speechVolumeValue">8</span> / 10
+        </div>
+        <div id="speechVolumeStatus" class="center"><small></small></div>
         <hr>
       </div>
 

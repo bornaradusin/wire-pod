@@ -389,6 +389,26 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		fmt.Fprintf(w, "success")
 		return
+	case r.URL.Path == "/api-sdk/speech_volume":
+		// WallyOS: the loudness of his voice only, 1 to 10 (other sounds keep the main volume)
+		level, err := strconv.Atoi(r.FormValue("level"))
+		if err != nil || level < 1 || level > 10 {
+			fmt.Fprint(w, "level must be 1 to 10")
+			return
+		}
+		_, err = robot.Conn.AppIntent(
+			ctx,
+			&vectorpb.AppIntentRequest{
+				Intent: "intent_wally_speech_volume",
+				Param:  strconv.Itoa(level),
+			},
+		)
+		if err != nil {
+			fmt.Fprint(w, err.Error())
+			return
+		}
+		fmt.Fprintf(w, "success")
+		return
 	case r.URL.Path == "/api-sdk/add_face":
 		name := r.FormValue("name")
 		_, err := robot.Conn.AppIntent(
