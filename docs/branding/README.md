@@ -1,3 +1,4 @@
+![wire-pod — A voice for Vector](docs/branding/wire-pod-banner.png)
 # wire-pod branding
 
 Repository artwork for this personal wire-pod build.
