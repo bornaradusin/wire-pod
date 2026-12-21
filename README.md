@@ -17,4 +17,6 @@ See the [wiki](https://github.com/bornaradusin/wire-pod/wiki) for installation, 
 
 ## Credits & license
 
+**Author of this build:** [bornaradusin](https://github.com/bornaradusin)
+
 Built on [kercre123’s wire-pod](https://github.com/kercre123/wire-pod), with thanks to Digital Dream Labs and all upstream contributors. [Full credits](https://github.com/bornaradusin/wire-pod/wiki#credits) · [License](LICENSE)
