@@ -22,8 +22,27 @@ import (
 )
 
 // The community unlock for locked production robots, from websetup.skittle.dev (Froggitti and kercre123).
-// The robot downloads it straight from there; it isn't copied or hosted here.
+// The robot downloads it straight from there. If that server can't be reached, it downloads the copy
+// the WallyOS setup keeps (same file, plain http for robots).
 const UnlockProdOTAURL = "http://websetup.skittle.dev/static/firmware/utility/Unlock-Prod.ota"
+const UnlockProdMirrorURL = "http://wallyos-dl.pc5-results.workers.dev/unlock/Unlock-Prod.ota"
+
+// unlockOTAURL returns the first unlock address that answers: Froggitti's first, then the WallyOS copy
+func unlockOTAURL() string {
+	cl := &http.Client{Timeout: 10 * time.Second}
+	for _, u := range []string{UnlockProdOTAURL, UnlockProdMirrorURL} {
+		resp, err := cl.Head(u)
+		if err == nil {
+			resp.Body.Close()
+			if resp.StatusCode == http.StatusOK && resp.ContentLength > 1<<20 {
+				return u
+			}
+			err = fmt.Errorf("%s", resp.Status)
+		}
+		logger.Println("Unlock download not available at " + u + ": " + err.Error())
+	}
+	return UnlockProdOTAURL
+}
 
 const wallyOSReleaseAPI = "https://api.github.com/repos/bornaradusin/WallyOS/releases/latest"
 

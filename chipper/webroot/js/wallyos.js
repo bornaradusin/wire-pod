@@ -16,6 +16,7 @@ const wsLocales = [
   ["en-US", "English (US)"], ["en-GB", "English (GB)"], ["en-AU", "English (AU)"],
   ["de-DE", "German"], ["fr-FR", "French"], ["ja-JP", "Japanese"],
 ];
+const wallySetupPage = "https://bornaradusin.github.io/WallyOS/setup/";
 const wsVolumes = ["Mute", "Low", "Medium low", "Medium", "Medium high", "High"];
 const wsRecoveryText = [
   "This robot runs locked production software. wire-pod can unlock it, but only from recovery mode:",
@@ -145,10 +146,11 @@ function wsIntro() {
     items.push(
       wsEl("p", {
         textContent:
-          "This wire-pod machine can't use Bluetooth, so the robot is set up over Wi-Fi with its IP address. " +
-          "If the robot isn't on Wi-Fi yet, connect it first with the web setup below on a phone or computer with Bluetooth (Chrome), then come back.",
+          "This wire-pod machine can't use Bluetooth. Set the robot up with the WallyOS setup page below on a phone or computer " +
+          "with Bluetooth (Chrome or Edge): it pairs him, puts him on Wi-Fi, installs WallyOS and connects him to wire-pod. " +
+          "If he is already on Wi-Fi, you can also continue here with his IP address.",
       }),
-      wsEl("a", { href: vectorEpodSetup, target: "_blank", textContent: vectorEpodSetup }),
+      wsEl("a", { href: wallySetupPage, target: "_blank", textContent: wallySetupPage }),
       wsEl("br"),
       wsButton("Continue with IP address", wsAskIP)
     );
