@@ -154,3 +154,25 @@ window.addEventListener("load", () => {
     })
     .catch(() => {});
 });
+
+// Settings saved on the robot: WallyOS 1.3.3+ reports them to wire-pod, so these win over what this page remembers.
+window.addEventListener("load", () => {
+  fetch("/api-sdk/wally_settings?serial=" + esn)
+    .then((r) => r.json())
+    .then((s) => {
+      if (!s || !s.updated) return;
+      const pick = (id) => { const el = document.getElementById(id); if (el) el.checked = true; };
+      if (s.brightness) pick("brightness-" + s.brightness); else if ("brightness" in s) pick("brightness-medium");
+      if (s.eye_size) pick("eyesize-" + s.eye_size); else if ("eye_size" in s) pick("eyesize-normal");
+      if (s.fps60) pick(s.fps60 == "on" ? "fps60on" : "fps60off");
+      if ("speech_glow" in s) pick("wally-speech_glow-" + (s.speech_glow == "off" ? "off" : "on"));
+      if ("question_len" in s) document.getElementById("wally-question_len").value = s.question_len || "8";
+      if ("net_name" in s) document.getElementById("wally-net_name").value = s.net_name || "Wally";
+      if ("remote_log" in s) document.getElementById("wally-remote_log").value = s.remote_log || "off";
+      if (s.speech_level) {
+        let v = parseInt(s.speech_level);
+        if (!isNaN(v)) pick("speech" + Math.min(10, Math.max(0, Math.round(v / 2) * 2)));
+      }
+    })
+    .catch(() => {});
+});

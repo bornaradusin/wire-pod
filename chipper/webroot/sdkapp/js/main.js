@@ -1,10 +1,16 @@
 var colorPicker = new iro.ColorPicker("#picker", {
   width: 190,
   layout: [
-    {
-      component: iro.ui.Wheel,
-    },
+    { component: iro.ui.Wheel },
+    { component: iro.ui.Slider, options: { sliderType: "red" } },
+    { component: iro.ui.Slider, options: { sliderType: "green" } },
+    { component: iro.ui.Slider, options: { sliderType: "blue" } },
   ],
+});
+// red, green and blue values under the sliders
+colorPicker.on(["color:init", "color:change"], function (c) {
+  const el = document.getElementById("rgbValues");
+  if (el) el.textContent = "R " + c.rgb.r + "   G " + c.rgb.g + "   B " + c.rgb.b;
 });
 
 var stimRunning = false;

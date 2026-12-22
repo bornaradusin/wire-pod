@@ -47,6 +47,14 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		setBotNameHandler(w, r)
 		return
 	}
+	if r.URL.Path == "/api-sdk/wally_report" {
+		wallyReportHandler(w, r)
+		return
+	}
+	if r.URL.Path == "/api-sdk/wally_settings" {
+		wallySettingsHandler(w, r)
+		return
+	}
 	robotObj, err := getRobot(r.FormValue("serial"))
 	if err != nil {
 		fmt.Fprint(w, "error: "+err.Error())
