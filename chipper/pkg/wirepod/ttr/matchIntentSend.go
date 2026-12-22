@@ -263,6 +263,8 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 	var intentNum int = 0
 	var successMatched bool = false
 	voiceText = strings.ToLower(voiceText)
+	// ignore punctuation around the request, so "spin." or "come here!" match exactly
+	voiceText = strings.Trim(strings.TrimSpace(voiceText), " .,!?")
 	pluginMatched := pluginFunctionHandler(req, voiceText, botSerial)
 	customIntentMatched := customIntentHandler(req, voiceText, botSerial)
 	if !customIntentMatched && !pluginMatched {
