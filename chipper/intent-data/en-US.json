@@ -35,6 +35,16 @@
 		"requiresexact": false
 	},
 	{
+		"name" : "intent_wally_selfdestruct",
+		"keyphrases": ["self destruct", "self-destruct", "selfdestruct", "self destruction"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_laser",
+		"keyphrases": ["play with the laser", "play with a laser", "laser game", "chase the laser", "chase the dot", "laser pointer"],
+		"requiresexact": false
+	},
+	{
 		"name" : "intent_wally_highfive",
 		"keyphrases": ["high five", "high-five", "highfive", "hi five", "hi-five", "give me five", "gimme five", "up top"],
 		"requiresexact": false

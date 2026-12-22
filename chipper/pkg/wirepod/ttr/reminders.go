@@ -42,14 +42,13 @@ var (
 	reminderOpenings = []reminderClip{
 		{"anim_greeting_hello_01", 3600 * time.Millisecond},     // hello wave
 		{"anim_greeting_hello_02", 3200 * time.Millisecond},     // hello wave
-		{"anim_greeting_happy_03", 3100 * time.Millisecond},     // happy greeting
 		{"anim_wally_happy_wiggle_01", 3200 * time.Millisecond}, // WallyOS happy wiggle (head and lift)
 	}
 	// the "Reminder again" repeat opens more urgently
 	reminderUrgentOpening = reminderClip{"anim_onboarding_reacttoface_happy_01", 1500 * time.Millisecond}
 	reminderAlarm         = reminderClip{"anim_timersup_getin_01", 1050 * time.Millisecond} // surprised face + Timer_Alarm
 	reminderBeep          = reminderClip{"anim_timer_beep_01", 2000 * time.Millisecond}     // Timer_Beep
-	reminderEnding        = reminderClip{"anim_wally_hopeful_01", 3000 * time.Millisecond}  // hopeful look up (head and face)
+	reminderEnding        = reminderClip{"anim_wally_hopeful_02", 2600 * time.Millisecond}  // hopeful look up, starts and ends on the neutral face
 )
 
 // The reminder bell screen clip comes with WallyOS as the animation trigger WallyReminderBell. The
