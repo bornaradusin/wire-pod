@@ -85,3 +85,25 @@ window.addEventListener("load", () => {
   const choice = document.getElementById("brightness-" + level);
   if (choice) choice.checked = true;
 });
+
+// WallyOS eye size: small (Cozmo-style) or normal (default). Remembered on this page like the others.
+function setEyeSize(size) {
+  const status = document.querySelector("#eyeSizeStatus small");
+  fetch("/api-sdk/eye_size?serial=" + esn + "&size=" + size, { method: "POST" })
+    .then((r) => r.text())
+    .then((t) => {
+      if (t == "success") {
+        localStorage.setItem("eyesize-" + esn, size);
+        status.textContent = "Set to " + size + ".";
+      } else {
+        status.textContent = "Couldn't set it: " + t;
+      }
+    })
+    .catch(() => (status.textContent = "Couldn't reach wire-pod."));
+}
+
+window.addEventListener("load", () => {
+  const size = localStorage.getItem("eyesize-" + esn) || "normal";
+  const choice = document.getElementById("eyesize-" + size);
+  if (choice) choice.checked = true;
+});

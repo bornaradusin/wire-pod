@@ -448,6 +448,26 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		fmt.Fprintf(w, "success")
 		return
+	case r.URL.Path == "/api-sdk/eye_size":
+		// WallyOS: eye size small (Cozmo-style) or normal
+		size := r.FormValue("size")
+		if size != "small" && size != "normal" {
+			fmt.Fprint(w, "size must be small or normal")
+			return
+		}
+		_, err := robot.Conn.AppIntent(
+			ctx,
+			&vectorpb.AppIntentRequest{
+				Intent: "intent_wally_eye_size",
+				Param:  size,
+			},
+		)
+		if err != nil {
+			fmt.Fprint(w, err.Error())
+			return
+		}
+		fmt.Fprintf(w, "success")
+		return
 	case r.URL.Path == "/api-sdk/add_face":
 		name := r.FormValue("name")
 		_, err := robot.Conn.AppIntent(
