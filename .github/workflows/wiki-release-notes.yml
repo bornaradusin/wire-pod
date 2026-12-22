@@ -1,0 +1,48 @@
+name: Release notes on the wiki
+
+# Whenever a release is published (or by hand), rebuilds the wiki page "Release notes" from every
+# published release, newest first, so the wiki always matches the releases.
+on:
+  release:
+    types: [published, edited, deleted]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki-release-notes
+  cancel-in-progress: false
+
+jobs:
+  wiki:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Build the page
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" > releases.json
+          python3 - "$GITHUB_REPOSITORY" <<'PY'
+          import json, sys, re
+          repo = sys.argv[1]
+          rels = [r for r in json.load(open("releases.json")) if not r["draft"] and not r["prerelease"]]
+          rels.sort(key=lambda r: r["published_at"], reverse=True)
+          out = ["# Release notes", "",
+                 f"Every release, newest first. This page updates itself when a release is published; downloads are on the [releases page](https://github.com/{repo}/releases).", ""]
+          for r in rels:
+              body = (r["body"] or "").replace("\r\n", "\n").strip()
+              body = re.sub(r"^(#{1,5}) ", lambda m: "#" * min(6, len(m.group(1)) + 2) + " ", body, flags=re.M)  # keep headings under the release heading
+              out += [f"## [{r['name'] or r['tag_name']}]({r['html_url']})", "", f"*{r['published_at'][:10]}*", "", body, ""]
+          open("Release-notes.md", "w").write("\n".join(out))
+          print(len(rels), "releases")
+          PY
+      - name: Push to the wiki
+        run: |
+          git clone -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" wiki
+          cp Release-notes.md wiki/
+          cd wiki
+          git add Release-notes.md
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Release notes from the releases"
+          git push -q
