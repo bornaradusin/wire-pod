@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand"
 	"os"
 	"path/filepath"
 	"sort"
@@ -12,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fforchino/vector-go-sdk/pkg/vector"
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
 	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
@@ -19,15 +21,126 @@ import (
 )
 
 // Spoken reminders, part 2: keeping them (jdocs/reminders.json, so they survive a restart) and
-// saying them at the time. At the time the robot gets a short attention animation (wheels ignored,
-// so he never drives) and then says "Hey <name>, it's time to ..." when he has seen someone he
-// knows in the last two minutes, else "Reminder: ...". When nobody was seen he says it once more
-// a minute later, unless someone has shown up by then. A robot that can't be reached is tried
-// again every minute for 15 minutes, then the reminder is dropped (and logged).
+// saying them at the time. At the time the robot greets you (a random hello), shows the WallyOS
+// reminder bell if he has it, beeps like a finished timer, then says "Hey <name>, it's time to ..."
+// when he has seen someone he knows in the last two minutes, else "Reminder: ...", and looks up
+// hopefully. Wheels are ignored in every clip, so he never drives. When nobody was seen he says it
+// once more a minute later, more urgently (quick excited opening, two beeps), unless someone has
+// shown up by then. A robot that can't be reached is tried again every minute for 15 minutes, then
+// the reminder is dropped (and logged).
+
+type reminderClip struct {
+	name   string
+	length time.Duration
+}
+
+// The robot answers PlayAnimation straight away (sometimes only at the end), so each clip gets its
+// own length before the next one (or the speech, which would cut it short) starts. Wheels are always
+// ignored, so he never drives; head, lift, face, lights and sounds play.
+var (
+	// one of these opens a reminder, picked at random
+	reminderOpenings = []reminderClip{
+		{"anim_greeting_hello_01", 3600 * time.Millisecond},     // hello wave
+		{"anim_greeting_hello_02", 3200 * time.Millisecond},     // hello wave
+		{"anim_greeting_happy_03", 3100 * time.Millisecond},     // happy greeting
+		{"anim_wally_happy_wiggle_01", 3200 * time.Millisecond}, // WallyOS happy wiggle (head and lift)
+	}
+	// the "Reminder again" repeat opens more urgently
+	reminderUrgentOpening = reminderClip{"anim_onboarding_reacttoface_happy_01", 1500 * time.Millisecond}
+	reminderAlarm         = reminderClip{"anim_timersup_getin_01", 1050 * time.Millisecond} // surprised face + Timer_Alarm
+	reminderBeep          = reminderClip{"anim_timer_beep_01", 2000 * time.Millisecond}     // Timer_Beep
+	reminderEnding        = reminderClip{"anim_wally_hopeful_01", 3000 * time.Millisecond}  // hopeful look up (head and face)
+)
+
+// The reminder bell screen clip comes with WallyOS as the animation trigger WallyReminderBell. The
+// robot answers a missing clip name never (and his full clip list times out), but his trigger list
+// is quick, so it is fetched in the background and the bell is played only when the trigger exists.
+const (
+	reminderBellTrigger = "WallyReminderBell"
+	reminderBellLen     = 3000 * time.Millisecond
+)
+
+var (
+	trigListMu sync.Mutex
+	trigLists  = map[string]map[string]bool{} // esn -> animation trigger names
+	trigListAt = map[string]time.Time{}       // last fetch (or try)
+)
+
+// refreshTriggerList fetches the robot's animation triggers at most every hour (10 minutes after a
+// failure) while he has a reminder due within two hours, so that delivery never waits for it.
+func refreshTriggerList(esn string) {
+	trigListMu.Lock()
+	since := time.Since(trigListAt[esn])
+	if since < 10*time.Minute || (since < time.Hour && trigLists[esn] != nil) {
+		trigListMu.Unlock()
+		return
+	}
+	trigListAt[esn] = time.Now()
+	trigListMu.Unlock()
+	go func() {
+		robot, err := botconn.Get(esn)
+		if err != nil {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		resp, err := robot.Conn.ListAnimationTriggers(ctx, &vectorpb.ListAnimationTriggersRequest{})
+		cancel()
+		if err != nil {
+			logger.Println("Reminders: can't list animation triggers: " + err.Error())
+			return
+		}
+		names := map[string]bool{}
+		for _, t := range resp.GetAnimationTriggerNames() {
+			names[t.GetName()] = true
+		}
+		trigListMu.Lock()
+		trigLists[esn] = names
+		trigListMu.Unlock()
+		logger.Println(fmt.Sprintf("Reminders: %s has %d animation triggers, bell %v", esn, len(names), names[reminderBellTrigger]))
+	}()
+}
+
+func robotHasTrigger(esn, name string) bool {
+	trigListMu.Lock()
+	defer trigListMu.Unlock()
+	return trigLists[esn][name]
+}
+
+func playReminderAnim(ctx context.Context, robot *vector.Vector, c reminderClip) {
+	start := time.Now()
+	actx, cancel := context.WithTimeout(ctx, c.length+2*time.Second)
+	defer cancel()
+	resp, err := robot.Conn.PlayAnimation(actx, &vectorpb.PlayAnimationRequest{
+		Animation:       &vectorpb.Animation{Name: c.name},
+		Loops:           1,
+		IgnoreBodyTrack: true,
+	})
+	if err != nil {
+		logger.Println("Reminders: animation " + c.name + ": " + err.Error())
+		return
+	}
+	logger.Println(fmt.Sprintf("Reminders: %s %s", c.name, resp.GetResult()))
+	time.Sleep(time.Until(start.Add(c.length)))
+}
+
+func playReminderBell(ctx context.Context, robot *vector.Vector) {
+	start := time.Now()
+	actx, cancel := context.WithTimeout(ctx, reminderBellLen+2*time.Second)
+	defer cancel()
+	resp, err := robot.Conn.PlayAnimationTrigger(actx, &vectorpb.PlayAnimationTriggerRequest{
+		AnimationTrigger: &vectorpb.AnimationTrigger{Name: reminderBellTrigger},
+		Loops:            1,
+		IgnoreBodyTrack:  true,
+	})
+	if err != nil {
+		logger.Println("Reminders: bell: " + err.Error())
+		return
+	}
+	logger.Println(fmt.Sprintf("Reminders: %s %s", reminderBellTrigger, resp.GetResult()))
+	time.Sleep(time.Until(start.Add(reminderBellLen)))
+}
 
 const (
-	reminderAnim       = "anim_greeting_hello_01"
-	reminderAnimLen    = 3600 * time.Millisecond // length of that clip
 	reminderRetryEvery = time.Minute
 	reminderGiveUp     = 15 * time.Minute
 	reminderFaceWindow = 2 * time.Minute
@@ -174,6 +287,9 @@ func remTick(now time.Time) {
 	remMu.Lock()
 	due := map[string][]Reminder{}
 	for _, r := range remList {
+		if r.At.Sub(now) < 2*time.Hour { // due soon: have his clip list ready
+			refreshTriggerList(r.ESN)
+		}
 		if r.At.After(now) || remBusy[r.ESN] {
 			continue
 		}
@@ -303,17 +419,20 @@ func speakReminders(esn string, items []Reminder, repeat bool) (sawSomeone bool,
 		ctrl.CloseSend()
 		time.Sleep(300 * time.Millisecond)
 	}()
-	animStart := time.Now()
-	if resp, err := robot.Conn.PlayAnimation(ctx, &vectorpb.PlayAnimationRequest{
-		Animation:       &vectorpb.Animation{Name: reminderAnim},
-		Loops:           1,
-		IgnoreBodyTrack: true,
-	}); err != nil {
-		logger.Println("Reminders: animation: " + err.Error())
-	} else {
-		logger.Println(fmt.Sprintf("Reminders: %s %s in %v", reminderAnim, resp.GetResult(), time.Since(animStart).Round(10*time.Millisecond)))
-		// the robot answers PlayAnimation straight away and speaking would cut the clip short
-		time.Sleep(time.Until(animStart.Add(reminderAnimLen)))
+	// opening (random; urgent on the repeat), the reminder bell screen clip when WallyOS has it,
+	// the timer's-up alarm and the beep (twice on the repeat), then he speaks and looks up hopefully
+	opening := reminderOpenings[rand.Intn(len(reminderOpenings))]
+	if repeat {
+		opening = reminderUrgentOpening
+	}
+	playReminderAnim(ctx, robot, opening)
+	if robotHasTrigger(esn, reminderBellTrigger) {
+		playReminderBell(ctx, robot)
+	}
+	playReminderAnim(ctx, robot, reminderAlarm)
+	playReminderAnim(ctx, robot, reminderBeep)
+	if repeat {
+		playReminderAnim(ctx, robot, reminderBeep)
 	}
 	name := recentFaceName(esn, reminderFaceWindow)
 	text := reminderSpeech(name, items, repeat)
@@ -321,6 +440,7 @@ func speakReminders(esn string, items []Reminder, repeat bool) (sawSomeone bool,
 	if _, err := robot.Conn.SayText(ctx, &vectorpb.SayTextRequest{Text: text, UseVectorVoice: true, DurationScalar: 1}); err != nil {
 		return name != "", err
 	}
+	playReminderAnim(ctx, robot, reminderEnding)
 	return name != "", nil
 }
 
