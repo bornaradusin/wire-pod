@@ -202,16 +202,6 @@
           <input type="text" id="wally-remote_log" maxlength="64" placeholder="192.168.1.10:514 or off">
           <button onclick="setWallySetting('remote_log', document.getElementById('wally-remote_log').value || 'off')">Set</button>
         </div>
-        <hr>
-        <h2 class="center">Robot count</h2>
-        <hr class="small-hr">
-        <p class="center">Once a day he says "a robot is running WallyOS" so we can count how many there are
-          (bornaradusin.github.io/WallyOS/count). He sends only the WallyOS version, the country from his time zone
-          and an anonymous code that changes every day. No name, serial number or address is kept.</p>
-        <div style="text-align: left;" class="center">
-          <label><input type="radio" name="wally-count" id="wally-count-on" onclick="setWallySetting('count', 'on')">On (default)<br></label>
-          <label><input type="radio" name="wally-count" id="wally-count-off" onclick="setWallySetting('count', 'off')">Off<br></label>
-        </div>
         <div id="wallySettingStatus" class="center"><small>Needs WallyOS 1.3.2 or later.</small></div>
         <hr>
       </div>

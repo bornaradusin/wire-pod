@@ -108,9 +108,9 @@ window.addEventListener("load", () => {
   if (choice) choice.checked = true;
 });
 
-// WallyOS extras: settings kept on the robot (question length, speech glow, network name, remote log, robot count).
+// WallyOS extras: settings kept on the robot (question length, speech glow, network name, remote log).
 // Remembered on this page like the others.
-const wallyDefaults = { question_len: "8", speech_glow: "on", net_name: "", remote_log: "", count: "on" };
+const wallyDefaults = { question_len: "8", speech_glow: "on", net_name: "", remote_log: "" };
 function setWallySetting(key, value) {
   const status = document.querySelector(key == "question_len" ? "#wallyListenStatus small" : "#wallySettingStatus small");
   fetch("/api-sdk/wally_setting?serial=" + esn + "&key=" + key + "&value=" + encodeURIComponent(value), { method: "POST" })
