@@ -50,6 +50,16 @@
 		"requiresexact": false
 	},
 	{
+		"name" : "intent_wally_power_off",
+		"keyphrases": ["power off", "power down", "shut down", "shutdown", "turn off", "switch off"],
+		"requiresexact": true
+	},
+	{
+		"name" : "intent_wally_restart",
+		"keyphrases": ["restart", "reboot", "re-start", "re start", "restart yourself", "reboot yourself"],
+		"requiresexact": true
+	},
+	{
 		"name" : "intent_wally_highfive",
 		"keyphrases": ["high five", "high-five", "highfive", "hi five", "hi-five", "give me five", "gimme five", "up top"],
 		"requiresexact": false

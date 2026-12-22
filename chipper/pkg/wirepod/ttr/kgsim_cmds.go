@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vector"
@@ -510,7 +511,46 @@ func photoMode(msgs []openai.ChatCompletionMessage) string {
 
 // lookAtPersonFirst asks the robot to find the person and waits until it is done (at most ~6.5 s, so the
 // photo never hangs). On the charger he only moves his head; he never drives for this.
+// which robots run a WallyOS that can look at the person before a photo (WallyOS 1.3.2+ lists
+// "wallyos-caps=look_at_person" in its engine build id). Robots without it, or whose version can't be read, take
+// the photo right away. A "yes" is kept; a "no" is checked again after 10 minutes (e.g. after an update).
+type lookCap struct {
+	ok bool
+	at time.Time
+}
+
+var (
+	lookCapsMu sync.Mutex
+	lookCaps   = map[string]lookCap{}
+)
+
+func robotCanLookAtPerson(robot *vector.Vector) bool {
+	esn := robot.Cfg.SerialNo
+	lookCapsMu.Lock()
+	c, known := lookCaps[esn]
+	lookCapsMu.Unlock()
+	if known && (c.ok || time.Since(c.at) < 10*time.Minute) {
+		return c.ok
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	ok := false
+	if resp, err := robot.Conn.VersionState(ctx, &vectorpb.VersionStateRequest{}); err != nil {
+		logger.Println("Look at person: could not read the robot's version (" + err.Error() + "), skipping")
+	} else {
+		ok = strings.Contains(resp.GetEngineBuildId(), "look_at_person")
+		logger.Println(fmt.Sprintf("Look at person: robot %s (%s, %s) supports it: %v", esn, resp.GetOsVersion(), resp.GetEngineBuildId(), ok))
+	}
+	lookCapsMu.Lock()
+	lookCaps[esn] = lookCap{ok: ok, at: time.Now()}
+	lookCapsMu.Unlock()
+	return ok
+}
+
 func lookAtPersonFirst(robot *vector.Vector, mode string) {
+	if !robotCanLookAtPerson(robot) {
+		return
+	}
 	start := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
