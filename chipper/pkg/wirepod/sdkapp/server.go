@@ -449,10 +449,10 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "success")
 		return
 	case r.URL.Path == "/api-sdk/eye_size":
-		// WallyOS: eye size small (Cozmo-style) or normal
+		// WallyOS: eye size small, medium, normal or large
 		size := r.FormValue("size")
-		if size != "small" && size != "normal" {
-			fmt.Fprint(w, "size must be small or normal")
+		if size != "small" && size != "medium" && size != "normal" && size != "large" {
+			fmt.Fprint(w, "size must be small, medium, normal or large")
 			return
 		}
 		_, err := robot.Conn.AppIntent(
