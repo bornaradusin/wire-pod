@@ -483,6 +483,74 @@ func DoSayText_OpenAI(robot *vector.Vector, input string) error {
 	return nil
 }
 
+// WallyOS: before a photo he turns to the person (the direction the voice came from, then the face). The robot runs
+// WallyLookAtPerson for app intent intent_wally_look_at_person and sends a UserIntent event with this id when done.
+const wallyLookDoneIntentID = 100
+
+// "what am I holding?", "what's in my hand?", "what is this?": the thing is held up in front of the person
+var holdingQuestion = regexp.MustCompile(`\bhold(ing)?\b|\bin my hands?\b|\bmy hands?\b|\bi('m| am) showing\b|\bshowing you\b|\bwhat (is|'s) (this|that)\b|\bwhat colou?r is (this|that|it)\b|\bwho is (this|that)\b`)
+
+// photoMode: "holding" or "see", from the user's own words (the last user message, without our photo note)
+func photoMode(msgs []openai.ChatCompletionMessage) string {
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i].Role != openai.ChatMessageRoleUser || msgs[i].Content == "" {
+			continue
+		}
+		text := strings.ToLower(msgs[i].Content)
+		if j := strings.Index(text, " (take a new photo"); j >= 0 {
+			text = text[:j]
+		}
+		if holdingQuestion.MatchString(text) {
+			return "holding"
+		}
+		return "see"
+	}
+	return "see"
+}
+
+// lookAtPersonFirst asks the robot to find the person and waits until it is done (at most ~6.5 s, so the
+// photo never hangs). On the charger he only moves his head; he never drives for this.
+func lookAtPersonFirst(robot *vector.Vector, mode string) {
+	start := time.Now()
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	strm, err := robot.Conn.EventStream(ctx, &vectorpb.EventRequest{
+		ListType: &vectorpb.EventRequest_WhiteList{
+			WhiteList: &vectorpb.FilterList{List: []string{"user_intent"}},
+		},
+	})
+	if err != nil {
+		logger.Println("Look at person: no event stream: " + err.Error())
+		return
+	}
+	done := make(chan bool, 1)
+	go func() {
+		for {
+			resp, err := strm.Recv()
+			if err != nil {
+				return
+			}
+			if ui := resp.GetEvent().GetUserIntent(); ui != nil && ui.IntentId == wallyLookDoneIntentID {
+				done <- true
+				return
+			}
+		}
+	}()
+	if _, err := robot.Conn.AppIntent(context.Background(), &vectorpb.AppIntentRequest{
+		Intent: "intent_wally_look_at_person",
+		Param:  mode,
+	}); err != nil {
+		logger.Println("Look at person: " + err.Error())
+		return
+	}
+	select {
+	case <-done:
+		logger.Println(fmt.Sprintf("Look at person (%s): done in %.1f s", mode, time.Since(start).Seconds()))
+	case <-time.After(6500 * time.Millisecond):
+		logger.Println("Look at person (" + mode + "): no answer from the robot, taking the photo anyway")
+	}
+}
+
 func DoGetImage(msgs []openai.ChatCompletionMessage, param string, robot *vector.Vector, stopStop chan bool) {
 	stopImaging := false
 	go func() {
@@ -492,6 +560,11 @@ func DoGetImage(msgs []openai.ChatCompletionMessage, param string, robot *vector
 		}
 	}()
 	logger.Println("Get image here...")
+	// WallyOS: find the person first (and for "what am I holding?" look a little lower, at the hands)
+	lookAtPersonFirst(robot, photoMode(msgs))
+	if stopImaging {
+		return
+	}
 	// get image
 	robot.Conn.EnableMirrorMode(context.Background(), &vectorpb.EnableMirrorModeRequest{
 		Enable: true,

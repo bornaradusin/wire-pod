@@ -45,6 +45,11 @@
 		"requiresexact": false
 	},
 	{
+		"name" : "intent_wally_come_to_hand",
+		"keyphrases": ["come to my hand", "come to me hand", "come to my palm", "come to me palm", "come onto my hand", "come on my hand", "climb on my hand", "climb onto my hand", "climb on to my hand", "climb into my hand", "get on my hand", "get onto my hand", "get in my hand", "hop on my hand", "hop onto my hand", "jump on my hand", "jump onto my hand", "come to my fingers"],
+		"requiresexact": false
+	},
+	{
 		"name" : "intent_wally_highfive",
 		"keyphrases": ["high five", "high-five", "highfive", "hi five", "hi-five", "give me five", "gimme five", "up top"],
 		"requiresexact": false
