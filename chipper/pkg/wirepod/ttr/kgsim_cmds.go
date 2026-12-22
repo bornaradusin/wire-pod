@@ -332,7 +332,8 @@ func DoPlayAnimation(animation string, robot *vector.Vector) error {
 					Animation: &vectorpb.Animation{
 						Name: animThing[1],
 					},
-					Loops: 1,
+					Loops:           1,
+					IgnoreBodyTrack: true, // AI animations never drive him (he may be on his charger)
 				},
 			)
 			StopAnim_Queue(robot.Cfg.SerialNo)
@@ -354,7 +355,8 @@ func DoPlayAnimationWI(animation string, robot *vector.Vector) error {
 						Animation: &vectorpb.Animation{
 							Name: animThing[1],
 						},
-						Loops: 1,
+						Loops:           1,
+						IgnoreBodyTrack: true, // AI animations never drive him (he may be on his charger)
 					},
 				)
 				StopAnim_Queue(robot.Cfg.SerialNo)
