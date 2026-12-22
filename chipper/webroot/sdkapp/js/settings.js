@@ -107,3 +107,50 @@ window.addEventListener("load", () => {
   const choice = document.getElementById("eyesize-" + size);
   if (choice) choice.checked = true;
 });
+
+// WallyOS extras: settings kept on the robot (question length, speech glow, network name, remote log, robot count).
+// Remembered on this page like the others.
+const wallyDefaults = { question_len: "8", speech_glow: "on", net_name: "", remote_log: "", count: "on" };
+function setWallySetting(key, value) {
+  const status = document.querySelector(key == "question_len" ? "#wallyListenStatus small" : "#wallySettingStatus small");
+  fetch("/api-sdk/wally_setting?serial=" + esn + "&key=" + key + "&value=" + encodeURIComponent(value), { method: "POST" })
+    .then((r) => r.text())
+    .then((t) => {
+      if (t == "success") {
+        localStorage.setItem("wally-" + key + "-" + esn, value);
+        status.textContent = "Set " + key.replace("_", " ") + " to " + value + ".";
+      } else {
+        status.textContent = "Couldn't set it: " + t;
+      }
+    })
+    .catch(() => (status.textContent = "Couldn't reach wire-pod."));
+}
+
+function setEndPause(value) {
+  const status = document.querySelector("#wallyListenStatus small");
+  fetch("/api-sdk/end_pause?serial=" + esn + "&value=" + value, { method: "POST" })
+    .then((r) => r.text())
+    .then((t) => (status.textContent = t == "success" ? "Pause set to " + value + " s." : "Couldn't set it: " + t))
+    .catch(() => (status.textContent = "Couldn't reach wire-pod."));
+}
+
+window.addEventListener("load", () => {
+  for (const key in wallyDefaults) {
+    const v = localStorage.getItem("wally-" + key + "-" + esn) || wallyDefaults[key];
+    const el = document.getElementById("wally-" + key);
+    if (el && (el.tagName == "SELECT" || el.tagName == "INPUT")) {
+      el.value = v;
+    } else {
+      const choice = document.getElementById("wally-" + key + "-" + v);
+      if (choice) choice.checked = true;
+    }
+  }
+  fetch("/api-sdk/end_pause?serial=" + esn)
+    .then((r) => r.text())
+    .then((t) => {
+      const el = document.getElementById("wally-end_pause");
+      const v = parseFloat(t);
+      if (el && !isNaN(v)) el.value = v.toFixed(1);
+    })
+    .catch(() => {});
+});

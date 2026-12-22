@@ -34,6 +34,8 @@
               class="fa-solid fa-film" id="icon-fps" name="icon"></i><br />Animations</a></div>
         <div class="main-nav-child"><a href="#" onclick="showSection('section-screen'); return false;"><i
               class="fa-solid fa-sun" id="icon-screen" name="icon"></i><br />Screen &amp; eyes</a></div>
+        <div class="main-nav-child"><a href="#" onclick="showSection('section-wallyos'); return false;"><i
+              class="fa-solid fa-sliders" id="icon-wallyos" name="icon"></i><br />WallyOS extras</a></div>
         <div class="main-nav-child"><a href="#" onclick="showSection('section-face'); return false;"><i
               class="fa-solid fa-user" id="icon-face" name="icon"></i><br />Faces</a></div>
         <div class="main-nav-child"><a href="#" onclick="showSection('section-actions'); return false;"><i
@@ -148,6 +150,69 @@
           </label>
         </div>
         <div id="fps60Status" class="center"><small>Applies after he restarts. Needs WallyOS 1.2.0 or later.</small></div>
+        <hr>
+      </div>
+
+      <div id="section-wallyos" class="toggleable-section" style="display:none;">
+        <h2 class="center">Listening</h2>
+        <hr class="small-hr">
+        <p class="center">The longest question he listens to after "Hey Vector".</p>
+        <div class="center">
+          <select id="wally-question_len" onchange="setWallySetting('question_len', this.value)">
+            <option value="3">3 s</option><option value="4">4 s</option><option value="5">5 s</option>
+            <option value="6">6 s</option><option value="7">7 s</option><option value="8">8 s (default)</option>
+            <option value="9">9 s</option><option value="10">10 s</option><option value="11">11 s</option>
+            <option value="12">12 s</option><option value="13">13 s</option><option value="14">14 s</option>
+            <option value="15">15 s</option>
+          </select>
+        </div>
+        <p class="center">How long a pause ends the question (for every robot on this wire-pod). Longer lets you
+          stop and think mid-sentence; shorter answers sooner.</p>
+        <div class="center">
+          <select id="wally-end_pause" onchange="setEndPause(this.value)">
+            <option value="0.2">0.2 s</option><option value="0.3">0.3 s</option><option value="0.4">0.4 s</option>
+            <option value="0.5">0.5 s</option><option value="0.6">0.6 s (default)</option><option value="0.8">0.8 s</option>
+            <option value="1.0">1.0 s</option><option value="1.2">1.2 s</option><option value="1.5">1.5 s</option>
+          </select>
+        </div>
+        <div id="wallyListenStatus" class="center"><small>Needs WallyOS 1.3.2 or later.</small></div>
+        <hr>
+        <h2 class="center">Speech glow</h2>
+        <hr class="small-hr">
+        <p class="center">His back lights pulse with his syllables in his eye colour while he talks.</p>
+        <div style="text-align: left;" class="center">
+          <label><input type="radio" name="wally-speech_glow" id="wally-speech_glow-on" onclick="setWallySetting('speech_glow', 'on')">On<br></label>
+          <label><input type="radio" name="wally-speech_glow" id="wally-speech_glow-off" onclick="setWallySetting('speech_glow', 'off')">Off<br></label>
+        </div>
+        <hr>
+        <h2 class="center">Network name</h2>
+        <hr class="small-hr">
+        <p class="center">Besides Vector-XXXX.local he also answers to this name on your network (default Wally, so
+          Wally.local). Letters, digits and dashes.</p>
+        <div class="center">
+          <input type="text" id="wally-net_name" maxlength="32" placeholder="Wally">
+          <button onclick="setWallySetting('net_name', document.getElementById('wally-net_name').value)">Set</button>
+        </div>
+        <hr>
+        <h2 class="center">Remote log</h2>
+        <hr class="small-hr">
+        <p class="center">Sends his log (and a vitals line a minute: CPU, memory, temperatures, battery) to a log server
+          on your network, for example a syslog server on TCP port 514. Off by default.</p>
+        <div class="center">
+          <input type="text" id="wally-remote_log" maxlength="64" placeholder="192.168.1.10:514 or off">
+          <button onclick="setWallySetting('remote_log', document.getElementById('wally-remote_log').value || 'off')">Set</button>
+        </div>
+        <hr>
+        <h2 class="center">Robot count</h2>
+        <hr class="small-hr">
+        <p class="center">Once a day he says "a robot is running WallyOS" so we can count how many there are
+          (bornaradusin.github.io/WallyOS/count). He sends only the WallyOS version, the country from his time zone
+          and an anonymous code that changes every day. No name, serial number or address is kept.</p>
+        <div style="text-align: left;" class="center">
+          <label><input type="radio" name="wally-count" id="wally-count-on" onclick="setWallySetting('count', 'on')">On (default)<br></label>
+          <label><input type="radio" name="wally-count" id="wally-count-off" onclick="setWallySetting('count', 'off')">Off<br></label>
+        </div>
+        <div id="wallySettingStatus" class="center"><small>Needs WallyOS 1.3.2 or later.</small></div>
         <hr>
       </div>
 

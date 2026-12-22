@@ -12,6 +12,7 @@ import (
 	pb "github.com/digital-dream-labs/api/go/chipperpb"
 	"github.com/digital-dream-labs/opus-go/opus"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
+	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	"github.com/kercre123/wire-pod/chipper/pkg/vtt"
 	"github.com/maxhawkins/go-webrtcvad"
 )
@@ -109,6 +110,10 @@ func BytesToIntVAD(stream opus.OggStream, data []byte, die bool, isOpus bool) []
 func (req *SpeechRequest) DetectEndOfSpeech() (bool, bool) {
 	// changes InactiveFrames and ActiveFrames in req
 	inactiveNumMax := 60 // was 23 (0.23 s of silence ended listening); 0.6 s
+	// WallyOS: the pause that ends a question is a setting (0.2-1.5 s, wire-pod robot page); 10 ms frames
+	if p := vars.Config().Wally.EndPause; p >= 0.2 && p <= 1.5 {
+		inactiveNumMax = int(p*100 + 0.5)
+	}
 	for _, chunk := range SplitVAD(req.LastAudioChunk) {
 		active, err := req.VADInst.Process(16000, chunk)
 		if err != nil {

@@ -448,6 +448,53 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		fmt.Fprintf(w, "success")
 		return
+	case r.URL.Path == "/api-sdk/end_pause":
+		// WallyOS: how long a pause ends a question (seconds, 0.2-1.5), for every robot on this wire-pod
+		if r.FormValue("value") == "" {
+			p := vars.Config().Wally.EndPause
+			if p == 0 {
+				p = 0.6
+			}
+			fmt.Fprintf(w, "%.1f", p)
+			return
+		}
+		p, err := strconv.ParseFloat(r.FormValue("value"), 64)
+		if err != nil || p < 0.2 || p > 1.5 {
+			fmt.Fprint(w, "value must be 0.2 to 1.5")
+			return
+		}
+		vars.UpdateConfig(func(c *vars.APIConfig) { c.Wally.EndPause = p })
+		vars.WriteConfigToDisk()
+		fmt.Fprintf(w, "success")
+		return
+	case r.URL.Path == "/api-sdk/wally_setting":
+		// WallyOS settings kept on the robot (persistent/wally/<key>): question_len (3-15), speech_glow (on/off),
+		// count (on/off), net_name (letters, digits, -), remote_log (host:port or off). The robot checks the value.
+		key := r.FormValue("key")
+		value := strings.TrimSpace(r.FormValue("value"))
+		switch key {
+		case "question_len", "speech_glow", "count", "net_name", "remote_log":
+		default:
+			fmt.Fprint(w, "unknown setting")
+			return
+		}
+		if value == "" || len(value) > 64 || strings.ContainsAny(value, "= \t\r\n") {
+			fmt.Fprint(w, "bad value")
+			return
+		}
+		_, err := robot.Conn.AppIntent(
+			ctx,
+			&vectorpb.AppIntentRequest{
+				Intent: "intent_wally_setting",
+				Param:  key + "=" + value,
+			},
+		)
+		if err != nil {
+			fmt.Fprint(w, err.Error())
+			return
+		}
+		fmt.Fprintf(w, "success")
+		return
 	case r.URL.Path == "/api-sdk/eye_size":
 		// WallyOS: eye size small, medium, normal or large
 		size := r.FormValue("size")

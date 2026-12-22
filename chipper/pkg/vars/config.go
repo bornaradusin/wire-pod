@@ -50,6 +50,10 @@ type APIConfig struct {
 		EPConfig bool   `json:"epconfig"`
 		Port     string `json:"port"`
 	} `json:"server"`
+	// WallyOS: how long a pause ends a question, in seconds (0.2-1.5; 0 = the default 0.6)
+	Wally struct {
+		EndPause float64 `json:"end_pause"`
+	} `json:"wally"`
 	HasReadFromEnv   bool `json:"hasreadfromenv"`
 	PastInitialSetup bool `json:"pastinitialsetup"`
 }
