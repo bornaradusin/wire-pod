@@ -21,6 +21,10 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
+// The community unlock for locked production robots, from websetup.skittle.dev (Froggitti and kercre123).
+// The robot downloads it straight from there; it isn't copied or hosted here.
+const UnlockProdOTAURL = "http://websetup.skittle.dev/static/firmware/utility/Unlock-Prod.ota"
+
 const wallyOSReleaseAPI = "https://api.github.com/repos/bornaradusin/WallyOS/releases/latest"
 
 type WallyOSRelease struct {

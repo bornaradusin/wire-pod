@@ -6,6 +6,7 @@ const wsSteps = [
   ["connect", "Connect to the robot"],
   ["wifi", "Wi-Fi"],
   ["check", "Check the robot's software"],
+  ["unlock", "Unlock (locked robots only)"],
   ["install", "Install WallyOS"],
   ["pod", "Point the robot at this wire-pod"],
   ["activate", "Activate"],
@@ -16,10 +17,12 @@ const wsLocales = [
   ["de-DE", "German"], ["fr-FR", "French"], ["ja-JP", "Japanese"],
 ];
 const wsVolumes = ["Mute", "Low", "Medium low", "Medium", "Medium high", "High"];
-const wsUnlockText =
-  "This robot runs locked production software. WallyOS can only be installed on an unlocked (OSKR/dev) robot. " +
-  "Unlocking is tied to each robot's serial number and is done through Digital Dream Labs' unlock program, so wire-pod can't do it. " +
-  "Once the robot is unlocked, run this setup again.";
+const wsRecoveryText = [
+  "This robot runs locked production software. wire-pod can unlock it, but only from recovery mode:",
+  "1. Put the robot on the charger.",
+  "2. Hold the button for about 15 seconds, until the lights on his back turn dark blue and he restarts.",
+  "3. When his screen shows the pairing screen, pair him again here.",
+];
 
 let ws = {};
 
@@ -127,7 +130,7 @@ function wsIntro() {
     wsEl("p", { textContent: relText }),
     wsEl("p", {
       textContent:
-        "WallyOS needs an unlocked (OSKR/dev) Vector that runs WireOS or WallyOS, or is in dev recovery mode. Locked robots are detected and explained.",
+        "Works with any Vector: locked robots are unlocked first, then WallyOS is installed and the robot is connected to this wire-pod.",
     }),
   ];
   if (ws.ble) {
@@ -293,10 +296,15 @@ function wsCheckBLE() {
         case "in_firmware_dev":
         case "in_firmware_dev_ready":
           return wsCheckSSH();
+        case "in_recovery_prod":
+          wsStep("check", "done", "locked robot, recovery mode");
+          return wsUnlockOffer();
         default:
-          wsStep("check", "fail", "locked robot");
-          wsPanel(wsUnlockText, wsButton("Start over", wallySetupStart, true));
+          wsStep("check", "done", "locked robot");
+          wsStep("unlock", "active", "needs recovery mode");
           wsText("/api-ble/disconnect").catch(() => {});
+          wsPanel(...wsRecoveryText,
+            wsButton("Find robot", () => wsReinitBLE().then(() => wsScan()).catch((e) => wsFail("connect", e.message, wallySetupStart))));
       }
     })
     .catch((e) => wsFail("check", "Couldn't read the robot's status: " + e.message, wsCheckBLE));
@@ -340,6 +348,9 @@ function wsCheckSSH() {
       ws.info = info;
       if (info.wallyos) {
         wsStep("check", "done", "WallyOS " + (info.wallyos_version || info.version));
+        if (!ws.steps.unlock) {
+          wsStep("unlock", "skip", "not needed");
+        }
         if (!ws.steps.install || ws.steps.install.state !== "done") {
           wsStep("install", "skip", "already on WallyOS");
         }
@@ -383,7 +394,58 @@ function wsAskKey() {
   );
 }
 
+/* ---------- unlocking a locked production robot ---------- */
+
+function wsUnlockOffer() {
+  wsStep("unlock", "active");
+  wsPanel(
+    "This robot is locked. WallyOS needs an unlocked robot, so wire-pod unlocks it first with the community " +
+      "Unlock-Prod update from websetup.skittle.dev (by Froggitti and kercre123). The robot downloads it straight from there.",
+    "Keep the robot on the charger the whole time. Unlocking takes about 7 minutes; after it, WallyOS is installed. " +
+      "Digital Dream Labs' own app and cloud won't work while he is unlocked. Unlocking can be undone with Revert-To-Prod on websetup.skittle.dev.",
+    wsButton("Unlock this robot", wsUnlock),
+    wsButton("Start over", wallySetupStart, true)
+  );
+}
+
+function wsUnlock() {
+  wsOTA("unlock", "unlock", "Downloading the unlock...", () => {
+    wsStep("unlock", "done", "unlocked");
+    wsRepair("The unlock was downloaded. The robot installs it and restarts, which takes a few minutes.");
+  }, wsUnlockOffer);
+}
+
+// one Bluetooth update (url key for /api-ble/start_ota), with a progress bar until the robot has it
+function wsOTA(step, key, label, done, retry) {
+  wsProgress("Starting the download...", 0);
+  wsText("/api-ble/start_ota?url=" + key)
+    .then((r) => {
+      if (!r.includes("success")) {
+        throw new Error(r);
+      }
+      clearInterval(ws.poll);
+      const t = (ws.poll = setInterval(() => {
+        wsText("/api-ble/get_ota_status").then((s) => {
+          const m = s.match(/([\d.]+)%/);
+          if (s.includes("complete")) {
+            clearInterval(t);
+            done();
+          } else if (s.includes("Error")) {
+            clearInterval(t);
+            wsFail(step, s, retry);
+          } else {
+            wsProgress(label, m ? parseFloat(m[1]) : 0);
+          }
+        }).catch(() => {});
+      }, 2000));
+    })
+    .catch((e) => wsFail(step, "Couldn't start the download: " + e.message, retry));
+}
+
 function wsNeedInstall() {
+  if (!ws.steps.unlock) {
+    wsStep("unlock", "skip", "not needed");
+  }
   wsStep("install", "active");
   if (!ws.release) {
     return wsFail("install", "The newest WallyOS release couldn't be found on GitHub, so it can't be installed right now.", () => wsJSON("/api-wallyos/latest").then((r) => { ws.release = r; wsNeedInstall(); }).catch(() => {}));
@@ -403,30 +465,10 @@ function wsProgress(label, pct) {
 }
 
 function wsInstallBLE() {
-  wsProgress("Starting the download...", 0);
-  wsText("/api-ble/start_ota?url=wallyos")
-    .then((r) => {
-      if (!r.includes("success")) {
-        throw new Error(r);
-      }
-      clearInterval(ws.poll);
-      const t = (ws.poll = setInterval(() => {
-        wsText("/api-ble/get_ota_status").then((s) => {
-          const m = s.match(/([\d.]+)%/);
-          if (s.includes("complete")) {
-            clearInterval(t);
-            wsStep("install", "done", "WallyOS " + ws.release.version);
-            wsRepair("WallyOS was downloaded. The robot now installs it and restarts, which takes a few minutes.");
-          } else if (s.includes("Error")) {
-            clearInterval(t);
-            wsFail("install", s, wsNeedInstall);
-          } else {
-            wsProgress("Downloading WallyOS...", m ? parseFloat(m[1]) : 0);
-          }
-        }).catch(() => {});
-      }, 2000));
-    })
-    .catch((e) => wsFail("install", "Couldn't start the install: " + e.message, wsNeedInstall));
+  wsOTA("install", "wallyos", "Downloading WallyOS...", () => {
+    wsStep("install", "done", "WallyOS " + ws.release.version);
+    wsRepair("WallyOS was downloaded. The robot now installs it and restarts, which takes a few minutes.");
+  }, wsNeedInstall);
 }
 
 function wsInstallSSH() {
@@ -492,7 +534,7 @@ function wsRepair(why) {
   wsPanel(
     why,
     "1. Wait until the robot's face is back.",
-    "2. Double press the button so the key shows again.",
+    "2. Double press the button so the key shows again (if he restarted into recovery mode he shows it by himself).",
     "3. Pair again. Steps that are done are skipped.",
     wsButton("Find robot", () => wsReinitBLE().then(() => wsScan()).catch((e) => wsFail("connect", e.message, wallySetupStart)))
   );

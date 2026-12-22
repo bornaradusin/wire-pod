@@ -393,6 +393,9 @@ func BluetoothSetupAPI(w http.ResponseWriter, r *http.Request) {
 		} else if otaUrl == "wallyos" {
 			otaUrl = WallyOSLocalOTAURL()
 			logger.Println("Starting WallyOS install over BLE (" + otaUrl + ")")
+		} else if otaUrl == "unlock" {
+			otaUrl = UnlockProdOTAURL
+			logger.Println("Starting the production unlock over BLE (" + otaUrl + ")")
 		}
 		if strings.Contains(otaUrl, "https://") {
 			fmt.Fprint(w, "error: ota URL must be http")
