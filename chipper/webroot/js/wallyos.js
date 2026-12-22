@@ -205,7 +205,7 @@ function wsConnect(id) {
       }
       const pin = wsEl("input", { type: "text", className: "pin-input", placeholder: "PIN", maxLength: 6, inputMode: "numeric", autocomplete: "off" });
       const send = () => wsSendPin(pin.value.trim());
-      pin.onkeydown = (e) => e.key === "Enter" && send();
+      pin.onkeydown = (e) => { if (e.key === "Enter") send(); };
       wsPanel("Enter the PIN shown on the robot's screen.", pin, wsEl("br"), wsButton("Send PIN", send));
       pin.focus();
     })
@@ -279,7 +279,7 @@ function wsWifiForm(networks) {
       })
       .catch((e) => wsFail("wifi", "Wi-Fi connection failed: " + e.message, wsWifi));
   };
-  pass.onkeydown = (e) => e.key === "Enter" && go();
+  pass.onkeydown = (e) => { if (e.key === "Enter") go(); };
   wsPanel("Pick the Wi-Fi network for the robot.", select, wsEl("br"), pass, wsEl("br"), wsButton("Connect", go), wsButton("Scan again", wsWifi, true));
 }
 
@@ -329,7 +329,7 @@ function wsAskIP() {
     wsStep("wifi", "done", "already connected");
     wsCheckSSH();
   };
-  ip.onkeydown = (e) => e.key === "Enter" && go();
+  ip.onkeydown = (e) => { if (e.key === "Enter") go(); };
   wsPanel(
     "Enter the robot's IP address. It is shown on the robot's screen: put it on the charger, double press the button, then lift the arm up and down.",
     ip, wsEl("br"), wsButton("Continue", go)
