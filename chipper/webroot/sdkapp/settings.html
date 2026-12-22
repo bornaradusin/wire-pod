@@ -33,9 +33,7 @@
         <div class="main-nav-child"><a href="#" onclick="showSection('section-fps'); return false;"><i
               class="fa-solid fa-film" id="icon-fps" name="icon"></i><br />Animations</a></div>
         <div class="main-nav-child"><a href="#" onclick="showSection('section-screen'); return false;"><i
-              class="fa-solid fa-sun" id="icon-screen" name="icon"></i><br />Screen</a></div>
-        <div class="main-nav-child"><a href="#" onclick="showSection('section-eyes'); return false;"><i
-              class="fa-solid fa-eye" id="icon-eyes" name="icon"></i><br />Eye Color</a></div>
+              class="fa-solid fa-sun" id="icon-screen" name="icon"></i><br />Screen &amp; eyes</a></div>
         <div class="main-nav-child"><a href="#" onclick="showSection('section-face'); return false;"><i
               class="fa-solid fa-user" id="icon-face" name="icon"></i><br />Faces</a></div>
         <div class="main-nav-child"><a href="#" onclick="showSection('section-actions'); return false;"><i
@@ -192,10 +190,7 @@
         </div>
         <div id="eyeSizeStatus" class="center"><small>Needs WallyOS 1.3.1 or later.</small></div>
         <hr>
-      </div>
-
-      <div id="section-eyes" class="toggleable-section" style="display:none;">
-        <h2 style="margin-bottom: 0px;">Eye Color</h2>
+        <h2 class="center" style="margin-bottom: 0px;">Eye colour</h2>
         <hr class="small-hr">
         <h4 style="margin-bottom: 0px; margin-top:0px;">Preset Eye Colors:</h4>
         <div style="text-align: left;" class="center">
@@ -228,6 +223,7 @@
               onclick="sendForm('/api-sdk/eye_color?color=6')">Other Green<br>
           </label>
         </div>
+
         <br />
         <hr class="small-hr">
         <h4 style="margin-top: 0px;" class="center">Custom Eye Color:</h4>
