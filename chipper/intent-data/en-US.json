@@ -251,7 +251,7 @@
 	},
 	{	
 		"name": "intent_imperative_come", 
-		"keyphrases" : ["come to me", "come here" ],
+		"keyphrases" : ["come to me", "come here", "come over here", "come over" ],
 		"requiresexact": false
 	},
 	{	

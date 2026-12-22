@@ -294,7 +294,7 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 			matched = 0
 			for _, b := range intents {
 				for _, c := range b.Keyphrases {
-					if strings.Contains(voiceText, strings.ToLower(c)) && !b.RequireExactMatch {
+					if strings.Contains(voiceText, strings.ToLower(c)) && !b.RequireExactMatch && !partOfLongerRequest(voiceText, strings.ToLower(c)) {
 						logger.Println("Bot " + botSerial + " Partial match for intent " + b.Name + " (" + strings.ToLower(c) + ")")
 						if isOpus {
 							ParamChecker(req, b.Name, voiceText, botSerial)
@@ -339,4 +339,25 @@ func KnowledgeGraphResponseIG(req *vtt.IntentGraphRequest, spokenText string, qu
 		return err
 	}
 	return nil
+}
+
+// partOfLongerRequest: with the AI on, "what time is it and how are you feeling" shouldn't be
+// answered by the greeting alone. A phrase found in only one part of a request joined with "and" or "then"
+// (the other part being at least two words) is left to the AI, which answers all of it.
+func partOfLongerRequest(voiceText, phrase string) bool {
+	if !(vars.Config().Knowledge.Enable && vars.Config().Knowledge.IntentGraph) {
+		return false
+	}
+	for _, sep := range []string{" and ", " then "} {
+		parts := strings.Split(voiceText, sep)
+		if len(parts) < 2 {
+			continue
+		}
+		for _, p := range parts {
+			if !strings.Contains(p, phrase) && len(strings.Fields(p)) >= 2 {
+				return true
+			}
+		}
+	}
+	return false
 }

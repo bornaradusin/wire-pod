@@ -132,6 +132,9 @@ func CreateAIReq(transcribedText, esn string, gpt3tryagain, isKG bool) openai.Ch
 	}
 
 	smsg.Content = CreatePrompt(smsg.Content, model, isKG)
+	if moment := MomentContext(esn); moment != "" {
+		smsg.Content += "\n\n" + moment
+	}
 
 	nChat = append(nChat, smsg)
 	// a question about what he sees always needs a new photo: without the chat history the AI can't
@@ -155,14 +158,22 @@ func CreateAIReq(transcribedText, esn string, gpt3tryagain, isKG bool) openai.Ch
 	aireq := openai.ChatCompletionRequest{
 		Model:               model,
 		MaxCompletionTokens: 2048,
-		Temperature:         1,
-		TopP:                1,
+		Temperature:         configOr(vars.Config().Knowledge.Temperature, 1),
+		TopP:                configOr(vars.Config().Knowledge.TopP, 1),
 		FrequencyPenalty:    0,
 		PresencePenalty:     0,
 		Messages:            nChat,
 		Stream:              true,
 	}
 	return aireq
+}
+
+// a setting from apiConfig.json, or the default when it isn't set
+func configOr(v, def float32) float32 {
+	if v > 0 {
+		return v
+	}
+	return def
 }
 
 func findSentenceEnd(text string) (int, string) {
@@ -197,7 +208,7 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 	start := make(chan bool)
 	stop := make(chan bool)
 	stopStop := make(chan bool)
-	kgReadyToAnswer := make(chan bool)
+	kgReadyToAnswer := make(chan bool, 1)
 	kgStopLooping := false
 	ctx := context.Background()
 	robot, err := botconn.Get(esn)
@@ -225,7 +236,10 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 			}
 			for {
 				if kgStopLooping {
-					kgReadyToAnswer <- true
+					select {
+					case kgReadyToAnswer <- true:
+					default:
+					}
 					break
 				}
 				robot.Conn.PlayAnimation(ctx, &vectorpb.PlayAnimationRequest{
@@ -403,10 +417,8 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 	var stopTTSLoop bool
 	TTSLoopStopped := make(chan bool)
 	for range start {
+		// the answer is here: end the thinking face now instead of after its current loop
 		kgStopLooping = true
-		for range kgReadyToAnswer {
-			break
-		}
 		if !isKG {
 			robot.Conn.PlayAnimation(ctx, &vectorpb.PlayAnimationRequest{
 				Animation: &vectorpb.Animation{Name: "anim_knowledgegraph_searching_getout_01"},
@@ -442,6 +454,7 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 			}()
 		}
 		var disconnect bool
+		var pendingAction string
 		numInResp := 0
 		for {
 			respSlice := fullRespSlice
@@ -461,6 +474,11 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 			}
 			logger.Println(respSlice[numInResp])
 			acts := GetActionsFromString(respSlice[numInResp])
+			for _, a := range acts {
+				if a.Action == ActionDoAction {
+					pendingAction = a.Parameter
+				}
+			}
 			// what he has said so far (fullRespText is only the unfinished tail, often empty,
 			// and an empty assistant message makes the AI server reject the photo request)
 			nChat[len(nChat)-1].Content = strings.Join(respSlice[:numInResp+1], " ")
@@ -492,6 +510,10 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 		if !interrupted {
 			stopStop <- true
 			stop <- true
+			if pendingAction != "" {
+				time.Sleep(time.Millisecond * 700)
+				DoAppAction(pendingAction, robot)
+			}
 		}
 	}
 	return "", nil

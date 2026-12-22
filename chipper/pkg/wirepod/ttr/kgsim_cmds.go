@@ -29,9 +29,38 @@ const (
 	// arg: now
 	ActionGetImage   = 3
 	ActionNewRequest = 4
-	// arg: sound file
-	ActionPlaySound = 4
+	// arg: sound file (was 4, the same number as ActionNewRequest)
+	ActionPlaySound = 5
+	// arg: one of appActions; sent after he finishes speaking
+	ActionDoAction = 6
 )
+
+// things the AI can make him do (WallyOS app intents; other robots ignore the ones they don't know)
+var appActions = map[string]string{
+	"dance":             "intent_imperative_dance",
+	"explore":           "explore_start",
+	"goHome":            "intent_system_charger",
+	"comeHere":          "intent_imperative_come",
+	"fistBump":          "intent_play_fistbump",
+	"highFive":          "intent_wally_highfive",
+	"rollDice":          "intent_wally_rolldice",
+	"flipCoin":          "intent_wally_flipcoin",
+	"rockPaperScissors": "intent_wally_rockpaperscissors",
+	"sing":              "intent_wally_sing",
+	"keepaway":          "intent_play_keepaway",
+}
+
+func DoAppAction(name string, robot *vector.Vector) {
+	intent, ok := appActions[name]
+	if !ok {
+		logger.Println("LLM asked for an unknown action: " + name)
+		return
+	}
+	logger.Println("LLM action: " + name + " (" + intent + ")")
+	if _, err := robot.Conn.AppIntent(context.Background(), &vectorpb.AppIntentRequest{Intent: intent}); err != nil {
+		logger.Println("LLM action failed: " + err.Error())
+	}
+}
 
 var animationMap [][2]string = [][2]string{
 	//"happy, veryHappy, sad, verySad, angry, dartingEyes, confused, thinking, celebrate"
@@ -79,6 +108,63 @@ var animationMap [][2]string = [][2]string{
 		"love",
 		"anim_feedback_iloveyou_02",
 	},
+	// WallyOS animations
+	{
+		"shy",
+		"anim_wally_shy_01",
+	},
+	{
+		"proud",
+		"anim_wally_proud_01",
+	},
+	{
+		"grumpy",
+		"anim_wally_grumpy_01",
+	},
+	{
+		"hopeful",
+		"anim_wally_hopeful_01",
+	},
+	{
+		"startled",
+		"anim_wally_startled_01",
+	},
+	{
+		"tada",
+		"anim_wally_tada_01",
+	},
+	{
+		"yawn",
+		"anim_wally_yawn_01",
+	},
+	{
+		"sneeze",
+		"anim_wally_sneeze_01",
+	},
+	{
+		"hiccups",
+		"anim_wally_hiccups_01",
+	},
+	{
+		"daydream",
+		"anim_wally_daydream_01",
+	},
+	{
+		"lonely",
+		"anim_wally_lonely_01",
+	},
+	{
+		"wiggle",
+		"anim_wally_happy_wiggle_01",
+	},
+	{
+		"playDead",
+		"anim_wally_play_dead_01",
+	},
+	{
+		"airGuitar",
+		"anim_wally_air_guitar_01",
+	},
 }
 
 var soundMap [][2]string = [][2]string{
@@ -107,15 +193,22 @@ var ValidLLMCommands []LLMCommand = []LLMCommand{
 	{
 		Command:         "playAnimationWI",
 		Description:     "Animation that plays while you keep talking. Your main way to show emotion.",
-		ParamChoices:    "happy, veryHappy, sad, verySad, angry, frustrated, dartingEyes, confused, thinking, celebrate, love",
+		ParamChoices:    "happy, veryHappy, sad, verySad, angry, frustrated, dartingEyes, confused, thinking, celebrate, love, shy, proud, grumpy, hopeful, startled, tada, yawn, sneeze, hiccups, daydream, lonely, wiggle, playDead, airGuitar",
 		Action:          ActionPlayAnimationWI,
 		SupportedModels: []string{"all"},
 	},
 	{
 		Command:         "playAnimation",
 		Description:     "Animation that stops your speech. Only use it when asked to play an animation.",
-		ParamChoices:    "happy, veryHappy, sad, verySad, angry, frustrated, dartingEyes, confused, thinking, celebrate, love",
+		ParamChoices:    "happy, veryHappy, sad, verySad, angry, frustrated, dartingEyes, confused, thinking, celebrate, love, shy, proud, grumpy, hopeful, startled, tada, yawn, sneeze, hiccups, daydream, lonely, wiggle, playDead, airGuitar",
 		Action:          ActionPlayAnimation,
+		SupportedModels: []string{"all"},
+	},
+	{
+		Command:         "doAction",
+		Description:     "Really does it once you finish talking. Only when the user asks you to do one of these, at most once, and say what you are about to do.",
+		ParamChoices:    "dance, explore, comeHere, goHome (your charger), fistBump, highFive, rollDice, flipCoin, rockPaperScissors, sing, keepaway",
+		Action:          ActionDoAction,
 		SupportedModels: []string{"all"},
 	},
 	{
@@ -401,22 +494,20 @@ func DoGetImage(msgs []openai.ChatCompletionMessage, param string, robot *vector
 	robot.Conn.EnableMirrorMode(context.Background(), &vectorpb.EnableMirrorModeRequest{
 		Enable: true,
 	})
-	for i := 3; i > 0; i-- {
-		if stopImaging {
-			return
-		}
-		time.Sleep(time.Millisecond * 300)
-		robot.Conn.SayText(
-			context.Background(),
-			&vectorpb.SayTextRequest{
-				Text:           fmt.Sprint(i),
-				UseVectorVoice: true,
-				DurationScalar: 1.05,
-			},
-		)
-		if stopImaging {
-			return
-		}
+	// a quick 3-2-1 in one go (three separate lines took about 4 seconds)
+	if stopImaging {
+		return
+	}
+	robot.Conn.SayText(
+		context.Background(),
+		&vectorpb.SayTextRequest{
+			Text:           "3, 2, 1!",
+			UseVectorVoice: true,
+			DurationScalar: 0.85,
+		},
+	)
+	if stopImaging {
+		return
 	}
 	resp, _ := robot.Conn.CaptureSingleImage(
 		context.Background(),

@@ -63,3 +63,25 @@ window.addEventListener("load", () => {
   const choice = document.getElementById(on ? "fps60on" : "fps60off");
   if (choice) choice.checked = true;
 });
+
+// WallyOS screen brightness: auto, low, medium (default) or high. Remembered on this page like the others.
+function setBrightness(level) {
+  const status = document.querySelector("#brightnessStatus small");
+  fetch("/api-sdk/brightness?serial=" + esn + "&level=" + level, { method: "POST" })
+    .then((r) => r.text())
+    .then((t) => {
+      if (t == "success") {
+        localStorage.setItem("brightness-" + esn, level);
+        status.textContent = "Set to " + level + ".";
+      } else {
+        status.textContent = "Couldn't set it: " + t;
+      }
+    })
+    .catch(() => (status.textContent = "Couldn't reach wire-pod."));
+}
+
+window.addEventListener("load", () => {
+  const level = localStorage.getItem("brightness-" + esn) || "medium";
+  const choice = document.getElementById("brightness-" + level);
+  if (choice) choice.checked = true;
+});
