@@ -570,15 +570,50 @@ function checkUpdate() {
           displayMessage("cCommit", `Based on wire-pod commit: ${parsed.installedcommit}`);
           getE("cCommit").style.display = "block";
           if (parsed.avail) {
-            displayMessage("aUpdate", `A newer version of WirePod (${parsed.currentversion}) is available! Use this guide to update WirePod: `);
+            displayMessage("aUpdate", `wire-pod ${parsed.currentversion} is available.`);
             getE("updateGuideLink").style.display = "block";
+            getE("updateNowButton").style.display = "inline-block";
           } else {
             displayMessage("aUpdate", "You are on the latest version.");
             getE("updateGuideLink").style.display = "none";
+            getE("updateNowButton").style.display = "none";
           }
         }
       }
     });
+}
+
+// "Update now": wire-pod downloads the newest release and restarts. The page waits for it to come back.
+function updateNow() {
+  getE("updateNowButton").style.display = "none";
+  displayMessage("updateProgress", "Downloading the update... wire-pod restarts by itself, this page reconnects when it is back.");
+  fetch("/api/update_now", { method: "POST" })
+    .then((r) => r.text())
+    .then((t) => {
+      if (t.startsWith("error")) {
+        displayMessage("updateProgress", "The update couldn't start: " + t.replace(/^error:?\s*/, ""));
+        getE("updateNowButton").style.display = "inline-block";
+        return;
+      }
+      const started = Date.now();
+      const poll = setInterval(() => {
+        fetch("/api/get_version_info", { cache: "no-store" })
+          .then((r) => r.json())
+          .then((v) => {
+            if (!v.avail) {
+              clearInterval(poll);
+              displayMessage("updateProgress", "Updated to wire-pod " + v.installedversion + ". Reload the page to use the new version.");
+              checkUpdate();
+            } else if (Date.now() - started > 10 * 60 * 1000) {
+              clearInterval(poll);
+              displayMessage("updateProgress", "The update didn't finish within 10 minutes. wire-pod keeps running the old version; try again later.");
+              getE("updateNowButton").style.display = "inline-block";
+            }
+          })
+          .catch(() => {});   // wire-pod is restarting
+      }, 5000);
+    })
+    .catch((e) => displayMessage("updateProgress", "The update couldn't start: " + e));
 }
 
 function showLanguage() {

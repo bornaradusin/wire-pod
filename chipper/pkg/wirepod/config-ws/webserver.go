@@ -63,6 +63,8 @@ func apiHandler(w http.ResponseWriter, r *http.Request) {
 		handleGetOTA(w, r)
 	case "get_version_info":
 		handleGetVersionInfo(w)
+	case "update_now":
+		handleUpdateNow(w, r)
 	case "generate_certs":
 		handleGenerateCerts(w)
 	case "is_api_v3":
