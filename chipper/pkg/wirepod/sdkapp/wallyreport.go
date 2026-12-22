@@ -36,7 +36,7 @@ func loadWallyReports() {
 
 // POST /api-sdk/wally_report?serial=ESN, body "key=value" lines (from the robot)
 func wallyReportHandler(w http.ResponseWriter, r *http.Request) {
-	serial := strings.ToLower(r.FormValue("serial"))
+	serial := strings.ToLower(r.URL.Query().Get("serial")) // not FormValue: that would read the body as a form
 	if r.Method != http.MethodPost || !wallySerialRe.MatchString(serial) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
