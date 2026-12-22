@@ -1,5 +1,5 @@
 var colorPicker = new iro.ColorPicker("#picker", {
-  width: 250,
+  width: 190,
   layout: [
     {
       component: iro.ui.Wheel,

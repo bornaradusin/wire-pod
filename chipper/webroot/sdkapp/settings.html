@@ -14,8 +14,23 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="Thu, 01 Jan 1970 00:00:00 GMT">
   <style>
-    .ws-group { text-align: center; text-transform: uppercase; letter-spacing: 0.08em; font-size: 1.05em; opacity: 0.8; margin: 28px 0 4px; }
+    #section-wallyos .ws-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; margin: 0 6px; }
+    #section-wallyos .ws-group { grid-column: 1 / -1; text-align: center; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.95em; opacity: 0.75; margin: 14px 0 0; }
+    #section-wallyos .ws-card { border: 1px solid #3a3a3a; border-radius: 10px; padding: 8px 12px 10px; text-align: center; }
+    #section-wallyos .ws-wide { grid-column: 1 / -1; }
+    #section-wallyos .ws-card h2 { font-size: 1.2em; margin: 2px 0 4px; }
+    #section-wallyos .ws-card h4 { font-size: 0.95em; margin: 4px 0; }
+    #section-wallyos .ws-card p { font-size: 0.85em; opacity: 0.8; margin: 2px 0 6px; }
+    #section-wallyos .ws-card br { display: none; }
+    #section-wallyos .ws-card .center { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 10px; text-align: center !important; }
+    #section-wallyos .ws-card label { display: inline-flex; align-items: center; gap: 5px; margin: 0; }
+    #section-wallyos .ws-card input[type=radio], #section-wallyos .ws-card input[type=radio]:checked:after { width: 24px; height: 24px; top: 0; }
+    #section-wallyos .ws-card small { opacity: 0.7; }
+    #section-wallyos .ws-card input[type=text] { width: auto; max-width: 60%; display: inline-block; }
+    #section-wallyos .ws-card button { display: inline-block; width: auto; margin: 4px; }
     #section-wallyos select { min-width: 10em; }
+    #section-wallyos .ws-eye { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 30px; }
+    #section-wallyos .ws-eye-presets { flex: 1 1 260px; max-width: 420px; }
   </style>
 </head>
 
@@ -141,9 +156,10 @@
 
 
       <div id="section-wallyos" class="toggleable-section" style="display:none;">
-        <h2 class="ws-group" id="wg-screen" style="margin-top: 8px;">Screen &amp; eyes</h2>
+        <div class="ws-grid">
+        <h2 class="ws-group" id="wg-screen">Screen, eyes &amp; animations</h2>
+        <div class="ws-card">
         <h2 class="center">Screen brightness</h2>
-        <hr class="small-hr">
         <p class="center">Auto uses the normal brightness in light and dims his screen when the room is dark.</p>
         <div style="text-align: left;" class="center">
           <label>
@@ -160,9 +176,9 @@
           </label>
         </div>
         <div id="brightnessStatus" class="center"><small>Needs WallyOS 1.3.0 or later.</small></div>
-        <hr>
+        </div>
+        <div class="ws-card">
         <h2 class="center">Eye size</h2>
-        <hr class="small-hr">
         <p class="center">Sets his eye size in every animation. Small is the smaller, rounder style; Normal is Vector's usual size.</p>
         <div style="text-align: left;" class="center">
           <label>
@@ -179,9 +195,24 @@
           </label>
         </div>
         <div id="eyeSizeStatus" class="center"><small>Needs WallyOS 1.3.1 or later.</small></div>
-        <hr>
+        </div>
+        <div class="ws-card">
+        <h2 class="center">Smoother animations (60 fps)</h2>
+        <p class="center">Uses more power and gets warmer. Turn it off if he gets too warm.</p>
+        <div style="text-align: left;" class="center">
+          <label>
+            <input type="radio" name="fps60" id="fps60off" value="Off" onclick="setFps60(false)">Off<br>
+          </label>
+          <label>
+            <input type="radio" name="fps60" id="fps60on" value="On" onclick="setFps60(true)">On<br>
+          </label>
+        </div>
+        <div id="fps60Status" class="center"><small>Applies after he restarts. Needs WallyOS 1.2.0 or later.</small></div>
+        </div>
+        <div class="ws-card ws-wide">
         <h2 class="center" style="margin-bottom: 0px;">Eye colour</h2>
-        <hr class="small-hr">
+          <div class="ws-eye">
+          <div class="ws-eye-presets">
         <h4 style="margin-bottom: 0px; margin-top:0px;">Preset Eye Colors:</h4>
         <div style="text-align: left;" class="center">
           <label>
@@ -215,30 +246,19 @@
         </div>
 
         <br />
-        <hr class="small-hr">
+          </div>
+          <div class="ws-eye-custom">
         <h4 style="margin-top: 0px;" class="center">Custom Eye Color:</h4>
         <div class="center" id="picker"></div><br />
         <div class="center">
           <button class="settings" onclick="sendCustomColor()">Submit</button>
         </div>
-        <hr>
-        <h2 class="ws-group" id="wg-anim">Animations</h2>
-        <h2 class="center">Smoother animations (60 fps)</h2>
-        <hr class="small-hr">
-        <p class="center">Uses more power and gets warmer. Turn it off if he gets too warm.</p>
-        <div style="text-align: left;" class="center">
-          <label>
-            <input type="radio" name="fps60" id="fps60off" value="Off" onclick="setFps60(false)">Off<br>
-          </label>
-          <label>
-            <input type="radio" name="fps60" id="fps60on" value="On" onclick="setFps60(true)">On<br>
-          </label>
+          </div>
+          </div>
         </div>
-        <div id="fps60Status" class="center"><small>Applies after he restarts. Needs WallyOS 1.2.0 or later.</small></div>
-        <hr>
-        <h2 class="ws-group" id="wg-listen">Listening &amp; speech</h2>
+        <h2 class="ws-group" id="wg-listen">Listening, speech &amp; network</h2>
+        <div class="ws-card">
         <h2 class="center">Listening</h2>
-        <hr class="small-hr">
         <p class="center">The longest question he listens to after the wake word.</p>
         <div class="center">
           <select id="wally-question_len" onchange="setWallySetting('question_len', this.value)">
@@ -259,27 +279,26 @@
           </select>
         </div>
         <div id="wallyListenStatus" class="center"><small>Needs WallyOS 1.3.2 or later.</small></div>
-        <hr>
+        </div>
+        <div class="ws-card">
         <h2 class="center">Speech glow</h2>
-        <hr class="small-hr">
         <p class="center">His back lights pulse with his syllables in his eye colour while he talks.</p>
         <div style="text-align: left;" class="center">
           <label><input type="radio" name="wally-speech_glow" id="wally-speech_glow-on" onclick="setWallySetting('speech_glow', 'on')">On<br></label>
           <label><input type="radio" name="wally-speech_glow" id="wally-speech_glow-off" onclick="setWallySetting('speech_glow', 'off')">Off<br></label>
         </div>
-        <hr>
-        <h2 class="ws-group" id="wg-net">Network</h2>
+        </div>
+        <div class="ws-card">
         <h2 class="center">Network name</h2>
-        <hr class="small-hr">
         <p class="center">Besides Vector-XXXX.local he also answers to this name on your network (default Wally, so
           Wally.local). Letters, digits and dashes.</p>
         <div class="center">
           <input type="text" id="wally-net_name" maxlength="32" placeholder="Wally">
           <button onclick="setWallySetting('net_name', document.getElementById('wally-net_name').value)">Set</button>
         </div>
-        <hr>
+        </div>
+        <div class="ws-card">
         <h2 class="center">Remote log</h2>
-        <hr class="small-hr">
         <p class="center">Sends his log (and a vitals line a minute: CPU, memory, temperatures, battery) to a log server
           on your network, for example a syslog server on TCP port 514. Off by default.</p>
         <div class="center">
@@ -287,6 +306,8 @@
           <button onclick="setWallySetting('remote_log', document.getElementById('wally-remote_log').value || 'off')">Set</button>
         </div>
         <div id="wallySettingStatus" class="center"><small>Needs WallyOS 1.3.2 or later.</small></div>
+        </div>
+        </div>
         <hr>
       </div>
 
