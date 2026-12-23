@@ -3,7 +3,7 @@ package sdkapp
 // Home Assistant API (/api-ha/). Every request needs the access key (see webguard/accesskey.go).
 //
 //   GET  /api-ha/info                  this wire-pod: id, name, version
-//   GET  /api-ha/robots                robots wire-pod knows
+//   GET  /api-ha/robots                robots wire-pod knows, with their software version
 //   GET  /api-ha/state                 sensor state of every robot
 //   POST /api-ha/message   {serial, text}
 //   POST /api-ha/announce  {serial, text, urgent}
@@ -55,6 +55,10 @@ type haRobot struct {
 	IP      string `json:"ip"`
 	Online  bool   `json:"online"`
 	WallyOS bool   `json:"wallyos"` // has the WallyOS extras (reports its settings)
+	// software version to show ("WallyOS 1.3.4", or the robot's OS version), and the
+	// robot's internal OS build; empty until known
+	Version   string `json:"version"`
+	OSVersion string `json:"os_version"`
 }
 
 func haRobots() []haRobot {
@@ -65,12 +69,15 @@ func haRobots() []haRobot {
 		if name == "" {
 			name = vars.RobotNameForESN(b.Esn)
 		}
+		shown, internal := robotVersion(esn)
 		out = append(out, haRobot{
-			Serial:  esn,
-			Name:    name,
-			IP:      b.IPAddress,
-			Online:  haOnline(esn),
-			WallyOS: isWallyOS(esn),
+			Serial:    esn,
+			Name:      name,
+			IP:        b.IPAddress,
+			Online:    haOnline(esn),
+			WallyOS:   isWallyOS(esn),
+			Version:   shown,
+			OSVersion: internal,
 		})
 	}
 	return out

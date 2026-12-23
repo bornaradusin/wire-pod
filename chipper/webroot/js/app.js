@@ -347,7 +347,7 @@ async function renderRobots() {
     }
     const r = robots[b.esn];
     c.name.textContent = b.name || b.esn;
-    c.sub.textContent = b.esn + (b.ip_address ? " · " + b.ip_address : "");
+    c.sub.textContent = b.esn + (b.ip_address ? " · " + b.ip_address : "") + (b.version ? " · " + b.version : "");
     c.card.classList.toggle("off", !b.active);
     if (b.active) {
       refreshBattery(b.esn);
@@ -451,6 +451,7 @@ async function loadRobotLine() {
   if (bt) parts.push(bt);
   parts.push(b.esn);
   if (b.ip_address) parts.push(b.ip_address);
+  if (b.version) parts.push(b.version);
   $("rLine").textContent = parts.join(" · ");
   $("dispName").value = b.display_name || "";
   $("dispName").placeholder = b.display_name ? "Display name" : b.name || "Display name";

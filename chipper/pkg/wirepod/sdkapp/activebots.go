@@ -17,8 +17,9 @@ type activeBot struct {
 	IP          string `json:"ip_address"`
 	Active      bool   `json:"active"`
 	SecondsSeen int64  `json:"seconds_since_seen"`
+	Version     string `json:"version"`    // software version to show, "" until known
+	OSVersion   string `json:"os_version"` // the robot's internal OS build
 }
-
 
 func activeBotsHandler(w http.ResponseWriter) {
 	bots := []activeBot{}
@@ -35,6 +36,7 @@ func activeBotsHandler(w http.ResponseWriter) {
 			Active:      vars.BotIsActive(robot.Esn),
 			SecondsSeen: -1,
 		}
+		b.Version, b.OSVersion = robotVersion(robot.Esn)
 		if t, ok := vars.BotLastSeen(robot.Esn); ok {
 			b.SecondsSeen = int64(time.Since(t) / time.Second)
 		}

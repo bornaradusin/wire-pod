@@ -349,7 +349,7 @@ function wsCheckSSH() {
       ws.esn = info.esn || ws.esn;
       ws.info = info;
       if (info.wallyos) {
-        wsStep("check", "done", "WallyOS " + (info.wallyos_version || info.version));
+        wsStep("check", "done", info.wallyos_version ? "WallyOS " + info.wallyos_version : "WallyOS");
         if (!ws.steps.unlock) {
           wsStep("unlock", "skip", "not needed");
         }
