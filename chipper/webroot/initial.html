@@ -1,95 +1,61 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="en">
 <head>
-    
-  <title>Wire-Pod Initial Setup</title>
-  <!-- Meta Apple tags for a PWA like experience. -->
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="theme-color" content="#1e1e1e">
-  <link rel="stylesheet" type="text/css" href="css/style.css" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="stylesheet" type="text/css" href="/fontawesome/css/fa-solid.min.css" />
+  <meta charset="utf-8">
+  <title>wire-pod setup</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#121416">
   <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="Thu, 01 Jan 1970 00:00:00 GMT">
+  <link rel="icon" href="/favicon.png">
+  <script>
+    (function () {
+      var t = localStorage.getItem("wpTheme"), a = localStorage.getItem("wpAccent");
+      if (t === "light") document.documentElement.classList.add("light");
+      if (a) document.documentElement.style.setProperty("--accent", a);
+    })();
+  </script>
+  <link rel="stylesheet" href="css/app.css">
 </head>
-
 <body>
-  <div id="outer">
-    <div id="content" class="">
-      <h1>Wire-Pod Setup</h1>
-      <hr />
-      <div id="setup-status"></div>
-      <div id="config-options" style="display: block">
-        <p>
-          Welcome to wire-pod! Configure these
-          options to your liking then click the "Submit Settings" button at the
-          bottom to finish setting up wire-pod.
-        </p>
-        <hr />
-        <div id="section-conn" style="display: block">
-          <h3>Connection Method</h3>
-          <hr class="small-hr">
-          <div class="center" id="connStatus"></div>
-          <select onchange="checkConn()" name="connSelection" id="connSelection">
-            <option value="ep">
-              Escape Pod (recommended for regular, production robots)
-            </option>
-            <option value="ip">
-              IP Address (recommended for OSKR/dev-unlocked robots)
-            </option>
-          </select>
-          <div class="center" id="portViz" style="display: none">
-            <label for="portInput">Input custom port here (default is 443)</label>
-            <input type="text" id="portInput" name="portInput" placeholder="443" />
-          </div>
-          <hr />
+<main style="max-width: 640px; margin: 0 auto">
+  <div class="page on">
+    <div><h1>Welcome to wire-pod</h1><p class="hint">Choose these two things, then press Finish setup. Weather and AI answers can be set up afterwards under Voice &amp; AI.</p></div>
+    <div id="setup-status" class="card" style="display: none"></div>
+    <div id="config-options" class="page on" style="gap: 16px">
+      <div class="card" id="section-conn">
+        <div class="h">How robots find wire-pod</div>
+        <select class="field" onchange="checkConn()" name="connSelection" id="connSelection" aria-label="Connection method">
+          <option value="ep">Escape Pod (for regular, production robots)</option>
+          <option value="ip">IP address (for OSKR or dev-unlocked robots)</option>
+        </select>
+        <div id="portViz" style="display: none" class="form">
+          <label>Port (443 if empty)<input class="field" type="text" id="portInput" name="portInput" placeholder="443"></label>
         </div>
-
-        <div id="section-language" style="display: none">
-          <h3>Speech-to-Text Language</h3>
-          <hr class="small-hr">
-          <div class="center" id="languageStatus"></div>
-          <div id="languageSelectionDiv">
-            <select name="languageSelection" id="languageSelection">
-              <option value="en-US">English (US)</option>
-              <option value="it-IT">Italian (IT)</option>
-              <option value="es-ES">Spanish (ES)</option>
-              <option value="fr-FR">French (FR)</option>
-              <option value="de-DE">German (DE)</option>
-              <option value="pt-BR">Portuguese (BR)</option>
-              <option value="pl-PL">Polish (PL)</option>
-              <option value="tr-TR">Turkish (TR)</option>
-              <option value="ko-KR">Korean (KR)</option>
-              <option value="zh-CN">Chinese (CN)</option>
-              <option value="ru-RU">Russian (RU)</option>
-              <option value="nt-NL">Dutch (NL)</option>
-              <option value="uk-UA">Ukrainian (UA)</option>
-              <option value="vi-VN">VietNamese (VN)</option>
-            </select>
-          </div>
-          <hr />
-        </div>
-
-        <small class="desc">Weather and Knowledge Graph settings can be configured in the Server Settings page once
-          wire-pod is set up.</small>
-        <hr />
-
-        <button onclick="sendSetupInfo()">
-          Submit Settings
-        </button>
+        <div id="connStatus"></div>
       </div>
+      <div class="card" id="section-language" style="display: none">
+        <div class="h">Speech recognition language</div>
+        <div id="languageStatus"></div>
+        <div id="languageSelectionDiv">
+          <select class="field" name="languageSelection" id="languageSelection" aria-label="Speech recognition language">
+            <option value="en-US">English (US)</option><option value="it-IT">Italian</option><option value="es-ES">Spanish</option>
+            <option value="fr-FR">French</option><option value="de-DE">German</option><option value="pt-BR">Portuguese (BR)</option>
+            <option value="pl-PL">Polish</option><option value="tr-TR">Turkish</option><option value="ko-KR">Korean</option>
+            <option value="zh-CN">Chinese</option><option value="ru-RU">Russian</option><option value="nt-NL">Dutch</option>
+            <option value="uk-UA">Ukrainian</option><option value="vi-VN">Vietnamese</option>
+          </select>
+        </div>
+      </div>
+      <div class="row"><button class="btn primary" onclick="sendSetupInfo()">Finish setup</button></div>
     </div>
   </div>
-</body>
-<script src="./js/ui.js"></script>
-<script src="./js/main.js"></script>
+</main>
 <script src="./js/initial.js"></script>
-<!-- <script src="./sdkapp/js/main.js"></script> -->
 <script>
+  // show the status box once there is something in it
+  new MutationObserver(function () { document.getElementById("setup-status").style.display = ""; })
+    .observe(document.getElementById("setup-status"), { childList: true });
   checkLanguage();
 </script>
-
+</body>
 </html>

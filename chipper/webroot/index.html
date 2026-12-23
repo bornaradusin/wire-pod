@@ -1,245 +1,359 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="en">
 <head>
-  <title>Wire-Pod</title>
-  <!-- Meta Apple tags for a PWA like experience. -->
+  <meta charset="utf-8">
+  <title>wire-pod</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="theme-color" content="#1e1e1e">
-  <link rel="stylesheet" type="text/css" href="css/style.css" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <link rel="stylesheet" type="text/css" href="/fontawesome/css/fa-solid.min.css" />
+  <meta name="theme-color" content="#121416">
   <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="Thu, 01 Jan 1970 00:00:00 GMT">
+  <link rel="icon" href="/favicon.png">
+  <script>
+    // theme and accent before the page draws, so it doesn't flash
+    (function () {
+      var t = localStorage.getItem("wpTheme"), a = localStorage.getItem("wpAccent");
+      if (t === "light") document.documentElement.classList.add("light");
+      if (a) document.documentElement.style.setProperty("--accent", a);
+    })();
+  </script>
+  <link rel="stylesheet" href="css/app.css">
 </head>
-
 <body>
-  <div id="outer">
-    <div id="content" class="">
-      <h1>Wire-Pod</h1>
-      
-      <div class="main-nav-parent">
-        <!--WP settings-->
-        <div class="main-nav-child">
-          <a href="setup.html"><i class="fa-solid fa-gear"></i><br />Server Settings</a>
-        </div>
-        <!--Bot Setup-->
-        <div class="main-nav-child">
-          <a href="#" onclick="showBotAuth(); return false;"><i class="fa solid fa-robot" id="icon-BotAuth"
-              name="icon"></i><br />Bot Setup</a>
-        </div>
-        <!--Custom Intents-->
-        <div class="main-nav-child">
-          <a href="#" onclick="showIntents(); return false;"><i class="fa-solid fa-microphone-lines" id="icon-Intents"
-              name="icon"></i><br />Custom Intents</a>
-        </div>
-        <!--Logs-->
-        <div class="main-nav-child">
-          <a href="#" onclick="showLog(); return false;"><i class="fa-solid fa-file-lines" id="icon-Logs"
-              name="icon"></i><br />Log</a>
-        </div>
-        <!--Version-->
-        <div class="main-nav-child">
-          <a href="#" onclick="showVersion(); return false;"><i class="fa-solid fa-code-compare" id="icon-Version"
-              name="icon"></i><br />Version Info</a>
-        </div>
-        <!--UI Customizer-->
-        <div class="main-nav-child">
-          <a href="#" onclick="showUICustomizer(); return false;"><i class="fa-solid fa-pen-nib" id="icon-Customizer"
-              name="icon"></i><br />UI Settings</a>
-        </div>
-      </div>
-      <hr />
-      <!-- active bots -->
-      <div id="botStats"></div>
-      <hr />
-      <div id="section-intents" style="display: none">
-        <h2 id="foldable-add" onclick="toggleSection('content-add', 'content-edit')">
-          <span>+</span>
-          Add a custom intent
-        </h2>
-        <div class="content" id="content-add">
-          <p>
-            For more details, see
-            <a href="https://github.com/kercre123/wire-pod/wiki/Custom-Intents" target="_blank">the Custom Intents page of the wiki</a>
-          </p>
-          <div id="addIntentStatus"></div>
-          <form id="intentAddForm">
-            <label for="nameAdd">Custom intent name:</label>
-            <input type="text" name="nameAdd" id="nameAdd" /><br />
-            <label for="descriptionAdd">Custom intent description:</label>
-            <input type="text" name="descriptionAdd" id="descriptionAdd" /><br />
-            <label for="utterancesAdd">Utterances that will trigger the intent (separated by
-              ,):</label>
-            <input type="text" name="utterancesAdd" id="utterancesAdd" /><br />
-            <div id="intentAddSelect"></div>
-            <label for="paramnameAdd">Intent parameter name (not required):</label>
-            <input type="text" name="paramnameAdd" id="paramnameAdd" /><br />
-            <label for="paramvalueAdd">Intent parameter value (not required):</label>
-            <input type="text" name="paramvalueAdd" id="paramvalueAdd" /><br />
-            <label for="execAdd">Path to script/program to execute after sending intent (not
-              required):</label>
-            <input type="text" name="execAdd" id="execAdd" /><br />
-            <label for="execAdd">Arguments for script/program (seperated by ,) (not required):</label>
-            <input type="text" name="execAddArgs" id="execAddArgs" size="50" /><br />
-            <label for="luaAdd">Lua code to run (not required):</label>
-            <textarea id="luaAdd"></textarea>
-          </form>
-          <div>
-            <button onclick="sendIntentAdd()">Add intent</button>
-          </div>
-          <hr />
-        </div>
+<div class="app">
 
-        <h2 id="foldable-edit" onclick="toggleSection('content-edit', 'content-add')">
-          <span>+</span>
-          Edit/delete a custom intent
-        </h2>
-        <div class="content" id="content-edit">
-          <div id="editSelect"></div>
-          <div id="editIntentStatus"></div>
-          <div id="deleteIntentStatus"></div>
-          <div>
-            <div>
-              <button onclick="editFormCreate()">Edit selected intent</button>
-              <button onclick="deleteSelectedIntent()">
-                Delete selected intent
-              </button>
-            </div>
-          </div>
-          <div id="editIntentForm"></div>
-          <hr />
-        </div>
-      </div>
-
-      <div id="section-botauth" style="display: none">
-        <h2>Set up WallyOS</h2>
-        <small class="desc">Installs the newest WallyOS on an unlocked Vector and connects it to this wire-pod.</small>
-        <hr class="small-hr">
-        <div id="wallySteps" style="text-align: left; display: inline-block;"></div>
-        <hr class="small-hr">
-        <div id="wallyPanel"></div>
-        <hr />
-        <details id="advancedSetup" ontoggle="if (this.open) checkBLECapability()">
-        <summary>Advanced: standard wire-pod setup</summary>
-        <h2>Authentication</h2>
-        <small class="desc" id="bleDesc" style="display: none;">Can be used with any bot in any state, including dev.</small>
-        <hr class="small-hr">
-        <div>
-          <div id="disconnectButton"></div>
-        </div>
-        <div>
-          <div id="botAuth"></div>
-        </div>
-        <div id="oskrSection" style="display: none;">
-        <hr />
-        <div>
-          <h3>Configure an OSKR/dev-unlocked robot</h3>
-          <hr class="small-hr">
-          <small class="desc">Works with firmware 1.4 and above.</small>
-          <div id="oskrSetupProgress"></div>
-          <div id="oskrSetup">
-            <p><b>If you have an OSKR/dev-unlocked bot;</b> enter the bot's IP
-              address, then click "Set up bot". wire-pod will try the standard
-              dev SSH key first and ask for your bot's key if that doesn't work.
-              After that, use the above section to finish setting up your bot.</p>
-            <hr class="small-hr">
-            <input class="tinput" type="text" id="sshIp" name="sshIp" placeholder="Bot IP address" /><br />
-            <div id="sshKeyEntry" style="display: none;">
-              <small class="desc">Upload the bot's SSH key:</small><br />
-              <input type="file" id="sshKeyFile" name="sshKeyFile" /><br />
-            </div>
-            <hr class="small-hr">
-            <button onclick="doSSHSetup()">Set up bot</button>
-          </div>
-        </div>
-        </div>
-        <hr />
-        <div id="legacySetup" style="display: none;">
-          <button class="small-button" onclick="useLegacySetup()">Legacy setup</button>
-        </div>
-        </details>
-      </div>
-
-      <div id="section-log" style="display: none">
-        <h2>Log</h2>
-        <hr class="small-hr">
-        <div class="center">
-          <div style="text-align:left">
-            <input id="logdebug" name="logdebug" type="checkbox" />
-            <label class="checkbox-label" for="logdebug">Show all logs</label><br />
-            <input id="logscrollbottom" name="logscrollbottom" type="checkbox" />
-            <label class="checkbox-label" for="logscrollbottom">Scroll to bottom</label>
-          </div>
-        </div>
-        <textarea id="botTranscriptedTextArea" rows="7" cols="50">
-          loading log...
-        </textarea>
-        <hr class="log-hr" />
-      </div>
-
-      <div id="section-version" style="display: none">
-        <h2>Version</h2>
-        <hr class="small-hr">
-        <div id="versionDiv">
-          <button onclick="checkUpdate()">
-            Check For Update
-          </button>
-          <hr class="small-hr">
-          <p id="cVersion"></p>
-          <small class="desc" style="display: none;" id="cCommit"></small>
-          <p id="aUpdate"></p>
-          <button id="updateNowButton" style="display: none" onclick="updateNow()">Update now</button>
-          <p id="updateProgress"></p>
-          <a id="updateGuideLink" style="display: none" target="_blank"
-            href="https://github.com/bornaradusin/wire-pod/releases/latest">Release notes</a>
-          <small class="desc" style="display: block;">wire-pod also updates itself every week.</small>
-        </div>
-        <hr />
-      </div>
-
-      <div id="section-uicustomizer" style="display: none">
-        <h2>UI Customizer</h2>
-        <hr class="small-hr">
-        <p>Accent Color</p>
-        <select onchange="setUIColor()" id="accent-color-choose">
-          <option value="teal" selected="selected">Teal (default)</option>
-          <option value="orange">Orange</option>
-          <option value="yellow">Yellow</option>
-          <option value="lime">Lime</option>
-          <option value="sapphire">Sapphire</option>
-          <option value="purple">Purple</option>
-          <option value="green">Green</option>
-        </select>
-        <hr class="small-hr">
-        <p>Body Font</p>
-        <select onchange="setUIFont()" id="body-font-choose">
-          <option style="font-family: 'DroidSans';" value="droidsans" selected="selected">Droid Sans (default)</option>
-          <option style="font-family: 'IBMVGA';" value="ibmvga">IBM VGA 8x16 (retro)</option>
-        </select>
-        <hr />
-      </div>
-
+  <nav class="side" aria-label="Main">
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="5" width="24" height="18" rx="6" fill="none" stroke="var(--accent)" stroke-width="2"></rect><rect x="8" y="11" width="4" height="6" rx="1.5" fill="var(--accent)"></rect><rect x="16" y="11" width="4" height="6" rx="1.5" fill="var(--accent)"></rect></svg>
+      <div><b>wire-pod</b><small id="navVersion">&nbsp;</small></div>
     </div>
-  </div>
+    <a class="nav" href="#robots" data-page="robots">Robots</a>
+    <a class="nav" href="#ai" data-page="ai">Voice &amp; AI</a>
+    <a class="nav" href="#cmds" data-page="cmds">Custom commands</a>
+    <a class="nav" href="#log" data-page="log">Log</a>
+    <a class="nav" href="#upd" data-page="upd">Updates &amp; look</a>
+  </nav>
+
+  <main>
+
+    <!-- Robots -->
+    <section class="page" id="p-robots">
+      <div><h1>Robots</h1><p class="hint">Pick a robot to change its settings, or set up a new one.</p></div>
+      <div class="grid" id="robotCards">
+        <div class="card dashed" id="newRobotCard">
+          <div class="h">Set up a new robot</div>
+          <p class="hint">Pairs him, unlocks him if needed, installs WallyOS and connects him to this wire-pod.</p>
+          <div class="row">
+            <a class="btn primary" href="#setup">Set up WallyOS</a>
+            <a class="btn" href="https://bornaradusin.github.io/WallyOS/setup/" target="_blank" rel="noopener">Web setup (Chrome or Edge)</a>
+          </div>
+        </div>
+      </div>
+      <p class="hint" id="robotsNote"></p>
+    </section>
+
+    <!-- Set up WallyOS -->
+    <section class="page" id="p-setup">
+      <div><a class="linkbtn" href="#robots">← Robots</a><h1>Set up WallyOS</h1><p class="hint">Installs the newest WallyOS on a Vector and connects him to this wire-pod. Steps that are done are skipped when you start again.</p></div>
+      <div class="grid">
+        <div class="card"><div class="h">Steps</div><div id="wallySteps"></div></div>
+        <div class="card"><div class="h">Now</div><div id="wallyPanel" class="flow"></div></div>
+        <div class="card wide">
+          <details class="adv" id="advancedSetup" ontoggle="if (this.open) checkBLECapability()">
+            <summary>Advanced: standard wire-pod setup</summary>
+            <div class="flow" style="margin-top: 12px">
+              <div class="h">Authentication</div>
+              <small class="desc" id="bleDesc" style="display: none;">Works with any robot in any state, including dev.</small>
+              <div id="disconnectButton"></div>
+              <div id="botAuth" class="flow"></div>
+              <div id="oskrSection" class="flow" style="display: none;">
+                <div class="h">Set up an OSKR or dev-unlocked robot</div>
+                <small class="desc">Works with firmware 1.4 and above. Enter the robot's IP address; wire-pod tries the standard dev SSH key first and asks for your robot's key if that doesn't work.</small>
+                <div id="oskrSetupProgress"></div>
+                <div id="oskrSetup" class="flow">
+                  <input type="text" id="sshIp" name="sshIp" placeholder="Robot IP address" autocomplete="off">
+                  <div id="sshKeyEntry" style="display: none;">
+                    <small class="desc">The robot's SSH key:</small>
+                    <input type="file" id="sshKeyFile" name="sshKeyFile">
+                  </div>
+                  <button onclick="doSSHSetup()">Set up robot</button>
+                </div>
+              </div>
+              <div id="legacySetup" style="display: none;">
+                <button class="small-button" onclick="useLegacySetup()">Legacy setup</button>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- One robot -->
+    <section class="page" id="p-robot">
+      <div class="headrow">
+        <div>
+          <a class="linkbtn" href="#robots">← Robots</a>
+          <h1 id="rName">Robot</h1>
+          <p class="hint" id="rLine"></p>
+        </div>
+        <div class="row" id="quick">
+          <button class="btn" data-intent="explore_start">Explore</button>
+          <button class="btn" data-intent="intent_imperative_dance">Dance</button>
+          <button class="btn" data-intent="intent_imperative_fetchcube">Fetch cube</button>
+          <button class="btn" data-intent="intent_system_charger">Go to charger</button>
+          <button class="btn" data-intent="intent_system_sleep">Go to sleep</button>
+          <button class="btn primary" id="wakeBtn">Say “Hey Vector”</button>
+        </div>
+      </div>
+      <p class="status" id="quickStatus"></p>
+      <div class="tabs" role="tablist" id="rTabs">
+        <button class="tab" data-tab="look">Screen &amp; eyes</button>
+        <button class="tab" data-tab="sound">Sound &amp; speech</button>
+        <button class="tab" data-tab="listen">Listening</button>
+        <button class="tab" data-tab="faces">Faces</button>
+        <button class="tab" data-tab="drive">Drive &amp; camera</button>
+        <button class="tab" data-tab="net">Network &amp; stats</button>
+        <button class="tab" data-tab="region">Region</button>
+      </div>
+
+      <div class="panel grid" id="t-look">
+        <div class="card"><div class="h">Screen brightness</div><p class="hint">Auto dims his screen when the room is dark.</p><div class="seg" id="segBright"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Eye size</div><p class="hint">Normal is Vector's usual size. Applies to every animation.</p><div class="seg" id="segEyes"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Smoother animations</div><p class="hint">60 fps. Uses a little more power and gets warmer. Applies after he restarts.</p><div class="seg" id="segFps"></div><p class="status"></p></div>
+        <div class="card wide">
+          <div class="h">Eye colour</div>
+          <div class="eyes">
+            <div style="flex: 1 1 260px"><p class="hint">Presets</p><div class="dots" id="eyeDots"></div></div>
+            <div style="flex: 1 1 300px">
+              <p class="hint">Mix your own</p>
+              <label class="slider">R<input type="range" min="0" max="255" id="eyeR" aria-label="Red"><span id="eyeRv"></span></label>
+              <label class="slider">G<input type="range" min="0" max="255" id="eyeG" aria-label="Green"><span id="eyeGv"></span></label>
+              <label class="slider">B<input type="range" min="0" max="255" id="eyeB" aria-label="Blue"><span id="eyeBv"></span></label>
+              <p class="hint">He shows the brightest version of the colour you mix.</p>
+            </div>
+            <div style="align-items: center">
+              <div class="face big" id="eyePreview"><span></span><span></span></div>
+              <button class="btn primary" id="eyeUse">Use this colour</button>
+            </div>
+          </div>
+          <p class="status" id="eyeStatus"></p>
+        </div>
+      </div>
+
+      <div class="panel grid" id="t-sound">
+        <div class="card"><div class="h">Sounds volume</div><p class="hint">Beeps, music and animation sounds.</p><div class="seg" id="segVol"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Speaking volume</div><p class="hint">His voice only. You can also say “speak louder”. Needs WallyOS 1.1.0 or later.</p><div class="seg" id="segSpeak"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Speech glow</div><p class="hint">His back lights pulse in his eye colour while he talks.</p><div class="seg" id="segGlow"></div><p class="status"></p></div>
+      </div>
+
+      <div class="panel grid" id="t-listen">
+        <div class="card"><div class="h">Longest question</div><p class="hint">How long he listens after the wake word. Needs WallyOS 1.3.2 or later.</p><div class="seg" id="segQlen"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Pause that ends a question</div><p class="hint">Longer lets you stop and think; shorter answers sooner. For every robot on this wire-pod.</p><div class="seg" id="segPause"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Back button</div><p class="hint">What one press of his back button does.</p><div class="seg" id="segButton"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Alexa</div><p class="hint">After signing in, he shows a code: enter it at <a href="https://amazon.com/code" target="_blank" rel="noopener">amazon.com/code</a>.</p><div class="row"><button class="btn" id="alexaIn">Sign in</button><button class="btn" id="alexaOut">Sign out</button></div><p class="status" id="alexaStatus"></p></div>
+      </div>
+
+      <div class="panel grid" id="t-faces">
+        <div class="card"><div class="h">Faces he knows</div><p class="hint">Rename or forget a face.</p><div class="list" id="faceList"></div><div class="row"><button class="btn small" id="faceRefresh">Refresh</button></div><p class="status" id="faceStatus"></p></div>
+        <div class="card"><div class="h">Meet someone new</div><p class="hint">Stand in front of him, type the name, then press the button.</p><div class="row"><input class="field grow" id="faceName" placeholder="Name" aria-label="Name" maxlength="64"><button class="btn primary" id="faceAdd">Learn my face</button></div><p class="status" id="faceAddStatus"></p></div>
+      </div>
+
+      <div class="panel grid" id="t-drive">
+        <div class="card wide">
+          <div class="ctl">
+            <div><div class="h">Control</div><p class="hint">Take control to drive him, move his head and lift, use mirror mode, or make him talk. He stops his own behaviours until you release him.</p></div>
+            <div class="row"><span class="pill" id="ctlState">Not in control</span><button class="btn primary" id="ctlBtn">Take control</button></div>
+          </div>
+          <p class="status" id="ctlStatus"></p>
+        </div>
+        <div class="card">
+          <div class="h">Camera</div>
+          <div class="cam" id="camBox">Camera is off</div>
+          <div class="row"><div class="seg" id="segCam"></div><button class="btn" id="photoTake">Take a photo</button></div>
+          <p class="status" id="camStatus"></p>
+        </div>
+        <div class="card" id="driveCard">
+          <div class="h">Drive</div>
+          <p class="hint">Hold a button to move. Keyboard: W A S D to drive, T and G for the head, R and F for the lift.</p>
+          <div class="pad">
+            <span></span><button class="btn mv" data-move="fwd" aria-label="Forward">↑</button><span></span>
+            <button class="btn mv" data-move="left" aria-label="Turn left">←</button><button class="btn mv" data-move="back" aria-label="Back">↓</button><button class="btn mv" data-move="right" aria-label="Turn right">→</button>
+          </div>
+          <div class="row" style="justify-content: center">
+            <button class="btn mv" data-move="headup">Head up</button><button class="btn mv" data-move="headdown">Head down</button>
+            <button class="btn mv" data-move="liftup">Lift up</button><button class="btn mv" data-move="liftdown">Lift down</button>
+          </div>
+          <label class="check"><input type="checkbox" id="keysOn">Use the keyboard</label>
+          <div><p class="hint">Mirror mode (his screen shows the camera)</p><div class="seg" id="segMirror"></div></div>
+        </div>
+        <div class="card">
+          <div class="h">Make him say something</div>
+          <div class="row"><input class="field grow" id="sayText" placeholder="Hello there!" aria-label="Text to say" maxlength="599"><button class="btn primary" id="sayBtn">Say it</button></div>
+          <p class="status" id="sayStatus"></p>
+          <div class="h">Play a sound</div>
+          <p class="hint">A .wav file. It is converted to what he can play; you hear it here first.</p>
+          <input type="file" id="audioFile" accept=".wav,audio/wav" aria-label="Sound file">
+          <audio id="audioOut" controls style="width: 100%; display: none"></audio>
+          <div class="row"><button class="btn primary" id="audioSend" disabled>Play on robot</button></div>
+          <p class="status" id="audioStatus"></p>
+        </div>
+        <div class="card wide">
+          <div class="headrow"><div class="h">Photos</div><button class="btn small" id="photoRefresh">Refresh</button></div>
+          <div class="photos" id="photoList"></div>
+          <p class="status" id="photoStatus"></p>
+        </div>
+      </div>
+
+      <div class="panel grid" id="t-net">
+        <div class="card"><div class="h">Name in wire-pod</div><p class="hint">How he is shown on this page. Doesn't rename the robot.</p><div class="row"><input class="field grow" id="dispName" maxlength="32" placeholder="Display name" aria-label="Display name"><button class="btn primary" id="dispSave">Save</button><button class="btn" id="dispReset">Reset</button></div><p class="status"></p></div>
+        <div class="card"><div class="h">Name on your network</div><p class="hint">He also answers to this name besides Vector-XXXX.local. Letters, digits and dashes.</p><div class="row"><input class="field grow" id="netName" maxlength="32" placeholder="Wally" aria-label="Network name"><span class="hint">.local</span><button class="btn primary" id="netSave">Save</button></div><p class="hint" id="netSaved"></p><p class="status"></p></div>
+        <div class="card"><div class="h">Remote log</div><p class="hint">Where he sends his log, with a vitals line a minute (CPU, memory, temperatures, battery). Needs WallyOS 1.3.2 or later.</p><div class="seg" id="segLog"></div><div class="row" id="logHostRow"><input class="field grow" id="logHost" maxlength="64" placeholder="192.168.1.10:514" aria-label="Log server address and port"><button class="btn primary" id="logSave">Save</button></div><p class="hint" id="logSaved"></p><p class="status"></p></div>
+        <div class="card"><div class="headrow"><div class="h">Stats</div><button class="btn small" id="statsRefresh">Refresh</button></div><div class="stats" id="statsList"></div></div>
+        <div class="card"><div class="h">Stimulation</div><p class="hint">How excited he is, live while this tab is open.</p><canvas class="chart" id="stimChart" width="600" height="160"></canvas></div>
+        <div class="card"><div class="h">This robot in wire-pod</div><div class="row"><button class="btn" id="copyInfo">Copy serial and IP</button><button class="btn danger" id="removeBot">Remove from wire-pod</button></div><p class="hint">After removing, he has to be set up again to use this wire-pod.</p><p class="status"></p></div>
+      </div>
+
+      <div class="panel grid" id="t-region">
+        <div class="card"><div class="h">Clock</div><div class="seg" id="segClock"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Temperature</div><div class="seg" id="segTemp"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Language</div><div class="seg" id="segLocale"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Where he is</div><p class="hint">For the weather, e.g. San Francisco, California.</p><div class="row"><input class="field grow" id="locInput" placeholder="City, Country" aria-label="Location" maxlength="128"><button class="btn primary" id="locSave">Save</button></div><p class="status"></p></div>
+        <div class="card"><div class="h">Time zone</div><div class="row"><select class="field grow" id="tzInput" aria-label="Time zone"></select><button class="btn primary" id="tzSave">Save</button></div><p class="status"></p></div>
+      </div>
+    </section>
+
+    <!-- Voice & AI -->
+    <section class="page" id="p-ai">
+      <div><h1>Voice &amp; AI</h1><p class="hint">For every robot on this wire-pod.</p></div>
+      <div class="grid">
+        <div class="card">
+          <div class="h">Speech recognition language</div>
+          <div class="row" id="sttRow">
+            <select class="field grow" id="languageSelection" aria-label="Speech recognition language">
+              <option value="en-US">English (US)</option><option value="it-IT">Italian</option><option value="es-ES">Spanish</option>
+              <option value="fr-FR">French</option><option value="de-DE">German</option><option value="pt-BR">Portuguese (BR)</option>
+              <option value="pl-PL">Polish</option><option value="tr-TR">Turkish</option><option value="ko-KR">Korean</option>
+              <option value="zh-CN">Chinese</option><option value="ru-RU">Russian</option><option value="nt-NL">Dutch</option>
+              <option value="uk-UA">Ukrainian</option><option value="vi-VN">Vietnamese</option>
+            </select>
+            <button class="btn primary" id="sttSave">Save</button>
+          </div>
+          <p class="status" id="sttStatus"></p>
+        </div>
+        <div class="card">
+          <div class="h">Weather</div>
+          <div class="seg" id="segWeather"></div>
+          <div class="row" id="weatherKeyRow"><input class="field grow" id="weatherKey" placeholder="API key" aria-label="Weather API key" autocomplete="off"><button class="btn primary" id="weatherSave">Save</button></div>
+          <p class="status" id="weatherStatus"></p>
+        </div>
+        <div class="card wide">
+          <div class="h">Answers to questions</div>
+          <p class="hint">Which AI answers when he hears a question or something he doesn't know as a command.</p>
+          <div class="seg" id="segKG"></div>
+          <div class="form" id="kgFields">
+            <p class="hint full" data-for="houndify" style="grid-column: 1 / -1">Create an account at <a href="https://www.houndify.com/signup" target="_blank" rel="noopener">houndify.com</a>, make a free client and enter its ID and key.</p>
+            <p class="hint full" data-for="together" style="grid-column: 1 / -1">Create an account at <a href="https://www.together.xyz" target="_blank" rel="noopener">together.xyz</a> and enter your key.</p>
+            <p class="hint full" data-for="custom" style="grid-column: 1 / -1">Any server with an OpenAI-compatible API, for example Ollama.</p>
+            <label data-for="houndify">Client ID<input class="field" id="houndID" autocomplete="off"></label>
+            <label data-for="houndify">Client key<input class="field" id="houndKey" autocomplete="off"></label>
+            <label data-for="custom">Server address<input class="field" id="customAIEndpoint" placeholder="http://localhost:11434/v1" autocomplete="off"></label>
+            <label data-for="together custom">Model<input class="field" id="kgModel" placeholder="" autocomplete="off"></label>
+            <label data-for="openai together custom">API key<input class="field" id="kgKey" autocomplete="off"></label>
+            <label class="full" data-for="openai together custom">Personality (leave empty for the default)<textarea class="field" id="kgPrompt" placeholder="You are a helpful, animated robot called Vector. Keep the response concise yet informative."></textarea></label>
+            <div class="full" data-for="openai" style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px">
+              <span class="hint">Voice for languages other than English (<a href="https://platform.openai.com/docs/guides/text-to-speech/voice-options" target="_blank" rel="noopener">listen to them</a>)</span>
+              <div class="seg" id="segVoice"></div>
+            </div>
+          </div>
+          <div class="list" id="kgChecks">
+            <label class="check" data-for="openai together custom houndify"><input type="checkbox" id="intentyes">Also answer when the normal commands don't understand what he heard</label>
+            <label class="check" data-for="openai together custom"><input type="checkbox" id="commandYes">He can act on what he says (animations and actions during the answer)</label>
+            <label class="check" data-for="openai together custom"><input type="checkbox" id="saveChatYes">Conversations through “I have a question”, remembering earlier chats (needs the box above)</label>
+            <label class="check" data-for="openai"><input type="checkbox" id="voiceEnglishYes">Use the OpenAI voice for English too</label>
+          </div>
+          <div class="row"><button class="btn primary" id="kgSave">Save</button><button class="btn" id="chatsDelete" data-for="openai together custom">Delete saved chats</button></div>
+          <p class="status" id="kgStatus"></p>
+        </div>
+        <div class="card">
+          <div class="h">Voice service</div>
+          <p class="hint">Restarts the part of wire-pod that listens to the robots. Takes a few seconds.</p>
+          <div class="row"><button class="btn" id="restartBtn">Restart voice service</button></div>
+          <p class="status" id="restartStatus"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Custom commands -->
+    <section class="page" id="p-cmds">
+      <div class="headrow"><div><h1>Custom commands</h1><p class="hint">Your own phrases, and what he does when he hears them. See <a href="https://github.com/kercre123/wire-pod/wiki/Custom-Intents" target="_blank" rel="noopener">the wiki</a> for details.</p></div><button class="btn primary" id="cmdNew">New command</button></div>
+      <div class="card" id="cmdForm" style="display: none">
+        <div class="h" id="cmdFormTitle">New command</div>
+        <div class="form">
+          <label>Name<input class="field" id="cName"></label>
+          <label>Description<input class="field" id="cDesc"></label>
+          <label class="full">Phrases that trigger it (separated by commas)<input class="field" id="cUtt" placeholder="turn on the lights, lights on"></label>
+          <label>What he does afterwards<select class="field" id="cIntent"></select></label>
+          <label>Parameter name (optional)<input class="field" id="cPName"></label>
+          <label>Parameter value (optional)<input class="field" id="cPValue"></label>
+          <label>Program to run (optional)<input class="field" id="cExec" placeholder="/path/to/script.sh"></label>
+          <label>Program arguments (separated by commas, optional)<input class="field" id="cArgs"></label>
+          <label class="full">Lua code to run (optional)<textarea class="field" id="cLua"></textarea></label>
+        </div>
+        <div class="row"><button class="btn primary" id="cmdSave">Save</button><button class="btn" id="cmdCancel">Cancel</button></div>
+        <p class="status" id="cmdFormStatus"></p>
+      </div>
+      <div class="card cmdlist" id="cmdList"></div>
+      <p class="status" id="cmdStatus"></p>
+    </section>
+
+    <!-- Log -->
+    <section class="page" id="p-log">
+      <div class="headrow">
+        <h1>Log</h1>
+        <div class="row" id="logToolsWp">
+          <label class="check" style="align-items: center"><input type="checkbox" id="logDebug">Show everything</label>
+          <label class="check" style="align-items: center"><input type="checkbox" id="logFollow" checked>Follow new lines</label>
+          <button class="btn" id="logCopy">Copy</button><button class="btn" id="logDownload">Download</button>
+        </div>
+        <div class="row" id="logToolsRobot" style="display: none">
+          <select class="field" id="rlRobot" aria-label="Robot"></select>
+          <select class="field" id="rlDay" aria-label="Day"></select>
+          <label class="check" style="align-items: center"><input type="checkbox" id="rlFollow" checked>Follow new lines</label>
+          <a class="btn" id="rlDownload" href="#" download>Download</a>
+        </div>
+      </div>
+      <div class="tabs" id="logTabs"><button class="tab on" data-log="wp">wire-pod</button><button class="tab" data-log="robot">Robot</button></div>
+      <p class="hint" id="rlNote" style="display: none"></p>
+      <pre class="log" id="logBox">loading…</pre>
+    </section>
+
+    <!-- Updates & look -->
+    <section class="page" id="p-upd">
+      <h1>Updates &amp; look</h1>
+      <div class="grid">
+        <div class="card">
+          <div class="h" id="verTitle">wire-pod</div>
+          <p class="hint" id="verLine">Checking…</p>
+          <p class="hint" id="verCommit"></p>
+          <div class="row"><button class="btn" id="verCheck">Check now</button><button class="btn primary" id="updateNowButton" style="display: none">Update now</button><a class="btn" id="relNotes" style="display: none" target="_blank" rel="noopener" href="https://github.com/bornaradusin/wire-pod/releases/latest">Release notes</a></div>
+          <p class="status" id="updateProgress"></p>
+          <p class="hint">wire-pod also updates itself every week. Robots on WallyOS update themselves.</p>
+        </div>
+        <div class="card">
+          <div class="h">Page colour</div>
+          <div class="seg" id="segTheme"></div>
+          <div class="h">Accent</div>
+          <div class="seg" id="segAccent"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="js/app.js"></script>
+<script src="js/ble.js"></script>
+<script src="js/ssh.js"></script>
+<script src="js/wallyos.js"></script>
+<script>wpStart();</script>
 </body>
-
-<script src="./js/main.js"></script>
-<script src="./js/ble.js"></script>
-<script src="./js/ssh.js"></script>
-<script src="./js/wallyos.js"></script>
-<script src="./js/ui.js"></script>
-<script src="./sdkapp/js/common.js"></script>
-<script src="./js/botstatus.js"></script>
-<!-- <script src="./sdkapp/js/main.js"></script> -->
-<script>
-  checkInited();
-  updateIntentSelection("editSelect");
-  updateIntentSelection("deleteSelect");
-  createIntentSelect("intentAddSelect");
-  processBotStats();
-</script>
-
 </html>

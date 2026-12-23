@@ -20,6 +20,8 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/scripting"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/robotlog"
+	wirepod_ttr "github.com/kercre123/wire-pod/chipper/pkg/wirepod/ttr"
 )
 
 var serverFiles string = "./webroot/sdkapp"
@@ -477,7 +479,8 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	case r.URL.Path == "/api-sdk/wally_setting":
 		// WallyOS settings kept on the robot (persistent/wally/<key>): question_len (3-15), speech_glow (on/off),
-		// net_name (letters, digits, -), remote_log (host:port or off). The robot checks the value.
+		// net_name (letters, digits, -), remote_log (host:port, off, or wire-pod for this wire-pod's
+		// robot log store). The robot checks the value.
 		key := r.FormValue("key")
 		value := strings.TrimSpace(r.FormValue("value"))
 		switch key {
@@ -489,6 +492,10 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		if value == "" || len(value) > 64 || strings.ContainsAny(value, "= \t\r\n") {
 			fmt.Fprint(w, "bad value")
 			return
+		}
+		if key == "remote_log" && value == "wire-pod" {
+			// the robot takes host:port or off: point it at this wire-pod's robot log store
+			value = robotlog.WirePodTarget()
 		}
 		_, err := robot.Conn.AppIntent(
 			ctx,
@@ -679,6 +686,19 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/api-sdk/disconnect":
 		removeRobot(robotObj)
 		fmt.Fprint(w, "done")
+		return
+	case r.URL.Path == "/api-sdk/take_photo":
+		// the robot takes photos only as a voice intent: queue it, then wake him so his next request gets it
+		wirepod_ttr.QueueIntent(robotObj.ESN, "intent_photo_take_extend", map[string]string{"entity_photo_selfie": ""})
+		consoleURL := "http://" + net.JoinHostPort(vars.HostOnly(robotObj.Target), "8889") + "/consolevarset?key=FakeButtonPressType&value=singlePressDetected"
+		resp, err := (&http.Client{Timeout: 10 * time.Second}).Get(consoleURL)
+		if err != nil {
+			wirepod_ttr.DropQueuedIntent(robotObj.ESN)
+			fmt.Fprint(w, "error: couldn't wake him: "+err.Error())
+			return
+		}
+		resp.Body.Close()
+		fmt.Fprint(w, "success")
 		return
 	case r.URL.Path == "/api-sdk/trigger_wake_word":
 		robotIP := vars.HostOnly(robotObj.Target)

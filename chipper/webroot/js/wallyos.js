@@ -759,7 +759,7 @@ function wsFinish() {
   }
   const items = ["Setup is complete. The robot runs WallyOS and is connected to this wire-pod. It keeps itself up to date with new WallyOS releases."];
   if (ws.esn) {
-    items.push(wsEl("a", { href: "/sdkapp/settings.html?serial=" + encodeURIComponent(ws.esn), textContent: "Open the robot's settings" }), wsEl("br"));
+    items.push(wsEl("a", { href: "/#robot/" + encodeURIComponent(ws.esn), textContent: "Open the robot's settings" }), wsEl("br"));
   }
   items.push(wsButton("Set up another robot", wallySetupStart, true));
   wsPanel(...items);

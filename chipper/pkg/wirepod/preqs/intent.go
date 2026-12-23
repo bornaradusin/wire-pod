@@ -13,6 +13,12 @@ import (
 // This is here for compatibility with 1.6 and older software
 func (s *Server) ProcessIntent(req *vtt.IntentRequest) (*vtt.IntentResponse, error) {
 	var successMatched bool
+	if intent, params, ok := ttr.TakeQueuedIntent(req.Device); ok {
+		// queued from the web page (e.g. take a photo): answer with it instead of listening
+		logger.Println("Bot " + req.Device + ": sending queued intent " + intent)
+		ttr.IntentPass(req, intent, "", params, true)
+		return nil, nil
+	}
 	speechReq := sr.ReqToSpeechRequest(req)
 	var transcribedText string
 	if !isSti {

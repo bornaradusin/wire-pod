@@ -536,7 +536,7 @@ function doOnboard() {
       return;
     }
     document.getElementById("disconnectButton").innerHTML = "";
-    updateAuthel("Vector is now fully set up! Use the Bot Settings tab to further configure your bot.");
+    updateAuthel("Vector is now fully set up! Open it under Robots to change its settings.");
     const back = document.createElement("button");
     back.className = "small-button";
     back.textContent = "Set up another bot";
