@@ -52,14 +52,6 @@
     "keyphrases": ["o tutar", "noel", "işte bu", "tatil"]
   },
   {
-    "name": "intent_amazon_signin",
-    "keyphrases": ["zekada", "elekta'da güzel", "aleks'te", "aleksi anlama", "elekt'te", "alekse", "angelica'da", "alexa'ya kaydol", "alexa'ya giriş yap"]
-  },
-  {
-    "name": "intent_amazon_signin",
-    "keyphrases": ["çıkışta", "elea'yı şimdi biliyorum", "alexa'dan çık", "aleden çık"]
-  },
-  {
     "name": "intent_imperative_forward",
     "keyphrases": ["ileri", "koru", "kelime", "ileri hareket et", "ileriye"]
   },

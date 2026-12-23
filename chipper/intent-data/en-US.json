@@ -160,16 +160,6 @@
 		"requiresexact": false
 	},
 	{
-		"name" : "intent_amazon_signin",
-		"keyphrases": ["in intellect", "fine in electa", "in alex", "ing alex", "in an elect", "to alex", "in angelica", "up alexa", "sign in to alexa"],
-		"requiresexact": false
-	},
-	{
-		"name" : "intent_amazon_signin",
-		"keyphrases": ["in outlet", "i now of elea", "out alexa", "out of ale"],
-		"requiresexact": false
-	},
-	{
 		"name" : "intent_imperative_forward",
 		"keyphrases": ["forward", "for ward", "for word", "move forward", "forwards", "go straight"],
 		"requiresexact": false

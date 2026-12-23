@@ -52,14 +52,6 @@
 		"keyphrases" : ["férias", "feriado", "folga", "natal", "feliz natal" ]
 	},
 	{	
-		"name": "intent_amazon_signin", 
-		"keyphrases" : ["ativar alexa", "logar alexa", "colocar alexa" ]
-	},
-	{	
-		"name": "intent_amazon_signin", 
-		"keyphrases" : ["desativar alexa", "parar alexa", "tirar alexa"]
-	},
-	{	
 		"name": "intent_imperative_forward",
 		"keyphrases" : ["pra frente", "vai pra frente", "reto", "vai reto"]
 	},

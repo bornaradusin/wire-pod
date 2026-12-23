@@ -70,16 +70,6 @@
 		"requiresexact": false
 	},
 	{	
-		"name": "intent_amazon_signin", 
-		"keyphrases" : ["connecte-toi à alexa", "connecte-toi alexa", "active Alexa", "log toi", "log toi à Alexa", "active avec ça", "steve alexa"],
-		"requiresexact": false
-	},
-	{	
-		"name": "intent_amazon_signin", 
-		"keyphrases" : ["déconnecte toi d'alexa", "désactive Alexa", "délog toi", "délog toi d'Alexa", "déconnecte alexa"],
-		"requiresexact": false
-	},
-	{	
 		"name": "intent_imperative_forward",
 		"keyphrases" : ["en avant", "avant", "avance", "tout droit"],
 		"requiresexact": false

@@ -52,14 +52,6 @@
     "keyphrases" : [ "navidad", "vacaciones", "fiestas" ]
   },
   {
-    "name": "intent_amazon_signin",
-    "keyphrases" : [ "regístrate en alexa", "activa alexa" ]
-  },
-  {
-    "name": "intent_amazon_signin",
-    "keyphrases" : [ "sal de alexa", "desactiva alexa", "apaga alexa" ]
-  },
-  {
     "name": "intent_imperative_forward",
     "keyphrases" : [ "adelante" ]
   },

@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const enc = encodeURIComponent;
 var GetLog = false; // used by ble.js
 
-const intentsJson = ["intent_greeting_hello", "intent_names_ask", "intent_imperative_eyecolor", "intent_character_age", "intent_explore_start", "intent_system_charger", "intent_system_sleep", "intent_greeting_goodmorning", "intent_greeting_goodnight", "intent_greeting_goodbye", "intent_seasonal_happynewyear", "intent_seasonal_happyholidays", "intent_amazon_signin", "intent_imperative_forward", "intent_imperative_turnaround", "intent_imperative_turnleft", "intent_imperative_turnright", "intent_play_rollcube", "intent_play_popawheelie", "intent_play_fistbump", "intent_play_blackjack", "intent_imperative_affirmative", "intent_imperative_negative", "intent_photo_take_extend", "intent_imperative_praise", "intent_imperative_abuse", "intent_weather_extend", "intent_imperative_apologize", "intent_imperative_backup", "intent_imperative_volumedown", "intent_imperative_volumeup", "intent_imperative_lookatme", "intent_imperative_volumelevel_extend", "intent_imperative_shutup", "intent_names_username_extend", "intent_imperative_come", "intent_imperative_love", "intent_knowledge_promptquestion", "intent_clock_checktimer", "intent_global_stop_extend", "intent_clock_settimer_extend", "intent_clock_time", "intent_imperative_quiet", "intent_imperative_dance", "intent_play_pickupcube", "intent_imperative_fetchcube", "intent_imperative_findcube", "intent_play_anytrick", "intent_message_recordmessage_extend", "intent_message_playmessage_extend", "intent_blackjack_hit", "intent_blackjack_stand", "intent_play_keepaway"];
+const intentsJson = ["intent_greeting_hello", "intent_names_ask", "intent_imperative_eyecolor", "intent_character_age", "intent_explore_start", "intent_system_charger", "intent_system_sleep", "intent_greeting_goodmorning", "intent_greeting_goodnight", "intent_greeting_goodbye", "intent_seasonal_happynewyear", "intent_seasonal_happyholidays", "intent_imperative_forward", "intent_imperative_turnaround", "intent_imperative_turnleft", "intent_imperative_turnright", "intent_play_rollcube", "intent_play_popawheelie", "intent_play_fistbump", "intent_play_blackjack", "intent_imperative_affirmative", "intent_imperative_negative", "intent_photo_take_extend", "intent_imperative_praise", "intent_imperative_abuse", "intent_weather_extend", "intent_imperative_apologize", "intent_imperative_backup", "intent_imperative_volumedown", "intent_imperative_volumeup", "intent_imperative_lookatme", "intent_imperative_volumelevel_extend", "intent_imperative_shutup", "intent_names_username_extend", "intent_imperative_come", "intent_imperative_love", "intent_knowledge_promptquestion", "intent_clock_checktimer", "intent_global_stop_extend", "intent_clock_settimer_extend", "intent_clock_time", "intent_imperative_quiet", "intent_imperative_dance", "intent_play_pickupcube", "intent_imperative_fetchcube", "intent_imperative_findcube", "intent_play_anytrick", "intent_message_recordmessage_extend", "intent_message_playmessage_extend", "intent_blackjack_hit", "intent_blackjack_stand", "intent_play_keepaway"];
 
 /* ---------------- helpers ---------------- */
 
@@ -455,8 +455,6 @@ function fillRobot(pause) {
   const pv = parseFloat(pause);
   seg($("segPause"), ["0.2", "0.3", "0.4", "0.5", "0.6", "0.8", "1.0", "1.2", "1.5"].map((v) => [v, v + " s"]), isNaN(pv) ? null : pv.toFixed(1),
     (v) => sdkSet("end_pause", "value=" + v));
-  seg($("segButton"), [[0, "Hey Vector"], [1, "Alexa"]], robotSettings ? (s.button_wakeword ? 1 : 0) : null,
-    (v) => sdkSet(v === "1" ? "button_alexa" : "button_hey_vector"));
 
   // network
   const net = wallyValue("net_name", "wally-net_name", "");
@@ -633,15 +631,6 @@ function initRobotPage() {
       setStatus($("eyeStatus"), "Couldn't save: " + r, "bad");
     }
   };
-
-  // alexa
-  const alexa = (path, done) => async () => {
-    setStatus($("alexaStatus"), "Sending…");
-    const r = await sdkSet(path).catch(() => "couldn't reach wire-pod");
-    setStatus($("alexaStatus"), r === true ? done : "Couldn't: " + r, r === true ? "ok" : "bad");
-  };
-  $("alexaIn").onclick = alexa("alexa_sign_in", "Sign-in started. Enter the code he shows at amazon.com/code.");
-  $("alexaOut").onclick = alexa("alexa_sign_out", "Signed out.");
 
   initFaces();
   initDrive();

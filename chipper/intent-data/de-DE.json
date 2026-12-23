@@ -52,14 +52,6 @@
     "keyphrases": [ "Frohe Weihnachten", "Frohe Feiertage", "Schöne Feiertage", "Schönen Urlaub", "Feiern", "Feier", "Feiertag", "Feiertage" ]
   },
   {
-    "name": "intent_amazon_signin",
-    "keyphrases": [ "Gehe in Alexa rein", "Trete Alexa bei", "Alexa beitreten", "Registriere dich bei Alexa", "Alexa einschalten", "Schalte Alexa ein", "Aktiviere Alexa", "Alexa aktivieren" ]
-  },
-  {
-    "name": "intent_amazon_signin",
-    "keyphrases": [ "Gehe aus Alexa raus", "Verlasse Alexa", "Deaktiviere Alexa", "Schalte Alexa aus", "Schalte Alexa ab", "Alexa ausschalten", "Alexa abschalten", "Beende Alexa", "Schließe Alexa" ]
-  },
-  {
     "name": "intent_imperative_forward",
     "keyphrases": [ "Vorwärts", "Nach vorne", "Gehe nach vorne", "Geh nach vorne", "Nach vorne gehen", "Vorwärts gehen", "Bewege dich Vorne", "Trete nach vorne", "Nach vorne treten", "Richtung vorne gehen", "Richtung vorne bewegen" ]
   },

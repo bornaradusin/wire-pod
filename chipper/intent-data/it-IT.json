@@ -52,14 +52,6 @@
     "keyphrases": ["natale", "vacanza", "vacanze", "feste", "buone vacanze", "felici vacanze", "buone feste"]
   },
   {
-    "name": "intent_amazon_signin",
-    "keyphrases": ["entra in alexa", "registrati su alexa", "attiva alexa", "accendi alexa"]
-  },
-  {
-    "name": "intent_amazon_signout",
-    "keyphrases": ["esci da alexa", "disattiva alexa", "spegni alexa"]
-  },
-  {
     "name": "intent_imperative_forward",
     "keyphrases": ["avanti", "vai avanti"]
   },

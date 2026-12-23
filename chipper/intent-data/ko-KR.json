@@ -70,11 +70,6 @@
 		"requiresexact": false
 	},
 	{	
-		"name": "intent_amazon_signin", 
-		"keyphrases" : ["알렉사 연결", "알레사에", "알렉사에서", "알렉사 로그인", "알렉사에", "알렉사 온", "알렉사 켜줘", "알렉사 켜기", "알렉사에 로그인", "알렉사 의 연결", "이어 알렉사 연계", "알렉사 원", "알렉산 로그인", "글라 사료 구인", "안락사 록", "렉사르 오긴", "알렉사" ],
-		"requiresexact": false
-	},
-	{	
 		"name": "intent_imperative_forward",
 		"keyphrases" : ["앞으로", "프로", "앞 으로", "앞 으", "앞으로 전진", "앞으로 가", "전진", "앞", "전지" ],
 		"requiresexact": false

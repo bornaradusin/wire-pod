@@ -52,14 +52,6 @@
 		"keyphrases" : ["праздник" ]
 	},
 	{
-		"name": "intent_amazon_signin",
-		"keyphrases" : ["алекса" ]
-	},
-	{
-		"name": "intent_amazon_signin",
-		"keyphrases" : ["алекса" ]
-	},
-	{
 		"name": "intent_imperative_forward",
 		"keyphrases" : ["вперед", "едь вперёд", "двигайся вперёд" ]
 	},

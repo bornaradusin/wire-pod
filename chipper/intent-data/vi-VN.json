@@ -52,14 +52,6 @@
         "keyphrases": ["Vui vẻ", "Ngày lễ", "Kỳ nghỉ lễ"]
     },
     {
-        "name": "intent_amazon_signin",
-        "keyphrases": ["đăng nhập trợ lý ảo", "đăng ký trợ lý ảo"]
-    },
-    {
-        "name": "intent_amazon_signout",
-        "keyphrases": ["đăng xuất trợ lý ảo", "đăng xuất trợ lý ảo"]
-    },
-    {
         "name": "intent_imperative_forward",
         "keyphrases": ["Tiến lên", "Đi tới"]
     },

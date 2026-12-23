@@ -65,16 +65,6 @@
 		"requiresexact": false
 	},
 	{	
-		"name": "intent_amazon_signin", 
-		"keyphrases" : ["log in bij alexa", "bij alexa", "", "ing alex", "in bij alexa", "naar alexa", "in angelica" ],
-		"requiresexact": false
-	},
-	{	
-		"name": "intent_amazon_signin", 
-		"keyphrases" : ["in outlet", "i now of elea", "out alexa", "out of ale" ],
-		"requiresexact": false
-	},
-	{	
 		"name": "intent_imperative_forward",
 		"keyphrases" : ["voren", "naar voren", "rol naar voren", "boren", "ga naar boren", "storen","ga naar storen" ],
 		"requiresexact": false

@@ -52,14 +52,6 @@
     "keyphrases": ["impreza", "balanga", "wakacje", "wesołych świąt"]
   },
   {
-    "name": "intent_amazon_signin",
-    "keyphrases": ["wprowadź aleksę", "zainstaluj aleksę", "zaloguj do aleksy", "aktywuj aleksę", "zarejestruj się w aleksa", "włącz aleksę", "zaloguj się"]
-  },
-  {
-    "name": "intent_amazon_signin",
-    "keyphrases": ["wyloguj się", "wyłącz aleksa", "wyłącz alekse", "wyłącz aleksę", "deaktywuj aleksę", "odinstaluj aleksę", "odinstaluj alekse"]
-  },
-  {
     "name": "intent_imperative_forward",
     "keyphrases": ["do przodu", "do pszodu", "przodu", "pszodu", "naprzód", "napszód", "na przód", "na pszód"]
   },

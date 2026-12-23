@@ -28,7 +28,6 @@ func ParamChecker(req interface{}, intent string, speechText string, botSerial s
 	botJdoc, jdocExists := vars.GetJdoc("vic:"+botSerial, "vic.RobotSettings")
 	if jdocExists {
 		type robotSettingsJson struct {
-			ButtonWakeword int  `json:"button_wakeword"`
 			Clock24Hour    bool `json:"clock_24_hour"`
 			CustomEyeColor struct {
 				Enabled    bool    `json:"enabled"`
@@ -327,7 +326,6 @@ func ParamCheckerSlotsEnUS(req interface{}, intent string, slots map[string]stri
 	botJdoc, jdocExists := vars.GetJdoc("vic:"+botSerial, "vic.RobotSettings")
 	if jdocExists {
 		type robotSettingsJson struct {
-			ButtonWakeword int  `json:"button_wakeword"`
 			Clock24Hour    bool `json:"clock_24_hour"`
 			CustomEyeColor struct {
 				Enabled    bool    `json:"enabled"`

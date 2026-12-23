@@ -52,14 +52,6 @@
 		"keyphrases" : ["快乐", "假日", "节日" ]
 	},
 	{	
-		"name": "intent_amazon_signin", 
-		"keyphrases" : ["to alex", "up alexa" ]
-	},
-	{	
-		"name": "intent_amazon_signin", 
-		"keyphrases" : ["out alexa" ]
-	},
-	{	
 		"name": "intent_imperative_forward",
 		"keyphrases" : ["向前", "往前" ]
 	},

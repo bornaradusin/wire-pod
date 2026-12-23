@@ -52,10 +52,6 @@
         "keyphrases": ["свято", "зі святом", "сьогодні свято"]
     },
     {
-        "name": "intent_amazon_signin",
-        "keyphrases": ["алекса"]
-    },
-    {
         "name": "intent_imperative_forward",
         "keyphrases": ["вперед", "їдь вперед"]
     },
