@@ -1,5 +1,5 @@
 // wire-pod web UI: one page with a menu (Robots, Voice & AI, Custom commands, Log, Updates & look)
-// and a page per robot. The Set up WallyOS flow is wallyos.js (with ble.js and ssh.js for the advanced setup).
+// and a page per robot. Robot setup is websetup.js (browser Bluetooth); wallyos.js, ble.js and ssh.js are the other ways.
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -329,9 +329,9 @@ async function renderRobots() {
   }
 }
 
-/* ---------------- Set up WallyOS ---------------- */
+/* ---------------- Set up a new robot (websetup.js) ---------------- */
 
-pageEnter.setup = () => wallySetupShow();
+pageEnter.setup = () => bsShow();
 
 /* ---------------- One robot ---------------- */
 

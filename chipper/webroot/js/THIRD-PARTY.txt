@@ -1,0 +1,31 @@
+Code from others used by the WallyOS setup page
+===============================================
+
+rts.js
+  Vector Bluetooth (RTS) protocol code from Digital Dream Labs' vector-web-setup
+  https://github.com/digital-dream-labs/vector-web-setup (folder rts-js), unchanged,
+  wrapped into one file. The same code runs websetup.froggitti.net / websetup.skittle.dev
+  by Froggitti and kercre123. MIT License, Copyright (c) 2019-2020 Digital Dream Labs.
+  The full licence text is at the top of rts.js.
+
+sodium.js
+  libsodium.js (https://github.com/jedisct1/libsodium.js), the build shipped with
+  vector-web-setup, unchanged. ISC License:
+
+  Copyright (c) Frank Denis, Ahmad Ben Mrad and Ryan Lester
+
+  Permission to use, copy, modify, and/or distribute this software for any
+  purpose with or without fee is hereby granted, provided that the above
+  copyright notice and this permission notice appear in all copies.
+
+  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+Unlock-Prod.ota (not part of this page; the robot downloads it)
+  The community unlock by Froggitti and kercre123 from websetup.skittle.dev. The setup
+  tries their copy first and falls back to a copy at wallyos-dl.pc5-results.workers.dev.

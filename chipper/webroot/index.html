@@ -41,46 +41,57 @@
       <div class="grid" id="robotCards">
         <div class="card dashed" id="newRobotCard">
           <div class="h">Set up a new robot</div>
-          <p class="hint">Pairs him, unlocks him if needed, installs WallyOS and connects him to this wire-pod.</p>
+          <p class="hint">Pairs him over Bluetooth, puts him on Wi-Fi, unlocks him if needed, installs WallyOS and connects him to this wire-pod.</p>
           <div class="row">
-            <a class="btn primary" href="#setup">Set up WallyOS</a>
-            <a class="btn" href="https://bornaradusin.github.io/WallyOS/setup/" target="_blank" rel="noopener">Web setup (Chrome or Edge)</a>
+            <a class="btn primary" href="#setup">Set up a robot</a>
           </div>
         </div>
       </div>
       <p class="hint" id="robotsNote"></p>
     </section>
 
-    <!-- Set up WallyOS -->
+    <!-- Set up a new robot (websetup.js; wire-pod's own Bluetooth: wallyos.js; standard setup: ble.js) -->
     <section class="page" id="p-setup">
-      <div><a class="linkbtn" href="#robots">← Robots</a><h1>Set up WallyOS</h1><p class="hint">Installs the newest WallyOS on a Vector and connects him to this wire-pod. Steps that are done are skipped when you start again.</p></div>
-      <div class="grid">
-        <div class="card"><div class="h">Steps</div><div id="wallySteps"></div></div>
-        <div class="card"><div class="h">Now</div><div id="wallyPanel" class="flow"></div></div>
+      <div><a class="linkbtn" href="#robots">← Robots</a><h1>Set up a new robot</h1><p class="hint">Pairs a Vector over Bluetooth from this browser, installs the newest WallyOS and connects him to this wire-pod. Steps that are done are skipped when you start again.</p></div>
+      <div class="grid bs-grid">
+        <div class="card" id="bsStepsCard"><div class="h">Steps</div><ol id="bsSteps" class="bs-steps"></ol></div>
+        <div class="card"><div class="h">Now</div><div id="bsPanel" class="flow bs-panel" aria-live="polite"></div></div>
         <div class="card wide">
-          <details class="adv" id="advancedSetup" ontoggle="if (this.open) checkBLECapability()">
-            <summary>Advanced: standard wire-pod setup</summary>
+          <details class="adv">
+            <summary>Other ways to set up</summary>
             <div class="flow" style="margin-top: 12px">
-              <div class="h">Authentication</div>
-              <small class="desc" id="bleDesc" style="display: none;">Works with any robot in any state, including dev.</small>
-              <div id="disconnectButton"></div>
-              <div id="botAuth" class="flow"></div>
-              <div id="oskrSection" class="flow" style="display: none;">
-                <div class="h">Set up an OSKR or dev-unlocked robot</div>
-                <small class="desc">Works with firmware 1.4 and above. Enter the robot's IP address; wire-pod tries the standard dev SSH key first and asks for your robot's key if that doesn't work.</small>
-                <div id="oskrSetupProgress"></div>
-                <div id="oskrSetup" class="flow">
-                  <input type="text" id="sshIp" name="sshIp" placeholder="Robot IP address" autocomplete="off">
-                  <div id="sshKeyEntry" style="display: none;">
-                    <small class="desc">The robot's SSH key:</small>
-                    <input type="file" id="sshKeyFile" name="sshKeyFile">
-                  </div>
-                  <button onclick="doSSHSetup()">Set up robot</button>
+              <details class="adv bs-hidden" id="serverBleWrap" ontoggle="if (this.open) wallySetupShow()">
+                <summary>Use this wire-pod's own Bluetooth</summary>
+                <div class="grid" style="margin-top: 12px">
+                  <div class="flow"><div class="h">Steps</div><div id="wallySteps"></div></div>
+                  <div class="flow"><div class="h">Now</div><div id="wallyPanel" class="flow"></div></div>
                 </div>
-              </div>
-              <div id="legacySetup" style="display: none;">
-                <button class="small-button" onclick="useLegacySetup()">Legacy setup</button>
-              </div>
+              </details>
+              <details class="adv" id="advancedSetup" ontoggle="if (this.open) checkBLECapability()">
+                <summary>Advanced: standard wire-pod setup</summary>
+                <div class="flow" style="margin-top: 12px">
+                  <div class="h">Authentication</div>
+                  <small class="desc" id="bleDesc" style="display: none;">Works with any robot in any state, including dev.</small>
+                  <div id="disconnectButton"></div>
+                  <div id="botAuth" class="flow"></div>
+                  <div id="oskrSection" class="flow" style="display: none;">
+                    <div class="h">Set up an OSKR or dev-unlocked robot</div>
+                    <small class="desc">Works with firmware 1.4 and above. Enter the robot's IP address; wire-pod tries the standard dev SSH key first and asks for your robot's key if that doesn't work.</small>
+                    <div id="oskrSetupProgress"></div>
+                    <div id="oskrSetup" class="flow">
+                      <input type="text" id="sshIp" name="sshIp" placeholder="Robot IP address" autocomplete="off">
+                      <div id="sshKeyEntry" style="display: none;">
+                        <small class="desc">The robot's SSH key:</small>
+                        <input type="file" id="sshKeyFile" name="sshKeyFile">
+                      </div>
+                      <button onclick="doSSHSetup()">Set up robot</button>
+                    </div>
+                  </div>
+                  <div id="legacySetup" style="display: none;">
+                    <button class="small-button" onclick="useLegacySetup()">Legacy setup</button>
+                  </div>
+                </div>
+              </details>
             </div>
           </details>
         </div>
@@ -354,6 +365,7 @@
 <script src="js/ble.js"></script>
 <script src="js/ssh.js"></script>
 <script src="js/wallyos.js"></script>
+<script src="js/websetup.js"></script>
 <script>wpStart();</script>
 </body>
 </html>
