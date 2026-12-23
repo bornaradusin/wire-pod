@@ -66,6 +66,10 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		haSettingsHandler(w, r)
 		return
 	}
+	if r.URL.Path == "/api-sdk/robot_temps" {
+		robotTempsHandler(w, r)
+		return
+	}
 	if r.URL.Path == "/api-sdk/ha_status" {
 		haStatusHandler(w)
 		return
@@ -690,23 +694,23 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/api-sdk/trigger_wake_word":
 		robotIP := vars.HostOnly(robotObj.Target)
 		consoleURL := "http://" + net.JoinHostPort(robotIP, "8889") + "/consolevarset?key=FakeButtonPressType&value=singlePressDetected"
-		
+
 		client := &http.Client{
 			Timeout: 10 * time.Second,
 		}
-		
+
 		resp, err := client.Get(consoleURL)
 		if err != nil {
 			http.Error(w, "Failed to trigger wake word: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
 		defer resp.Body.Close()
-		
+
 		if resp.StatusCode != http.StatusOK {
 			http.Error(w, "Consolevars returned error", resp.StatusCode)
 			return
 		}
-		
+
 		fmt.Fprint(w, "success")
 		return
 	}

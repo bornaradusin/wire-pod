@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -185,6 +186,14 @@ func wallyEventHandler(w http.ResponseWriter, r *http.Request) {
 			if t, err := strconv.Atoi(v); err == nil && t > -40 && t < 120 {
 				haUpdateState(serial, func(s *haRobotState) { s.Online = true; s.TemperatureC = ptr(float64(t)) })
 			}
+		case "cpu_temp_c":
+			if t, ok := parseCPUTemp(v); ok {
+				haUpdateState(serial, func(s *haRobotState) { s.Online = true; s.CPUTemperatureC = ptr(t) })
+			}
+		case "head_temp_c":
+			if t, ok := parseCPUTemp(v); ok {
+				haUpdateState(serial, func(s *haRobotState) { s.Online = true; s.HeadTemperatureC = ptr(t) })
+			}
 		case "button":
 			go wallyButton(serial, v)
 		case "notify":
@@ -240,4 +249,13 @@ func timeWeatherText(esn string) string {
 		text += fmt.Sprintf(" %s degrees and %s.", temp, strings.ToLower(cond))
 	}
 	return text
+}
+
+// parseCPUTemp: a temperature the robot reports (CPU, head) in °C (whole or with decimals), rounded to 0.1
+func parseCPUTemp(v string) (float64, bool) {
+	t, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+	if err != nil || math.IsNaN(t) || t <= -40 || t >= 150 {
+		return 0, false
+	}
+	return math.Round(t*10) / 10, true
 }

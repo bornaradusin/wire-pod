@@ -410,6 +410,7 @@ async function openRobot(serial) {
   wallyReport = {};
   $("rName").textContent = robotName();
   $("rLine").textContent = "";
+  $("rTemps").hidden = true;
   setStatus($("quickStatus"), "");
   document.querySelectorAll("#p-robot .status").forEach((s) => setStatus(s, ""));
   $("faceList").innerHTML = "";
@@ -453,8 +454,21 @@ async function loadRobotLine() {
   if (b.ip_address) parts.push(b.ip_address);
   if (b.version) parts.push(b.version);
   $("rLine").textContent = parts.join(" · ");
+  loadTemps();
   $("dispName").value = b.display_name || "";
   $("dispName").placeholder = b.display_name ? "Display name" : b.name || "Display name";
+}
+
+// temperatures the robot reported (WallyOS): battery, CPU and, when it sends it, head
+async function loadTemps() {
+  const serial = esn;
+  const t = await getJSON("/api-sdk/robot_temps?serial=" + enc(serial)).catch(() => ({}));
+  if (serial !== esn) return;
+  const parts = [["battery_c", "Battery"], ["cpu_c", "CPU"], ["head_c", "Head"]]
+    .filter(([k]) => typeof (t || {})[k] === "number")
+    .map(([k, label]) => label + " " + Math.round(t[k]) + " °C");
+  $("rTemps").textContent = parts.length ? "Temperature: " + parts.join(" · ") : "";
+  $("rTemps").hidden = !parts.length;
 }
 
 // the saved value of a WallyOS setting: the robot's report, else this page's memory, else the default

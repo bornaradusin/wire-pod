@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -16,16 +17,19 @@ import (
 )
 
 type haRobotState struct {
-	Online         bool     `json:"online"`
-	BatteryPercent *int     `json:"battery_percent"`
-	BatteryVolts   *float64 `json:"battery_volts"`
-	Charging       *bool    `json:"charging"`
-	OnCharger      *bool    `json:"on_charger"`
-	Asleep         *bool    `json:"asleep"`
-	Touched        *bool    `json:"touched"`
-	PickedUp       *bool    `json:"picked_up"`
-	TemperatureC   *float64 `json:"temperature_c"`
-	Updated        string   `json:"updated,omitempty"`
+	Online          bool     `json:"online"`
+	BatteryPercent  *int     `json:"battery_percent"`
+	BatteryVolts    *float64 `json:"battery_volts"`
+	Charging        *bool    `json:"charging"`
+	OnCharger       *bool    `json:"on_charger"`
+	Asleep          *bool    `json:"asleep"`
+	Touched         *bool    `json:"touched"`
+	PickedUp        *bool    `json:"picked_up"`
+	TemperatureC    *float64 `json:"temperature_c"`     // battery temperature
+	CPUTemperatureC *float64 `json:"cpu_temperature_c"` // hottest CPU thermal zone
+	// head (IMU chip) temperature, only from robots that report it
+	HeadTemperatureC *float64 `json:"head_temperature_c,omitempty"`
+	Updated          string   `json:"updated,omitempty"`
 
 	reached time.Time // last time wire-pod reached the robot itself
 }
@@ -249,4 +253,17 @@ func haPollRobots() {
 			s.OnCharger = ptr(resp.IsOnChargerPlatform)
 		})
 	}
+}
+
+// GET /api-sdk/robot_temps?serial=ESN: the temperatures the robot last reported, for the robot page
+func robotTempsHandler(w http.ResponseWriter, r *http.Request) {
+	esn := strings.ToLower(strings.TrimSpace(r.FormValue("serial")))
+	out := map[string]*float64{}
+	haStateMu.Lock()
+	if s, ok := haStates[esn]; ok {
+		out["battery_c"], out["cpu_c"], out["head_c"] = s.TemperatureC, s.CPUTemperatureC, s.HeadTemperatureC
+	}
+	haStateMu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(out)
 }
