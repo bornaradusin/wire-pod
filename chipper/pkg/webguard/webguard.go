@@ -115,6 +115,10 @@ func Guard(next http.Handler) http.Handler {
 			return
 		}
 		if !isGuardedPath(r.URL.Path) {
+			if keyRequired(r.URL.Path) && !Authorized(r) {
+				denyNoKey(w)
+				return
+			}
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -124,13 +128,17 @@ func Guard(next http.Handler) http.Handler {
 			w.Header().Set("Vary", "Origin")
 			if r.Method == http.MethodOptions {
 				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-				w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 				w.WriteHeader(http.StatusNoContent)
 				return
 			}
 		}
 		if !originAllowed(r) {
 			http.Error(w, "cross-origin request blocked. if this is intentional, add the origin to WIREPOD_ALLOWED_ORIGINS", http.StatusForbidden)
+			return
+		}
+		if keyRequired(r.URL.Path) && !Authorized(r) {
+			denyNoKey(w)
 			return
 		}
 		next.ServeHTTP(w, r)

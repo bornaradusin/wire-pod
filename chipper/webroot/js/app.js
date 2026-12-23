@@ -11,8 +11,49 @@ const intentsJson = ["intent_greeting_hello", "intent_names_ask", "intent_impera
 /* ---------------- helpers ---------------- */
 
 async function getText(url, opts) {
-  const r = await fetch(url, Object.assign({ cache: "no-store" }, opts || {}));
+  const o = Object.assign({ cache: "no-store" }, opts || {});
+  let r = await fetch(url, o);
+  // the page is locked with the access key (Home Assistant page): sign in once, then try again
+  if (r.status === 401 && !url.startsWith("/api-auth/") && (await signIn())) r = await fetch(url, o);
   return (await r.text()).trim();
+}
+
+let signingIn = null;
+function signIn() {
+  if (!signingIn) {
+    signingIn = signInDialog().finally(() => setTimeout(() => (signingIn = null), 0));
+  }
+  return signingIn;
+}
+function signInDialog() {
+  return new Promise((resolve) => {
+    const input = el("input", { className: "field mono", type: "password", placeholder: "Access key", autocomplete: "off" });
+    input.setAttribute("aria-label", "Access key");
+    const msg = el("p", { className: "status" });
+    const cancel = el("button", { type: "button", className: "btn", textContent: "Cancel" });
+    const ok = el("button", { type: "submit", className: "btn primary", textContent: "Sign in" });
+    const box = el("form", { className: "dialogBox" }, [
+      el("p", { textContent: "This wire-pod is locked. Enter its access key to continue." }), input, msg, el("div", { className: "row" }, [cancel, ok]),
+    ]);
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    const overlay = el("div", { className: "dialogOverlay" }, [box]);
+    document.body.appendChild(overlay);
+    input.focus();
+    const close = (v) => { overlay.remove(); resolve(v); };
+    cancel.onclick = () => close(false);
+    box.onsubmit = async (e) => {
+      e.preventDefault();
+      setStatus(msg, "Checking…");
+      try {
+        const r = await fetch("/api-auth/sign_in", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: input.value.trim() }) });
+        if (r.ok) return close(true);
+        setStatus(msg, "That key doesn't match.", "bad");
+      } catch (err) {
+        setStatus(msg, "Couldn't reach wire-pod.", "bad");
+      }
+    };
+  });
 }
 async function getJSON(url, opts) {
   const t = await getText(url, opts);

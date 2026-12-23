@@ -29,6 +29,7 @@
     <a class="nav" href="#robots" data-page="robots">Robots</a>
     <a class="nav" href="#ai" data-page="ai">Voice &amp; AI</a>
     <a class="nav" href="#cmds" data-page="cmds">Custom commands</a>
+    <a class="nav" href="#ha" data-page="ha">Home Assistant</a>
     <a class="nav" href="#log" data-page="log">Log</a>
     <a class="nav" href="#upd" data-page="upd">Updates &amp; look</a>
   </nav>
@@ -123,6 +124,7 @@
         <button class="tab" data-tab="faces">Faces</button>
         <button class="tab" data-tab="drive">Drive &amp; camera</button>
         <button class="tab" data-tab="net">Network &amp; stats</button>
+        <button class="tab" data-tab="extras">Button &amp; lights</button>
         <button class="tab" data-tab="region">Region</button>
       </div>
 
@@ -221,6 +223,35 @@
         <div class="card"><div class="h">This robot in wire-pod</div><div class="row"><button class="btn" id="copyInfo">Copy serial and IP</button><button class="btn danger" id="removeBot">Remove from wire-pod</button></div><p class="hint">After removing, he has to be set up again to use this wire-pod.</p><p class="status"></p></div>
       </div>
 
+      <div class="panel grid" id="t-extras">
+        <p class="hint wide" id="exNote" style="grid-column: 1 / -1; display: none"></p>
+        <div class="card">
+          <div class="h">Back button</div>
+          <p class="hint">What one press on his back button does. Double press and long hold stay the same.</p>
+          <div class="seg" id="segButton"></div>
+          <div class="flow" id="haActionRow" style="display: none; align-items: stretch">
+            <label class="bs-field">Home Assistant action<select class="field" id="haAction" aria-label="Home Assistant action"></select></label>
+            <div class="row"><button class="btn primary" id="haActionSave">Use this action</button></div>
+          </div>
+          <p class="hint" id="buttonHint"></p>
+          <p class="status"></p>
+        </div>
+        <div class="card wide">
+          <div class="h">Back lights</div>
+          <p class="hint">The colours and patterns of his back lights. Changes show within a few seconds.</p>
+          <div class="packs" id="packList" role="radiogroup" aria-label="Light pack"></div>
+          <p class="hint" id="packCredits"></p>
+          <p class="status" id="packStatus"></p>
+          <details class="adv" id="customBox">
+            <summary>Custom: a colour and a pattern for each state</summary>
+            <p class="hint" style="margin-top: 10px">Pick a colour and a pattern from any pack. States you don't change keep the WallyOS look. Patterns marked ⇄ swap between two colours.</p>
+            <div class="lights" id="customList"></div>
+            <div class="row"><button class="btn primary" id="customSave">Save and use Custom</button><button class="btn" id="customReset">Clear custom</button></div>
+            <p class="status" id="customStatus"></p>
+          </details>
+        </div>
+      </div>
+
       <div class="panel grid" id="t-region">
         <div class="card"><div class="h">Clock</div><div class="seg" id="segClock"></div><p class="status"></p></div>
         <div class="card"><div class="h">Temperature</div><div class="seg" id="segTemp"></div><p class="status"></p></div>
@@ -314,6 +345,36 @@
       <p class="status" id="cmdStatus"></p>
     </section>
 
+    <!-- Home Assistant -->
+    <section class="page" id="p-ha">
+      <div><h1>Home Assistant</h1><p class="hint">Send messages and announcements to your robots, see their battery and sensors, and change their back button and lights from Home Assistant.</p></div>
+      <div class="grid">
+        <div class="card">
+          <div class="h">Connection</div>
+          <div class="row"><span class="pill" id="haConn">Checking…</span></div>
+          <p class="hint" id="haConnLine"></p>
+          <p class="hint">Home Assistant finds this wire-pod on your network by itself. Install the <a href="https://github.com/bornaradusin/wire-pod-homeassistant" target="_blank" rel="noopener">wire-pod integration</a>, add it under Settings → Devices &amp; services, and enter the access key.</p>
+        </div>
+        <div class="card">
+          <div class="h">Access key</div>
+          <p class="hint" id="keyLine">Checking…</p>
+          <div class="flow" id="keyShow" style="display: none; align-items: stretch">
+            <p class="hint">Copy it now. It isn't shown again.</p>
+            <div class="row"><input class="field grow mono" id="keyValue" readonly aria-label="Access key"><button class="btn" id="keyCopy">Copy</button></div>
+          </div>
+          <div class="row"><button class="btn primary" id="keyNew">Make a key</button><button class="btn danger" id="keyRemove" style="display: none">Remove the key</button></div>
+          <p class="status" id="keyStatus"></p>
+        </div>
+        <div class="card">
+          <div class="h">Lock this page</div>
+          <p class="hint">Also ask for the access key on this page and for the robot controls. Your robots keep working; this browser stays signed in.</p>
+          <div class="seg" id="segLock"></div>
+          <div class="row" id="lockKeyRow" style="display: none"><input class="field grow mono" id="lockKey" type="password" placeholder="Access key" aria-label="Access key" autocomplete="off"><button class="btn primary" id="lockOn">Lock</button></div>
+          <p class="status" id="lockStatus"></p>
+        </div>
+      </div>
+    </section>
+
     <!-- Log -->
     <section class="page" id="p-log">
       <div class="headrow">
@@ -364,6 +425,7 @@
 <script src="js/ssh.js"></script>
 <script src="js/wallyos.js"></script>
 <script src="js/websetup.js"></script>
+<script src="js/extras.js"></script>
 <script>wpStart();</script>
 </body>
 </html>

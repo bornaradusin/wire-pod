@@ -149,6 +149,21 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .photos img { width: 100%; border-radius: 8px; background: var(--deep); }
 canvas.chart { width: 100%; height: 160px; background: var(--sunk); border-radius: 10px; }
 
+/* back lights */
+.packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.pack { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; min-height: 56px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line2); background: var(--sunk); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.pack small { color: var(--muted); font-size: 12px; }
+.pack:hover { border-color: var(--muted); }
+.pack.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pack.on b { color: var(--accent); }
+.pack:disabled { opacity: .45; cursor: not-allowed; }
+.lights { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.light { display: grid; grid-template-columns: minmax(120px, 1fr) 52px minmax(180px, 2fr) 52px; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--sunk); }
+.light input[type=color] { width: 52px; height: 40px; padding: 2px; border: 1px solid var(--line2); border-radius: 8px; background: var(--card); cursor: pointer; }
+.light input[type=color]:disabled { opacity: .3; cursor: not-allowed; }
+.light .field { width: 100%; }
+.field.mono { font-family: ui-monospace, Consolas, monospace; }
+
 /* log */
 pre.log { margin: 0; background: var(--deep); border: 1px solid var(--line); border-radius: 12px; padding: 16px; font: 13px/1.6 ui-monospace, Consolas, monospace; color: #c3c8ce; overflow: auto; white-space: pre; height: calc(100vh - 260px); min-height: 320px; }
 
@@ -208,4 +223,6 @@ details.adv summary { cursor: pointer; color: var(--text2); min-height: 32px; }
   .bs-grid { grid-template-columns: minmax(0, 1fr); }
   .bs-grid #bsStepsCard { order: 2; }
   .btn.big { width: 100%; }
+  .light { grid-template-columns: 1fr 52px 52px; }
+  .light select { grid-column: 1 / -1; grid-row: 2; }
 }

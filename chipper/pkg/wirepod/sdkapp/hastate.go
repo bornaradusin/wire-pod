@@ -1,0 +1,252 @@
+package sdkapp
+
+// Sensor state per robot for Home Assistant. Battery comes from the robot's SDK (polled while
+// Home Assistant is connected); WallyOS robots also report their state themselves (see haapi.go).
+
+import (
+	"context"
+	"encoding/json"
+	"math"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
+	"github.com/kercre123/wire-pod/chipper/pkg/vars"
+)
+
+type haRobotState struct {
+	Online         bool     `json:"online"`
+	BatteryPercent *int     `json:"battery_percent"`
+	BatteryVolts   *float64 `json:"battery_volts"`
+	Charging       *bool    `json:"charging"`
+	OnCharger      *bool    `json:"on_charger"`
+	Asleep         *bool    `json:"asleep"`
+	Touched        *bool    `json:"touched"`
+	PickedUp       *bool    `json:"picked_up"`
+	TemperatureC   *float64 `json:"temperature_c"`
+	Updated        string   `json:"updated,omitempty"`
+
+	reached time.Time // last time wire-pod reached the robot itself
+}
+
+// robotOnline: the robot checks in with wire-pod, or wire-pod reached it in the last 2 minutes
+func (s *haRobotState) online(esn string) bool {
+	return vars.BotIsActive(esn) || (!s.reached.IsZero() && time.Since(s.reached) < 2*time.Minute)
+}
+
+const haBatteryPoll = time.Minute
+
+var (
+	haStateMu   sync.Mutex
+	haStates    = map[string]*haRobotState{}
+	haStateOnce sync.Once
+)
+
+// same curve as the robot page
+var batteryCurve = [][2]float64{{3.6, 0}, {3.7, 20}, {3.8, 40}, {3.9, 60}, {4.0, 80}, {4.1, 100}}
+
+func batteryPercent(v float64) int {
+	if v <= batteryCurve[0][0] {
+		return 0
+	}
+	for i := 1; i < len(batteryCurve); i++ {
+		if v <= batteryCurve[i][0] {
+			v0, p0 := batteryCurve[i-1][0], batteryCurve[i-1][1]
+			v1, p1 := batteryCurve[i][0], batteryCurve[i][1]
+			return int(math.Round(p0 + (p1-p0)*(v-v0)/(v1-v0)))
+		}
+	}
+	return 100
+}
+
+func ptr[T any](v T) *T { return &v }
+
+// haUpdateState changes a robot's state and tells Home Assistant when something changed
+func haUpdateState(esn string, fn func(s *haRobotState)) {
+	esn = strings.ToLower(esn)
+	haStateMu.Lock()
+	s, ok := haStates[esn]
+	if !ok {
+		s = &haRobotState{}
+		haStates[esn] = s
+	}
+	before, _ := json.Marshal(s)
+	fn(s)
+	if s.Online {
+		s.reached = time.Now()
+	}
+	s.Online = s.online(esn)
+	after, _ := json.Marshal(s)
+	changed := string(before) != string(after)
+	if changed {
+		s.Updated = time.Now().UTC().Format(time.RFC3339)
+	}
+	cp := *s
+	haStateMu.Unlock()
+	if changed {
+		haPublish("state", map[string]any{"serial": esn, "state": cp})
+	}
+}
+
+func haGetStates() map[string]haRobotState {
+	out := map[string]haRobotState{}
+	for _, b := range vars.GetBotInfo().Robots {
+		out[strings.ToLower(b.Esn)] = haRobotState{Online: vars.BotIsActive(b.Esn)}
+	}
+	haStateMu.Lock()
+	for esn, s := range haStates {
+		if _, known := out[esn]; known {
+			cp := *s
+			cp.Online = s.online(esn)
+			out[esn] = cp
+		}
+	}
+	haStateMu.Unlock()
+	return out
+}
+
+// haStateStart starts the battery poll and the live state streams (once). They only talk to robots
+// while Home Assistant is connected.
+func haStateStart() {
+	haStateOnce.Do(func() {
+		go func() {
+			var lastPoll time.Time
+			for {
+				haManageStreams()
+				if haConnected() && time.Since(lastPoll) >= haBatteryPoll {
+					lastPoll = time.Now()
+					haPollRobots()
+				}
+				time.Sleep(10 * time.Second)
+			}
+		}()
+	})
+}
+
+// ---- live touched / picked up / charging from the robot's state stream ----
+
+const (
+	statusPickedUp  = 0x8
+	statusOnCharger = 0x1000
+	statusCharging  = 0x2000
+	statusHeld      = 0x10000
+)
+
+var (
+	haStreamsMu sync.Mutex
+	haStreams   = map[string]context.CancelFunc{}
+	haStreamTry = map[string]time.Time{}
+)
+
+// haManageStreams keeps one state stream per online robot while a Home Assistant client is connected
+func haManageStreams() {
+	want := haSubscriberCount() > 0
+	haStreamsMu.Lock()
+	defer haStreamsMu.Unlock()
+	if !want {
+		for esn, cancel := range haStreams {
+			cancel()
+			delete(haStreams, esn)
+		}
+		return
+	}
+	for _, b := range vars.GetBotInfo().Robots {
+		esn := strings.ToLower(b.Esn)
+		if _, running := haStreams[esn]; running {
+			continue
+		}
+		// an offline robot is tried once a minute
+		if !haOnline(esn) && time.Since(haStreamTry[esn]) < time.Minute {
+			continue
+		}
+		haStreamTry[esn] = time.Now()
+		robot, err := getRobot(esn)
+		if err != nil {
+			continue
+		}
+		ctx, cancel := context.WithCancel(robot.Ctx)
+		haStreams[esn] = cancel
+		go func() {
+			haStateStream(ctx, robot)
+			cancel()
+			haStreamsMu.Lock()
+			delete(haStreams, esn)
+			haStreamsMu.Unlock()
+		}()
+	}
+}
+
+func haStateStream(ctx context.Context, robot *Robot) {
+	client, err := robot.Vector.Conn.EventStream(ctx, &vectorpb.EventRequest{
+		ListType:     &vectorpb.EventRequest_WhiteList{WhiteList: &vectorpb.FilterList{List: []string{"robot_state"}}},
+		ConnectionId: "wirepod-ha",
+	})
+	if err != nil {
+		return
+	}
+	var touchedUntil, pickedUntil time.Time
+	type flags struct{ touched, picked, charging, onCharger bool }
+	var last *flags
+	for {
+		resp, err := client.Recv()
+		if err != nil {
+			return
+		}
+		rs := resp.GetEvent().GetRobotState()
+		if rs == nil {
+			continue
+		}
+		robot.touch()
+		now := time.Now()
+		// the touch sensor and the cliff/pick-up flags flicker: hold "on" a moment before "off"
+		if rs.GetTouchData().GetIsBeingTouched() {
+			touchedUntil = now.Add(1500 * time.Millisecond)
+		}
+		if rs.Status&(statusPickedUp|statusHeld) != 0 {
+			pickedUntil = now.Add(time.Second)
+		}
+		f := flags{
+			touched:   now.Before(touchedUntil),
+			picked:    now.Before(pickedUntil),
+			charging:  rs.Status&statusCharging != 0,
+			onCharger: rs.Status&statusOnCharger != 0,
+		}
+		if last != nil && *last == f {
+			continue
+		}
+		last = &f
+		haUpdateState(robot.ESN, func(s *haRobotState) {
+			s.Online = true
+			s.Touched = ptr(f.touched)
+			s.PickedUp = ptr(f.picked)
+			s.Charging = ptr(f.charging)
+			s.OnCharger = ptr(f.onCharger)
+		})
+	}
+}
+
+func haPollRobots() {
+	for _, b := range vars.GetBotInfo().Robots {
+		esn := strings.ToLower(b.Esn)
+		robot, err := getRobot(esn)
+		if err != nil {
+			haUpdateState(esn, func(s *haRobotState) { s.Online = false })
+			continue
+		}
+		ctx, cancel := context.WithTimeout(robot.Ctx, 15*time.Second)
+		resp, err := robot.Vector.Conn.BatteryState(ctx, &vectorpb.BatteryStateRequest{})
+		cancel()
+		if err != nil {
+			continue
+		}
+		haUpdateState(esn, func(s *haRobotState) {
+			s.Online = true
+			volts := math.Round(float64(resp.BatteryVolts)*100) / 100
+			s.BatteryVolts = ptr(volts)
+			s.BatteryPercent = ptr(batteryPercent(volts))
+			s.Charging = ptr(resp.IsCharging)
+			s.OnCharger = ptr(resp.IsOnChargerPlatform)
+		})
+	}
+}

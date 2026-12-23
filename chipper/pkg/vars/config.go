@@ -54,8 +54,19 @@ type APIConfig struct {
 	Wally struct {
 		EndPause float64 `json:"end_pause"`
 	} `json:"wally"`
-	HasReadFromEnv   bool `json:"hasreadfromenv"`
-	PastInitialSetup bool `json:"pastinitialsetup"`
+	// access key for Home Assistant and other API clients (see webguard/accesskey.go)
+	Access           AccessConfig `json:"access"`
+	HasReadFromEnv   bool         `json:"hasreadfromenv"`
+	PastInitialSetup bool         `json:"pastinitialsetup"`
+}
+
+type AccessConfig struct {
+	ID      string `json:"id"`       // this wire-pod's id, shown to Home Assistant
+	KeyHash string `json:"key_hash"` // sha256 of the key, hex; empty = no key
+	KeyHint string `json:"key_hint"` // the key's last 4 characters
+	Created string `json:"created"`
+	LockAll bool   `json:"lock_all"` // the key is also needed for the settings page and the robot API
+	Secret  string `json:"secret"`   // signs browser sign-ins
 }
 
 func Config() APIConfig {

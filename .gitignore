@@ -43,4 +43,5 @@
 .DS_Store
 /chipper/openaiChats.json
 /chipper/wally-settings.json
+/chipper/ha-settings.json
 /chipper/robot-logs

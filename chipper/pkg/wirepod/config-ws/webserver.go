@@ -313,6 +313,7 @@ func handleGetConfig(w http.ResponseWriter) {
 	cfg := vars.Config()
 	cfg.Weather.Key = maskKey(cfg.Weather.Key)
 	cfg.Knowledge.Key = maskKey(cfg.Knowledge.Key)
+	cfg.Access = vars.AccessConfig{}
 	json.NewEncoder(w).Encode(cfg)
 }
 
@@ -460,6 +461,7 @@ func StartWebServer() {
 	botsetup.RegisterBLEAPI()
 	botsetup.RegisterWallyOSAPI()
 	http.HandleFunc("/api/", apiHandler)
+	http.HandleFunc("/api-auth/", webguard.AccessAPI)
 	http.HandleFunc("/session-certs/", certHandler)
 	var webRoot http.Handler
 	if runtime.GOOS == "darwin" && vars.Packaged {

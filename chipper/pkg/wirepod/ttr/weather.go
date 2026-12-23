@@ -430,3 +430,27 @@ func weatherParser(speechText string, botLocation string, botUnits string) (stri
 	condition, is_forecast, local_datetime, speakable_location_string, temperature, temperature_unit := getWeather(apiLocation, botUnits, hoursFromNow)
 	return condition, is_forecast, local_datetime, speakable_location_string, temperature, temperature_unit
 }
+
+// CurrentWeather: the weather now, for a spoken answer. ok is false when weather isn't set up or fails.
+func CurrentWeather(location string, units string) (condition string, temperature string, ok bool) {
+	cfg := vars.Config().Weather
+	if !cfg.Enable || cfg.Key == "" || strings.TrimSpace(location) == "" {
+		return "", "", false
+	}
+	cond, _, _, _, temp, _ := getWeather(location, units, 0)
+	t, err := strconv.ParseFloat(strings.TrimSpace(temp), 64)
+	if err != nil || cond == "" || cond == "undefined" {
+		return "", "", false
+	}
+	switch cond {
+	case "Stars":
+		cond = "Clear"
+	case "Thunderstorms":
+		cond = "Stormy"
+	case "Rain":
+		cond = "Rainy"
+	case "Snow":
+		cond = "Snowy"
+	}
+	return cond, strconv.Itoa(int(math.Round(t))), true
+}

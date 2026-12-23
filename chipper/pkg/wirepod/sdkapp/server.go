@@ -57,6 +57,19 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		wallySettingsHandler(w, r)
 		return
 	}
+	if r.URL.Path == "/api-sdk/wally_event" {
+		wallyEventHandler(w, r)
+		return
+	}
+	if r.URL.Path == "/api-sdk/robot_extras" {
+		// back button and back lights, for the robot page (same as /api-ha/settings)
+		haSettingsHandler(w, r)
+		return
+	}
+	if r.URL.Path == "/api-sdk/ha_status" {
+		haStatusHandler(w)
+		return
+	}
 	robotObj, err := getRobot(r.FormValue("serial"))
 	if err != nil {
 		fmt.Fprint(w, "error: "+err.Error())
@@ -830,6 +843,7 @@ func BeginServer() {
 		logger.Println("Jdocs pinger has been disabled")
 	}
 	http.HandleFunc("/api-sdk/", SdkapiHandler)
+	http.HandleFunc("/api-ha/", haHandler)
 	http.HandleFunc("/delete_bot", func(w http.ResponseWriter, r *http.Request) {
 		if err := deleteBotViaSerial(r.FormValue("serial")); err != nil {
 			fmt.Fprint(w, "error: "+err.Error())

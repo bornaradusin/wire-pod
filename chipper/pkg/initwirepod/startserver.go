@@ -21,6 +21,7 @@ import (
 	jdocsserver "github.com/kercre123/wire-pod/chipper/pkg/servers/jdocs"
 	tokenserver "github.com/kercre123/wire-pod/chipper/pkg/servers/token"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
+	"github.com/kercre123/wire-pod/chipper/pkg/webguard"
 	wpweb "github.com/kercre123/wire-pod/chipper/pkg/wirepod/config-ws"
 	wp "github.com/kercre123/wire-pod/chipper/pkg/wirepod/preqs"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/robotlog"
@@ -118,6 +119,13 @@ func BeginWirepodSpecific(sttInitFunc func() error, sttHandlerFunc interface{}, 
 	wpweb.SttInitFunc = sttInitFunc
 	go sdkWeb.BeginServer()
 	robotlog.Start()
+	if runtime.GOOS != "android" && runtime.GOOS != "ios" {
+		ver := vars.Version
+		if ver == "" {
+			ver = vars.CommitSHA
+		}
+		go mdnshandler.AdvertiseWirePod(webguard.InstanceID(), ver)
+	}
 	http.HandleFunc("/api-chipper/", ChipperHTTPApi)
 	if err != nil {
 		return err
