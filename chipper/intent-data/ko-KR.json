@@ -119,6 +119,16 @@
 		"keyphrases" : ["아니", "하니", "하지마", "하지만", "가지마", "지 마", "가 지 마", "아니 괜찮아" ],
 		"requiresexact": true
 	},
+	{
+		"name": "intent_imperative_affirmative",
+		"keyphrases": ["네", "예", "부탁해", "읽어줘", "읽어 줘", "응 읽어줘", "그래 읽어줘"],
+		"requiresexact": true
+	},
+	{
+		"name": "intent_imperative_negative",
+		"keyphrases": ["아니요", "아니야", "아뇨", "됐어", "아니 됐어"],
+		"requiresexact": true
+	},
 	{	
 		"name": "intent_photo_take_extend", 
 		"keyphrases" : ["사진", "포토", "셀피", "캡쳐", "사진 찍", "내 사진을 찍어줄래?", "사진 찍어줘", "내 사진 찍어줘", "나 사진 찍어줘" ],

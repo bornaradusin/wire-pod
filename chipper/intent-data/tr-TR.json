@@ -92,6 +92,16 @@
     "keyphrases": ["hayır", "yapma"]
   },
   {
+    "name": "intent_imperative_affirmative",
+    "keyphrases": ["evet lütfen", "tabii ki", "lütfen", "oku", "olur", "tamam", "peki"],
+    "requiresexact": true
+  },
+  {
+    "name": "intent_imperative_negative",
+    "keyphrases": ["hayır teşekkürler", "gerek yok", "istemiyorum", "şimdi değil", "yok"],
+    "requiresexact": true
+  },
+  {
     "name": "intent_photo_take_extend",
     "keyphrases": ["fotoğraf", "foto", "selby", "yakala", "resim", "bana bir fotoğraf çek"]
   },

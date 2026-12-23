@@ -210,6 +210,16 @@
 		"requiresexact": true
 	},
 	{
+		"name": "intent_imperative_affirmative",
+		"keyphrases": ["yeah", "yep", "yup", "please", "read it", "go ahead"],
+		"requiresexact": true
+	},
+	{
+		"name": "intent_imperative_negative",
+		"keyphrases": ["nope", "nah", "no thank you", "don't", "no don't"],
+		"requiresexact": true
+	},
+	{
 		"name" : "intent_photo_take_extend",
 		"keyphrases": ["photo", "foto", "selby", "capture", "picture", "take a photo of me", "take a selfie", "say cheese"],
 		"requiresexact": false

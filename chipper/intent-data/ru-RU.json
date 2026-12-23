@@ -92,6 +92,16 @@
 		"keyphrases" : ["нет" ]
 	},
 	{
+		"name": "intent_imperative_affirmative",
+		"keyphrases": ["да пожалуйста", "ага", "угу", "пожалуйста", "прочитай", "читай", "хорошо", "ладно"],
+		"requiresexact": true
+	},
+	{
+		"name": "intent_imperative_negative",
+		"keyphrases": ["нет спасибо", "не надо", "не нужно", "не стоит", "не сейчас"],
+		"requiresexact": true
+	},
+	{
 		"name": "intent_photo_take_extend",
 		"keyphrases" : ["фото", "селфи", "сделай фото", "сфотографируй" ]
 	},

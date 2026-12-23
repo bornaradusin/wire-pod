@@ -91,6 +91,16 @@
 		"name": "intent_imperative_negative", 
 		"keyphrases" : ["não" ]
 	},
+	{
+		"name": "intent_imperative_affirmative",
+		"keyphrases": ["sim por favor", "claro", "pode", "pode ler", "leia", "vai em frente", "por favor"],
+		"requiresexact": true
+	},
+	{
+		"name": "intent_imperative_negative",
+		"keyphrases": ["não obrigado", "não obrigada", "não precisa", "não quero", "agora não"],
+		"requiresexact": true
+	},
 	{	
 		"name": "intent_photo_take_extend", 
 		"keyphrases" : ["tirar foto", "foto", "Selfie", "tira uma foto"]

@@ -92,6 +92,16 @@
     "keyphrases": ["nie", "daj spokój", "spadaj"]
   },
   {
+    "name": "intent_imperative_affirmative",
+    "keyphrases": ["tak proszę", "proszę", "jasne", "no jasne", "przeczytaj to", "śmiało"],
+    "requiresexact": true
+  },
+  {
+    "name": "intent_imperative_negative",
+    "keyphrases": ["nie dziękuję", "nie dzięki", "nie trzeba", "nie rób tego"],
+    "requiresexact": true
+  },
+  {
     "name": "intent_photo_take_extend",
     "keyphrases": ["zdjęcie", "zrób zdjęcie", "zrób mi zdjęcie", "zrób nam zdjęcie", "fotkę", "zrób fotkę", "zrób mi fotkę", "zrób nam fotkę", "selfi"]
   },

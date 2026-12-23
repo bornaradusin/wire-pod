@@ -13,7 +13,8 @@ import (
 // This is here for compatibility with 1.6 and older software
 func (s *Server) ProcessIntent(req *vtt.IntentRequest) (*vtt.IntentResponse, error) {
 	var successMatched bool
-	if intent, params, ok := ttr.TakeQueuedIntent(req.Device); ok {
+	gameMode := ttr.IsGameMode(req)
+	if intent, params, ok := ttr.TakeQueuedIntent(req.Device); ok && !gameMode {
 		// queued from the web page (e.g. take a photo): answer with it instead of listening
 		logger.Println("Bot " + req.Device + ": sending queued intent " + intent)
 		ttr.IntentPass(req, intent, "", params, true)
@@ -46,6 +47,12 @@ func (s *Server) ProcessIntent(req *vtt.IntentRequest) (*vtt.IntentResponse, err
 			return nil, nil
 		}
 		ttr.ParamCheckerSlotsEnUS(req, intent, slots, speechReq.IsOpus, speechReq.Device)
+		return nil, nil
+	}
+	if !successMatched && gameMode {
+		// an answer to the robot's own question that matched nothing: no LLM, the robot carries on
+		logger.Println("Bot " + req.Device + ": game-mode answer matched nothing, sending no-match")
+		ttr.IntentPass(req, "intent_system_unmatched", transcribedText, map[string]string{"": ""}, false)
 		return nil, nil
 	}
 	if !successMatched {

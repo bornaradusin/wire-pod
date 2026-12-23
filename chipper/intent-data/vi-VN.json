@@ -92,6 +92,16 @@
         "keyphrases": ["Không", "Sai"]
     },
     {
+        "name": "intent_imperative_affirmative",
+        "keyphrases": ["vâng", "dạ", "có", "ừ", "được", "đọc đi", "đọc giúp tôi", "đồng ý"],
+        "requiresexact": true
+    },
+    {
+        "name": "intent_imperative_negative",
+        "keyphrases": ["không cảm ơn", "không cần", "thôi", "đừng", "không đọc"],
+        "requiresexact": true
+    },
+    {
         "name": "intent_photo_take_extend",
         "keyphrases": ["Chụp ảnh"]
     },

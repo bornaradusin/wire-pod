@@ -92,6 +92,16 @@
         "keyphrases": ["ні"]
     },
     {
+        "name": "intent_imperative_affirmative",
+        "keyphrases": ["так будь ласка", "ага", "будь ласка", "прочитай", "читай", "звісно", "добре", "гаразд"],
+        "requiresexact": true
+    },
+    {
+        "name": "intent_imperative_negative",
+        "keyphrases": ["ні дякую", "не треба", "не потрібно", "не зараз"],
+        "requiresexact": true
+    },
+    {
         "name": "intent_photo_take_extend",
         "keyphrases": ["фото", "селфі", "зроби фото", "сфотографуй"]
     },

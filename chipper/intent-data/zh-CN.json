@@ -91,6 +91,16 @@
 		"name": "intent_imperative_negative", 
 		"keyphrases" : ["不", "错" ]
 	},
+	{
+		"name": "intent_imperative_affirmative",
+		"keyphrases": ["好", "好的", "可以", "行", "嗯", "请读", "读吧", "读一下", "是的"],
+		"requiresexact": true
+	},
+	{
+		"name": "intent_imperative_negative",
+		"keyphrases": ["不用了", "不用", "不要", "不用谢谢", "算了", "不了"],
+		"requiresexact": true
+	},
 	{	
 		"name": "intent_photo_take_extend", 
 		"keyphrases" : ["拍照" ]

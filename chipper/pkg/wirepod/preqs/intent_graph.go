@@ -12,7 +12,8 @@ import (
 
 func (s *Server) ProcessIntentGraph(req *vtt.IntentGraphRequest) (*vtt.IntentGraphResponse, error) {
 	var successMatched bool
-	if intent, params, ok := ttr.TakeQueuedIntent(req.Device); ok {
+	gameMode := ttr.IsGameMode(req)
+	if intent, params, ok := ttr.TakeQueuedIntent(req.Device); ok && !gameMode {
 		// queued from the web page (e.g. take a photo): answer with it instead of listening
 		logger.Println("Bot " + req.Device + ": sending queued intent " + intent)
 		ttr.IntentPass(req, intent, "", params, true)
@@ -65,6 +66,12 @@ func (s *Server) ProcessIntentGraph(req *vtt.IntentGraphRequest) (*vtt.IntentGra
 	// 	ttr.IntentPass(req, "intent_system_unmatched", transcribedText, map[string]string{"": ""}, false)
 	// 	return nil, nil
 	// }
+	if !successMatched && gameMode {
+		// an answer to the robot's own question that matched nothing: no LLM, the robot carries on
+		logger.Println("Bot " + req.Device + ": game-mode answer matched nothing, sending no-match")
+		ttr.IntentPass(req, "intent_system_unmatched", transcribedText, map[string]string{"": ""}, false)
+		return nil, nil
+	}
 	if !successMatched {
 		if vars.Config().Knowledge.IntentGraph && vars.Config().Knowledge.Enable {
 			if vars.Config().Knowledge.Provider == "houndify" {

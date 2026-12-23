@@ -114,6 +114,16 @@
 		"keyphrases" : ["nee", "niet", "nee bedankt", "slee"],
 		"requiresexact": true
 	},
+	{
+		"name": "intent_imperative_affirmative",
+		"keyphrases": ["jazeker", "jawel", "ja hoor", "alsjeblieft", "lees maar", "lees het voor", "ga je gang", "zeker", "prima"],
+		"requiresexact": true
+	},
+	{
+		"name": "intent_imperative_negative",
+		"keyphrases": ["nee dank je", "nee dankjewel", "hoeft niet", "liever niet", "niet doen", "nee hoor"],
+		"requiresexact": true
+	},
 	{	
 		"name": "intent_photo_take_extend", 
 		"keyphrases" : ["photo", "foto", "selfy", "fotografeer", "grafeer", "maak een foto" ],

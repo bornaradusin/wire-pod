@@ -92,6 +92,16 @@
     "keyphrases": ["no", "non", "sbagliato", "falso"]
   },
   {
+    "name": "intent_imperative_affirmative",
+    "keyphrases": ["sì grazie", "si grazie", "certo", "sì certo", "per favore", "leggilo", "va bene", "sicuro"],
+    "requiresexact": true
+  },
+  {
+    "name": "intent_imperative_negative",
+    "keyphrases": ["no grazie", "lascia stare", "lascia perdere", "non farlo", "non ora"],
+    "requiresexact": true
+  },
+  {
     "name": "intent_photo_take_extend",
     "keyphrases": ["foto", "selfie", "immagine", "scatta"]
   },

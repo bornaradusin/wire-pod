@@ -94,6 +94,16 @@
     "requiresexact": true
   },
   {
+    "name": "intent_imperative_affirmative",
+    "keyphrases": ["ja bitte", "jawohl", "jo", "klar", "na klar", "sicher", "gerne", "gern", "bitte", "lies es vor", "lies vor", "mach ruhig", "nur zu"],
+    "requiresexact": true
+  },
+  {
+    "name": "intent_imperative_negative",
+    "keyphrases": ["nö", "nee", "nein danke", "nicht nötig", "lass mal", "lieber nicht", "bitte nicht"],
+    "requiresexact": true
+  },
+  {
     "name": "intent_photo_take_extend",
     "keyphrases": [ "Foto", "Selfie", "Foto aufnehmen", "Bild aufnehmen", "Selfie aufnehmen", "Foto machen", "Bild machen", "Selfie machen", "Mach ein Foto", "Mach ein Bild", "Mach ein Selfie" ]
   },

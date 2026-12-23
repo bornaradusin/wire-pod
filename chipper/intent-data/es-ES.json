@@ -92,6 +92,16 @@
     "keyphrases" : [ "no", "incorrecto", "falso" ]
   },
   {
+    "name": "intent_imperative_affirmative",
+    "keyphrases": ["si", "sí por favor", "si por favor", "claro", "claro que sí", "vale", "dale", "por favor", "léelo", "leelo"],
+    "requiresexact": true
+  },
+  {
+    "name": "intent_imperative_negative",
+    "keyphrases": ["no gracias", "nop", "no hace falta", "no lo hagas", "para nada", "ahora no"],
+    "requiresexact": true
+  },
+  {
     "name": "intent_photo_take_extend",
     "keyphrases" : [ "foto", "selfie" ]
   },

@@ -39,7 +39,8 @@ func IntentPass(req interface{}, intentThing string, speechText string, intentPa
 	}
 
 	// intercept if not intent graph but intent graph is enabled
-	if !isIntentGraph && vars.Config().Knowledge.IntentGraph && intentThing == "intent_system_unmatched" {
+	// (not for a game-mode answer: there no match should just let the robot carry on)
+	if !isIntentGraph && vars.Config().Knowledge.IntentGraph && intentThing == "intent_system_unmatched" && !IsGameMode(req) {
 		intentThing = "intent_greeting_hello"
 	}
 
@@ -265,18 +266,28 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 	voiceText = strings.ToLower(voiceText)
 	// ignore punctuation around the request, so "spin." or "come here!" match exactly
 	voiceText = strings.Trim(strings.TrimSpace(voiceText), " .,!?")
+	// a game-mode answer (yes/no to the robot's own question) is only matched against the stock intents
+	gameMode := IsGameMode(req)
+	phrase := strings.ToLower
+	if gameMode {
+		voiceText = normalizeAnswer(voiceText)
+		phrase = func(c string) string { return normalizeAnswer(strings.ToLower(c)) }
+	}
 	// spoken reminders come before everything else, so the stock timer and the AI never get them
-	if reminderHandler(req, voiceText, botSerial) {
+	if !gameMode && reminderHandler(req, voiceText, botSerial) {
 		return true
 	}
-	pluginMatched := pluginFunctionHandler(req, voiceText, botSerial)
-	customIntentMatched := customIntentHandler(req, voiceText, botSerial)
+	var pluginMatched, customIntentMatched bool
+	if !gameMode {
+		pluginMatched = pluginFunctionHandler(req, voiceText, botSerial)
+		customIntentMatched = customIntentHandler(req, voiceText, botSerial)
+	}
 	if !customIntentMatched && !pluginMatched {
 		logger.Println("Not a custom intent")
 		// Look for a perfect match first
 		for _, b := range intents {
 			for _, c := range b.Keyphrases {
-				if voiceText == strings.ToLower(c) {
+				if voiceText == phrase(c) {
 					logger.Println("Bot " + botSerial + " Perfect match for intent " + b.Name + " (" + strings.ToLower(c) + ")")
 					if isOpus {
 						ParamChecker(req, b.Name, voiceText, botSerial)
@@ -300,7 +311,7 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 			matched = 0
 			for _, b := range intents {
 				for _, c := range b.Keyphrases {
-					if strings.Contains(voiceText, strings.ToLower(c)) && !b.RequireExactMatch && !partOfLongerRequest(voiceText, strings.ToLower(c)) {
+					if p := phrase(c); p != "" && strings.Contains(voiceText, p) && !b.RequireExactMatch && (gameMode || !partOfLongerRequest(voiceText, strings.ToLower(c))) {
 						logger.Println("Bot " + botSerial + " Partial match for intent " + b.Name + " (" + strings.ToLower(c) + ")")
 						if isOpus {
 							ParamChecker(req, b.Name, voiceText, botSerial)

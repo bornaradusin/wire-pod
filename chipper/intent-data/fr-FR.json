@@ -119,6 +119,16 @@
 		"keyphrases" : ["non", "ne fait pas ça", "non merci" ],
 		"requiresexact": true
 	},
+	{
+		"name": "intent_imperative_affirmative",
+		"keyphrases": ["ouais", "ouaip", "oui merci", "oui vas-y", "s'il te plaît", "s'il vous plaît", "vas-y", "allez-y", "lis-le", "bien sûr", "d'accord"],
+		"requiresexact": true
+	},
+	{
+		"name": "intent_imperative_negative",
+		"keyphrases": ["nan", "pas maintenant", "ne le fais pas", "pas la peine", "non ça va", "non c'est bon"],
+		"requiresexact": true
+	},
 	{	
 		"name": "intent_photo_take_extend", 
 		"keyphrases" : ["photo", "foto", "selfie", "capture", "prend une photo", "prend une photo de moi" ],
