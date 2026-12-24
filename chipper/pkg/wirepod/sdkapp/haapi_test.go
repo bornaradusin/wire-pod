@@ -3,11 +3,8 @@ package sdkapp
 import (
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf8"
 )
-
-func mustTime(h int) time.Time { return time.Date(2026, 1, 1, h, 0, 0, 0, time.Local) }
 
 func TestNotifyParamFitsIntent(t *testing.T) {
 	long := strings.Repeat("héllo wörld ", 60)
@@ -104,11 +101,3 @@ func TestValidActionID(t *testing.T) {
 	}
 }
 
-func TestQuietHours(t *testing.T) {
-	for h, want := range map[int]bool{22: false, 23: true, 0: true, 6: true, 7: false, 12: false} {
-		tm := mustTime(h)
-		if quietHours(tm) != want {
-			t.Fatalf("%d:00 want %v", h, want)
-		}
-	}
-}

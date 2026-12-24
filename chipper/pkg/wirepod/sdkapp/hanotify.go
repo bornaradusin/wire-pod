@@ -3,9 +3,8 @@ package sdkapp
 // Messages and announcements, and the events WallyOS robots send (POST /api-sdk/wally_event).
 //
 // WallyOS 1.3.4+ (features has "notify"): app intent intent_wally_notify, param "<kind>|<flags>|<text>",
-// at most 255 bytes; the robot keeps quiet hours, sleep and voice commands itself.
-// Other robots: wire-pod says the text with SayText. Non-urgent text waits during quiet hours
-// (23:00-07:00, wire-pod's time) in memory, like WallyOS does.
+// at most 255 bytes; the robot plays it as soon as it arrives (after a voice command he's in the middle of).
+// Other robots: wire-pod says the text with SayText right away, day or night.
 
 import (
 	"encoding/json"
@@ -16,7 +15,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -75,63 +73,7 @@ func sendNotifyIntent(esn, kind string, urgent bool, text string) error {
 	return err
 }
 
-// ---- quiet hours for robots without WallyOS ----
-
-type heldText struct {
-	text string
-	at   time.Time
-}
-
-var (
-	heldMu   sync.Mutex
-	held     = map[string][]heldText{}
-	heldOnce sync.Once
-)
-
-func quietHours(t time.Time) bool {
-	return t.Hour() >= 23 || t.Hour() < 7
-}
-
-func holdText(esn, text string) {
-	heldMu.Lock()
-	defer heldMu.Unlock()
-	q := append(held[esn], heldText{text, time.Now()})
-	if len(q) > 5 {
-		q = q[len(q)-5:]
-	}
-	held[esn] = q
-	heldOnce.Do(func() { go playHeldLoop() })
-}
-
-func playHeldLoop() {
-	for {
-		time.Sleep(time.Minute)
-		if quietHours(time.Now()) {
-			continue
-		}
-		heldMu.Lock()
-		todo := map[string][]heldText{}
-		for esn, q := range held {
-			if vars.BotIsActive(esn) {
-				todo[esn] = q
-				delete(held, esn)
-			}
-		}
-		heldMu.Unlock()
-		for esn, q := range todo {
-			for _, h := range q {
-				if time.Since(h.at) > 12*time.Hour {
-					continue
-				}
-				if err := haSayText(esn, h.text, false); err != nil {
-					logger.Println("Held message for " + esn + " not said: " + err.Error())
-				}
-			}
-		}
-	}
-}
-
-// haDeliver sends a message or an announcement; the result is sent, held or spoken
+// haDeliver sends a message or an announcement; the result is sent or spoken
 func haDeliver(esn, kind, text string, urgent bool) (string, error) {
 	text = cleanText(text)
 	if text == "" {
@@ -147,10 +89,6 @@ func haDeliver(esn, kind, text string, urgent bool) (string, error) {
 		text = "Announcement: " + text
 	}
 	text = cutText(text, 600)
-	if !urgent && quietHours(time.Now()) {
-		holdText(esn, text)
-		return "held", nil
-	}
 	if err := haSayText(esn, text, urgent); err != nil {
 		return "", err
 	}
