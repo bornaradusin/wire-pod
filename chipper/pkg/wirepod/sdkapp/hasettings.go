@@ -185,6 +185,10 @@ type robotLightSettings struct {
 		Options []lightPack `json:"options"`
 		Credits string      `json:"credits"`
 	} `json:"light_pack"`
+	Habitat struct {
+		Value     string `json:"value"`     // on / off
+		Available bool   `json:"available"` // the robot has habitat mode (WallyOS 1.3.5 or later)
+	} `json:"habitat"`
 	LightCustom map[string]customLight `json:"light_custom"`
 	Patterns    []lightPattern         `json:"patterns"`
 	States      []lightState           `json:"states"`
@@ -227,6 +231,11 @@ func robotSettings(esn string) robotLightSettings {
 		s.LightPack.Options = lightPacks
 		s.LightPack.Credits = lightCredits
 	}
+	s.Habitat.Value = rep["habitat"]
+	if s.Habitat.Value != "on" {
+		s.Habitat.Value = "off"
+	}
+	s.Habitat.Available = hasFeature(rep, "habitat")
 	s.LightCustom = map[string]customLight{}
 	if c, err := parseLightCustom(rep["light_custom"]); err == nil {
 		s.LightCustom = c
@@ -286,6 +295,7 @@ type settingsChange struct {
 	LightPack        *string                 `json:"light_pack"`
 	LightCustom      *map[string]customLight `json:"light_custom"`
 	LightCustomReset bool                    `json:"light_custom_reset"`
+	Habitat          *string                 `json:"habitat"`
 }
 
 func applySettings(esn string, ch settingsChange) error {
@@ -327,6 +337,19 @@ func applySettings(esn string, ch settingsChange) error {
 			return err
 		}
 		noteWallySetting(esn, "light_pack", v)
+	}
+	if ch.Habitat != nil {
+		v := *ch.Habitat
+		if v != "on" && v != "off" {
+			return errors.New("habitat mode is on or off")
+		}
+		if !hasFeature(rep, "habitat") {
+			return errors.New("this robot doesn't have habitat mode (needs WallyOS 1.3.5 or later)")
+		}
+		if err := sendWallySetting(esn, "habitat", v); err != nil {
+			return err
+		}
+		noteWallySetting(esn, "habitat", v)
 	}
 	if ch.LightCustomReset || ch.LightCustom != nil {
 		if !hasFeature(rep, "light_packs") {

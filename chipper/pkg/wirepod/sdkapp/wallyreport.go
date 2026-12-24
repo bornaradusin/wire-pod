@@ -22,7 +22,7 @@ var (
 	wallySerialRe  = regexp.MustCompile(`^[0-9a-fA-F]{8}$`)
 	wallyReportKey = map[string]bool{"brightness": true, "eye_size": true, "fps60": true, "speech_glow": true,
 		"question_len": true, "net_name": true, "remote_log": true, "speech_level": true,
-		"button_press": true, "light_pack": true, "version": true, "features": true,
+		"button_press": true, "light_pack": true, "habitat": true, "version": true, "features": true,
 		"os_version": true}
 )
 
@@ -79,7 +79,7 @@ func wallyReportHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func settingsChanged(a, b map[string]string) bool {
-	for _, k := range []string{"button_press", "light_pack", "light_custom", "features", "version"} {
+	for _, k := range []string{"button_press", "light_pack", "light_custom", "habitat", "features", "version"} {
 		if a[k] != b[k] {
 			return true
 		}

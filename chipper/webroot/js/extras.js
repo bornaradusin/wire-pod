@@ -66,6 +66,11 @@ function fillExtras() {
   showActionPicker(s.home_assistant && (s.back_button.value === "home_assistant" || !!s.back_button.action));
   fillButtonHint();
 
+  // habitat mode
+  const hab = s.habitat || { value: "off", available: false };
+  seg($("segHabitat"), [["off", "Off"], ["on", "On"]], hab.value, (v) => extrasPost({ habitat: v }));
+  $("segHabitat").querySelectorAll("button").forEach((b) => (b.disabled = !hab.available));
+
   // light packs
   const box = $("packList");
   box.innerHTML = "";
