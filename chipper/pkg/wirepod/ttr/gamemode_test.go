@@ -165,3 +165,37 @@ func TestYesNoPhrases(t *testing.T) {
 		}
 	}
 }
+
+// WallyOS 1.3.5 phrases: voice commands, and the answers he listens for after a sneeze or hiccups (game mode)
+func TestWally135Phrases(t *testing.T) {
+	intents := loadTestIntents(t, "en-US")
+	cases := []struct {
+		mode   pb.RobotMode
+		text   string
+		intent string
+	}{
+		{pb.RobotMode_VOICE_COMMAND, "let's play hide and seek", "intent_wally_hideandseek"},
+		{pb.RobotMode_VOICE_COMMAND, "cheer for me", "intent_wally_cheer"},
+		{pb.RobotMode_VOICE_COMMAND, "it's my birthday", "intent_wally_birthday"},
+		{pb.RobotMode_VOICE_COMMAND, "freeze", "intent_wally_freeze"},
+		{pb.RobotMode_VOICE_COMMAND, "give me a kiss", "intent_wally_kiss"},
+		{pb.RobotMode_VOICE_COMMAND, "what's your birthday", "intent_character_age"},
+		{pb.RobotMode_VOICE_COMMAND, "fire truck", "intent_wally_firetruck"},
+		{pb.RobotMode_VOICE_COMMAND, "be a fire truck", "intent_wally_firetruck"},
+		{pb.RobotMode_VOICE_COMMAND, "be a dog", "intent_wally_dog"},
+		{pb.RobotMode_VOICE_COMMAND, "meow", "intent_wally_cat"},
+		{pb.RobotMode_VOICE_COMMAND, "do an animal", "intent_wally_animal"},
+		{pb.RobotMode_VOICE_COMMAND, "let's work out", "intent_wally_workout"},
+		{pb.RobotMode_VOICE_COMMAND, "are you hungry", "intent_wally_snack"},
+		{pb.RobotMode_GAME, "Bless you!", "intent_wally_blessyou"},
+		{pb.RobotMode_GAME, "Gesundheit.", "intent_wally_blessyou"},
+		{pb.RobotMode_GAME, "Boo!", "intent_wally_boo"},
+	}
+	for _, c := range cases {
+		req, s := intentReq(c.mode)
+		matched := ProcessTextAll(req, c.text, intents, true)
+		if !matched || len(s.sent) != 1 || s.sent[0].IntentResult.Action != c.intent {
+			t.Errorf("%q: want %s, got matched=%v %v", c.text, c.intent, matched, s.sent)
+		}
+	}
+}

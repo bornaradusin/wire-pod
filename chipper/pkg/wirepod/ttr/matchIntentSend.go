@@ -361,11 +361,16 @@ func KnowledgeGraphResponseIG(req *vtt.IntentGraphRequest, spokenText string, qu
 // partOfLongerRequest: with the AI on, "what time is it and how are you feeling" shouldn't be
 // answered by the greeting alone. A phrase found in only one part of a request joined with "and" or "then"
 // (the other part being at least two words) is left to the AI, which answers all of it.
+// The joining word inside the phrase itself ("hide and seek") doesn't count.
 func partOfLongerRequest(voiceText, phrase string) bool {
 	if !(vars.Config().Knowledge.Enable && vars.Config().Knowledge.IntentGraph) {
 		return false
 	}
 	for _, sep := range []string{" and ", " then "} {
+		// a phrase that has the joining word in it ("hide and seek") isn't split by it
+		if strings.Contains(" "+phrase+" ", sep) {
+			continue
+		}
 		parts := strings.Split(voiceText, sep)
 		if len(parts) < 2 {
 			continue

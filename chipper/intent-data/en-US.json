@@ -50,6 +50,71 @@
 		"requiresexact": false
 	},
 	{
+		"name" : "intent_wally_hideandseek",
+		"keyphrases": ["hide and seek", "hide-and-seek", "hide n seek", "hide & seek", "hide and go seek", "hiding and seeking", "hide and sneak"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_cheer",
+		"keyphrases": ["cheer for me", "cheer me on", "cheer for us", "cheer us on", "root for me", "give me a cheer", "be my cheerleader", "cheerlead"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_birthday",
+		"keyphrases": ["it's my birthday", "its my birthday", "it is my birthday", "today is my birthday", "today's my birthday", "my birthday is today", "it's my birthday today", "sing happy birthday", "sing me happy birthday", "sing happy birthday to me"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_freeze",
+		"keyphrases": ["freeze", "freeze right there", "statue", "hold still", "stay still", "stand still"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_kiss",
+		"keyphrases": ["give me a kiss", "gimme a kiss", "give us a kiss", "kiss me", "blow me a kiss", "blow a kiss", "give me kisses", "a kiss for me", "can i have a kiss"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_blessyou",
+		"keyphrases": ["bless you", "god bless you", "bless u", "gesundheit", "gesundheit!"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_boo",
+		"keyphrases": ["boo", "booo", "boooo", "boo boo", "boo ha", "a boo", "boo you", "boo!"],
+		"requiresexact": true
+	},
+	{
+		"name" : "intent_wally_firetruck",
+		"keyphrases": ["fire truck", "firetruck", "fire engine", "be a fire truck", "do a fire truck", "fire truck sound", "siren", "do the siren"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_dog",
+		"keyphrases": ["be a dog", "act like a dog", "do a dog", "bark", "woof", "like a puppy", "be a puppy", "dog impression", "dog sound"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_cat",
+		"keyphrases": ["be a cat", "act like a cat", "do a cat", "meow", "miaow", "be a kitty", "like a kitten", "cat impression", "cat sound"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_animal",
+		"keyphrases": ["do an animal", "be an animal", "animal impression", "animal sound", "do an impression", "make an animal noise", "animal noise"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_workout",
+		"keyphrases": ["work out", "workout", "lift weights", "lift some weights", "exercise", "pump iron", "do some exercise", "go to the gym", "show me your muscles"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_snack",
+		"keyphrases": ["are you hungry", "have a snack", "eat something", "snack time", "eat a snack", "want a snack", "time to eat", "have something to eat", "grab a snack"],
+		"requiresexact": false
+	},
+	{
 		"name" : "intent_wally_power_off",
 		"keyphrases": ["power off", "power down", "shut down", "shutdown", "turn off", "switch off"],
 		"requiresexact": true
