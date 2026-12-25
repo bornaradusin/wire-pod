@@ -115,6 +115,11 @@
 		"requiresexact": false
 	},
 	{
+		"name" : "intent_wally_wildwest",
+		"keyphrases": ["how does the wild west sound", "what does the wild west sound like", "wild west", "the wild west", "do the wild west", "wild west whistle", "whistle like a cowboy", "cowboy whistle", "whistle a cowboy song", "be a cowboy", "yeehaw", "yee haw", "yee-haw", "giddy up", "giddyup"],
+		"requiresexact": false
+	},
+	{
 		"name" : "intent_wally_power_off",
 		"keyphrases": ["power off", "power down", "shut down", "shutdown", "turn off", "switch off"],
 		"requiresexact": true
