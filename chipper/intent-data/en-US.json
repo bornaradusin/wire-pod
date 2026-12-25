@@ -120,6 +120,16 @@
 		"requiresexact": false
 	},
 	{
+		"name" : "intent_wally_f1",
+		"keyphrases": ["how does formula one sound", "what does formula one sound like", "how does formula 1 sound", "what does formula 1 sound like", "how does an f1 car sound", "what does an f1 car sound like", "formula one", "formula 1", "f1 car", "be a formula one car", "be an f1 car", "be a race car", "race car sound"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_wally_howbad",
+		"keyphrases": ["how bad are you", "how bad can you be", "show me how bad you are", "how naughty are you", "how evil are you", "are you a bad robot", "be a bad robot", "be evil", "be naughty"],
+		"requiresexact": false
+	},
+	{
 		"name" : "intent_wally_power_off",
 		"keyphrases": ["power off", "power down", "shut down", "shutdown", "turn off", "switch off"],
 		"requiresexact": true
