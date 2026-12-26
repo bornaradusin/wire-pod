@@ -17,7 +17,7 @@ A voice for Vector. This build of [wire-pod](https://github.com/kercre123/wire-p
 
 - **Your own Whisper server** — use a local, OpenAI-compatible transcription endpoint.
 - **More natural listening** — longer speech and silence thresholds help keep commands from being cut short.
-- **WallyOS robot page** — settings for [WallyOS](https://github.com/bornaradusin/WallyOS) robots, including bedtime and wake-up time, style switches, restart and power off.
+- **WallyOS robot page** — settings for [WallyOS](https://github.com/bornaradusin/WallyOS) robots, including bedtime and wake-up time, style switches, scan lines, face overlays (also your own picture), WallyOS updates with Update now, restart and power off.
 - **Ready-made builds** — x86-64 and 64-bit ARM downloads, with checksum checks and rollback if startup fails.
 - **Weekly upstream sync** — tracks official wire-pod updates.
 
