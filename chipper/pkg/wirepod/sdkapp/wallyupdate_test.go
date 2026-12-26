@@ -79,7 +79,8 @@ func TestParseUpdateState(t *testing.T) {
 		"downloading:42":    {"downloading", 42, ""},
 		"downloading:120":   {"downloading", 100, ""},
 		"downloading:x":     {"downloading", 0, ""},
-		"ready":             {"ready", 0, ""},
+		"restarting":        {"restarting", 0, ""},
+		"ready":             {"idle", 0, ""},
 		"blocked:devtools":  {"blocked", 0, "devtools"},
 		"error:204 no file": {"error", 0, "204 no file"},
 		"something":         {"idle", 0, ""},
@@ -206,13 +207,21 @@ func TestUpdateFeatureGating(t *testing.T) {
 	if !u.Available || u.Newer {
 		t.Errorf("up to date: %+v", u)
 	}
-	// "Update now" is refused for a robot without the feature (before anything is sent)
+	// "Update" is refused for a robot without the feature (before anything is sent)
 	req := httptest.NewRequest(http.MethodPost, "/api-sdk/wally_update", strings.NewReader(`{"serial":"0080aaaa","action":"update"}`))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	wallyUpdateHandlerFor(rec, req, func(serial string) (string, bool) { return serial, true })
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "1.3.7") {
 		t.Errorf("older robot update: %d %s", rec.Code, rec.Body.String())
+	}
+	// and for a robot on the newest release (the button is greyed out there)
+	req = httptest.NewRequest(http.MethodPost, "/api-sdk/wally_update", strings.NewReader(`{"serial":"0080bbbb","action":"update"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	wallyUpdateHandlerFor(rec, req, func(serial string) (string, bool) { return serial, true })
+	if rec.Code != http.StatusConflict {
+		t.Errorf("up to date robot update: %d %s", rec.Code, rec.Body.String())
 	}
 }
 

@@ -1,10 +1,10 @@
 package sdkapp
 
-// "Update now" for WallyOS robots (WallyOS 1.3.7 or later, feature "update"): wire-pod reads the newest WallyOS
-// release on GitHub (cached for an hour, no token needed), compares it with the version the robot reports, and can
-// ask the robot to install it at once (intent_wally_setting "update=now"). The robot reports how it goes in its
-// settings report (update=idle / checking / downloading:<percent> / ready / blocked:<why> / error:<code> <text>);
-// the update is used after a restart. See docs/wirepod-interface.md in the WallyOS repo.
+// "Update" for WallyOS robots (WallyOS 1.3.7 or later, feature "update"): wire-pod reads the newest WallyOS
+// release on GitHub (cached for an hour, no token needed), compares it with the version the robot reports, and, when
+// it is newer, can ask the robot to install it at once (intent_wally_setting "update=now"); he restarts by himself to
+// finish. The robot reports how it goes in its settings report (update=idle / checking / downloading:<percent> /
+// restarting / blocked:<why> / error:<code> <text>). See docs/wirepod-interface.md in the WallyOS repo.
 
 import (
 	"context"
@@ -186,12 +186,12 @@ func haPublishAllSettings() {
 
 // robotUpdate is the update part of the robot settings (robot page and /api-ha/settings)
 type robotUpdate struct {
-	Available bool   `json:"available"` // the robot has "Update now" (WallyOS 1.3.7 or later)
+	Available bool   `json:"available"` // the robot has "Update" (WallyOS 1.3.7 or later)
 	Version   string `json:"version"`   // what the robot runs ("" until it reports)
 	Latest    string `json:"latest"`    // the newest WallyOS release ("" until known)
 	LatestURL string `json:"latest_url"`
 	Newer     bool   `json:"newer"`       // the newest release is newer than what he runs
-	State     string `json:"state"`       // idle, checking, downloading, ready, blocked, error
+	State     string `json:"state"`       // idle, checking, downloading, restarting, blocked, error
 	Percent   int    `json:"percent"`     // while downloading
 	Detail    string `json:"detail"`      // blocked: devtools / user / system; error: "<code> <text>"
 	Checked   string `json:"checked"`     // when GitHub was last read (RFC 3339, "" never)
@@ -211,7 +211,7 @@ func parseUpdateState(v string) (state string, percent int, detail string) {
 			p = 100
 		}
 		return state, p, ""
-	case "checking", "ready", "idle":
+	case "checking", "restarting", "idle":
 		return state, 0, ""
 	case "blocked", "error":
 		return state, 0, detail
@@ -271,6 +271,10 @@ func wallyUpdateHandlerFor(w http.ResponseWriter, r *http.Request, known func(st
 	case "update":
 		if !hasFeature(rep, "update") {
 			haErr(w, http.StatusBadRequest, "this robot can't be updated from here (needs WallyOS 1.3.7 or later); he updates by himself overnight")
+			return
+		}
+		if u := robotUpdateInfo(rep, false); u.Latest != "" && !u.Newer {
+			haErr(w, http.StatusConflict, "he already runs the newest WallyOS")
 			return
 		}
 		if err := sendWallySetting(esn, "update", "now"); err != nil {

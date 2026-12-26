@@ -127,29 +127,31 @@ function fillUpdate() {
     (u.latest ? ", newest " + u.latest : u.check_error ? "" : ", checking GitHub for the newest…");
   $("updLine").textContent = line + ".";
   let note = "";
-  let showUpdate = false;
-  let showRestart = false;
-  const busy = u.available && (u.state === "checking" || u.state === "downloading");
+  let label = "Update";
+  const busy = u.available && (u.state === "checking" || u.state === "downloading" || u.state === "restarting");
   if (!u.available) {
-    note = "He updates by himself overnight. Update now needs WallyOS 1.3.7 or later.";
-  } else if (u.state === "ready") {
-    note = "The update is installed. Restart him to finish.";
-    showRestart = true;
+    note = "He updates by himself overnight. The Update button needs WallyOS 1.3.7 or later.";
+  } else if (u.state === "restarting") {
+    note = "The update is installed. He is restarting on the new version; that takes a few minutes.";
+    label = "Restarting…";
   } else if (u.state === "downloading") {
-    note = "Downloading and installing the update: " + u.percent + " %. He keeps going as usual meanwhile.";
+    note = "Downloading and installing the update. He restarts by himself when it's done.";
+    label = "Installing " + u.percent + " %";
   } else if (u.state === "checking") {
     note = "Looking for the update…";
+    label = "Checking…";
   } else {
     if (u.state === "blocked") note = blockedText[u.detail] || "Something on the robot stops updates (" + u.detail + ").";
-    else if (u.state === "error") note = /^204\b/.test(u.detail) ? "The update files for his version aren't on GitHub yet. Try again in a few minutes." : "The update didn't work: " + u.detail + ".";
+    else if (u.state === "error") note = "The update didn't work: " + u.detail + ".";
     else if (u.newer) note = "WallyOS " + u.latest + " is out.";
     else if (u.latest && u.version) note = "He is up to date.";
-    showUpdate = u.newer;
   }
   if (u.check_error) note += (note ? " " : "") + "Couldn't check GitHub: " + u.check_error + ".";
   $("updNote").textContent = note;
-  $("updNow").hidden = !showUpdate;
-  $("updRestart").hidden = !showRestart;
+  // one button: greyed out unless a newer WallyOS is out and nothing is going on
+  $("updNow").hidden = !u.available;
+  $("updNow").textContent = label;
+  $("updNow").disabled = busy || !u.newer;
   // while he works on it, follow along (only while this tab is open)
   clearTimeout(updTimer);
   if (busy || (u.available && !u.latest && !u.check_error)) {
@@ -434,22 +436,11 @@ function initExtras() {
   $("updNow").onclick = async () => {
     const u = extras.update || {};
     const st = statusOf($("updNow"));
-    if (!(await confirmDialog("Update " + robotName() + " to WallyOS " + u.latest + " now? He downloads and installs it while he carries on as usual. It is used after a restart.", "Update now"))) return;
+    if (!(await confirmDialog("Update " + robotName() + " to WallyOS " + u.latest + " now? He downloads and installs it, then restarts by himself on the new version.", "Update"))) return;
     setStatus(st, "Sending…");
     const r = await updatePost("update").catch(() => "couldn't reach wire-pod");
     fillUpdate();
-    setStatus(st, r === true ? "Started." : "Couldn't start: " + r, r === true ? "ok" : "bad");
-  };
-  $("updRestart").onclick = async () => {
-    const st = statusOf($("updRestart"));
-    if (!(await confirmDialog("Restart " + robotName() + " to finish the update?", "Restart"))) return;
-    setStatus(st, "Sending…");
-    try {
-      const t = await sdkPost("cloud_intent", "intent=" + enc("intent_wally_restart"));
-      setStatus(st, okText(t) ? "Restarting. He is back on the new version in a few minutes." : "Couldn't send: " + t, okText(t) ? "ok" : "bad");
-    } catch (e) {
-      setStatus(st, "Couldn't reach wire-pod.", "bad");
-    }
+    setStatus(st, r === true ? "Started. He restarts by himself when it's installed." : "Couldn't start: " + r, r === true ? "ok" : "bad");
   };
   $("updCheck").onclick = async () => {
     const st = statusOf($("updCheck"));

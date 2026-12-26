@@ -12,7 +12,7 @@ package sdkapp
 //   POST /api-ha/settings  {serial, back_button?, back_button_action?, light_pack?, custom_lights?, habitat?,
 //                           styles?, sleep_times?: {bedtime, wakeup}, test_features?, scanlines?, face_overlay?,
 //                           face_overlay_opacity?}
-//   POST /api-ha/update    {serial, action: "update" | "check"}   start "Update now" on the robot, or read the
+//   POST /api-ha/update    {serial, action: "update" | "check"}   start the update on the robot (he restarts by himself), or read the
 //                                      newest release again; answers with the update part of the settings
 //   POST /api-ha/power     {serial, action: "restart" | "power_off"}   restart or power off the robot
 //                                      (WallyOS 1.3.6 or later, the settings' power.available)

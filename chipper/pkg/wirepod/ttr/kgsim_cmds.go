@@ -656,7 +656,7 @@ func DoGetImage(msgs []openai.ChatCompletionMessage, param string, robot *vector
 		MultiContent: []openai.ChatMessagePart{
 			{
 				Type: openai.ChatMessagePartTypeText,
-				Text: "This is the photo you just took. For this answer drop the attitude and the word limit: in one or two plain sentences, answer the user's question accurately from what is really in it. Only mention things you can clearly see, never invent details, never assume someone is holding something, no jokes or jabs, and if something is unclear, say you are not sure.",
+				Text: "This is the photo you just took. " + photoAnswerRules,
 			},
 			{
 				Type: openai.ChatMessagePartTypeImageURL,
@@ -672,24 +672,10 @@ func DoGetImage(msgs []openai.ChatCompletionMessage, param string, robot *vector
 	var fullRespText string
 	var fullRespSlice []string
 	var isDone bool
-	var c *openai.Client
-	switch vars.Config().Knowledge.Provider {
-	case "together":
-		if vars.Config().Knowledge.Model == "" {
-			vars.UpdateConfig(func(c *vars.APIConfig) {
-				c.Knowledge.Model = "meta-llama/Llama-2-70b-chat-hf"
-			})
-			vars.WriteConfigToDisk()
-		}
-		conf := openai.DefaultConfig(vars.Config().Knowledge.Key)
-		conf.BaseURL = "https://api.together.xyz/v1"
-		c = openai.NewClientWithConfig(conf)
-	case "openai":
-		c = openai.NewClient(vars.Config().Knowledge.Key)
-	case "custom":
-		conf := openai.DefaultConfig(vars.Config().Knowledge.Key)
-		conf.BaseURL = vars.Config().Knowledge.Endpoint
-		c = openai.NewClientWithConfig(conf)
+	c, model := visionClient()
+	if c == nil {
+		logger.Println("No AI provider set up for the photo")
+		return
 	}
 	ctx := context.Background()
 	speakReady := make(chan string)
@@ -703,13 +689,8 @@ func DoGetImage(msgs []openai.ChatCompletionMessage, param string, robot *vector
 		Messages:            msgs,
 		Stream:              true,
 	}
-	if vars.Config().Knowledge.Provider == "openai" {
-		aireq.Model = openai.GPT4oMini
-		logger.Println("Using " + aireq.Model)
-	} else {
-		logger.Println("Using " + vars.Config().Knowledge.Model)
-		aireq.Model = vars.Config().Knowledge.Model
-	}
+	aireq.Model = model
+	logger.Println("Using " + aireq.Model)
 	if stopImaging {
 		return
 	}

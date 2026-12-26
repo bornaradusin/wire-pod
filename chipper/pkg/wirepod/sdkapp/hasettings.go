@@ -308,7 +308,7 @@ type robotLightSettings struct {
 	Power struct {
 		Available bool `json:"available"` // power off / restart from wire-pod (WallyOS 1.3.6 or later)
 	} `json:"power"`
-	Update robotUpdate `json:"update"` // WallyOS version, the newest release and "Update now" (WallyOS 1.3.7 or later)
+	Update robotUpdate `json:"update"` // WallyOS version, the newest release and "Update" (WallyOS 1.3.7 or later)
 	Face   struct {
 		Scanlines          string        `json:"scanlines"` // off / faint / light / normal
 		ScanlinesAvailable bool          `json:"scanlines_available"`

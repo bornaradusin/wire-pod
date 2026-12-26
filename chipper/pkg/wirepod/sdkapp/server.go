@@ -848,7 +848,9 @@ func camStreamHandler(w http.ResponseWriter, r *http.Request) {
 	frames, unsubscribe := robot.subscribeCam()
 	defer unsubscribe()
 	flusher, _ := w.(http.Flusher)
-	w.Header().Set("Content-Type", "multipart/x-mixed-replace; boundary=--boundary")
+	// the boundary parameter has no leading "--"; each part starts with "--" + boundary (RFC 2046), else strict
+	// MJPEG clients (ffmpeg, go2rtc, Home Assistant) find no frames (from kercre123/wire-pod #536)
+	w.Header().Set("Content-Type", "multipart/x-mixed-replace; boundary=frame")
 	for {
 		select {
 		case <-r.Context().Done():
@@ -857,10 +859,11 @@ func camStreamHandler(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				return
 			}
-			fmt.Fprintf(w, "--boundary\r\nContent-Type: image/jpeg\r\n\r\n")
+			fmt.Fprintf(w, "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", len(frame))
 			if _, err := w.Write(frame); err != nil {
 				return
 			}
+			fmt.Fprint(w, "\r\n")
 			if flusher != nil {
 				flusher.Flush()
 			}
