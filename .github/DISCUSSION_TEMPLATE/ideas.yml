@@ -1,0 +1,24 @@
+title: "Idea: "
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for the idea! Have a look at the existing ideas first and give a thumbs up to the ones you'd like, so the popular ones get done first.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What should wire-pod do? A voice command, a setting, a page, an integration.
+      placeholder: "A setting to pick which AI model answers questions."
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it help?
+      description: What would you use it for?
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Optional. Links, screenshots or examples.

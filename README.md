@@ -24,6 +24,10 @@ A voice for Vector. This build of [wire-pod](https://github.com/kercre123/wire-p
 
 See the [wiki](https://github.com/bornaradusin/wire-pod/wiki) for installation, Whisper configuration, updates and full credits.
 
+## Community
+
+Join the [Discussions](https://github.com/bornaradusin/wire-pod/discussions): suggest and vote on [ideas](https://github.com/bornaradusin/wire-pod/discussions/categories/ideas), get [help with setup](https://github.com/bornaradusin/wire-pod/discussions/categories/q-a) and [show your setup](https://github.com/bornaradusin/wire-pod/discussions/categories/show-and-tell). New releases are announced there too. Something broken? [Report a bug](https://github.com/bornaradusin/wire-pod/issues/new/choose).
+
 ## Credits & license
 
 **Author of this build:** [bornaradusin](https://github.com/bornaradusin)

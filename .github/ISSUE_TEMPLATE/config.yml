@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Suggest an idea
+    url: https://github.com/bornaradusin/wire-pod/discussions/new?category=ideas
+    about: Ideas for new voice commands, settings or integrations. Others can vote on them.
+  - name: Help with setup
+    url: https://github.com/bornaradusin/wire-pod/discussions/new?category=q-a
+    about: Installing wire-pod, connecting a robot, or anything that isn't a bug.
+  - name: Show your setup
+    url: https://github.com/bornaradusin/wire-pod/discussions/new?category=show-and-tell
+    about: Lua scripts, automations, photos and videos.

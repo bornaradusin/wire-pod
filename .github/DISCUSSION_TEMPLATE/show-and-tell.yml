@@ -1,0 +1,11 @@
+body:
+  - type: markdown
+    attributes:
+      value: Show off your setup! Lua scripts, Home Assistant automations, custom intents, photos and videos of your robot.
+  - type: textarea
+    id: show
+    attributes:
+      label: What are you showing?
+      description: Drag photos or videos in here, or paste your script.
+    validations:
+      required: true
