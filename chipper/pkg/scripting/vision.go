@@ -22,7 +22,7 @@ describeCamera(question string) (answer string, err string)
 		local answer, err = describeCamera("What colour is the thing in front of you?")
 		if answer ~= "" then
 		  sayText(answer)
-		  if string.find(string.lower(answer), "red") then playAnimation("anim_greeting_happy_01") end
+		  if string.find(string.lower(answer), "red") then playAnimation("anim_pounce_success_01") end
 		  postHTTPRequest("http://homeassistant.local:8123/api/webhook/robot-saw", "text/plain", answer, 10)
 		else
 		  sayText("Sorry, I couldn't make that out.")
