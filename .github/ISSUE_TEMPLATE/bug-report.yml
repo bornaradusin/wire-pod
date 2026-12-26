@@ -31,7 +31,7 @@ body:
     attributes:
       label: wire-pod version
       description: Shown at the top of wire-pod's page.
-      placeholder: "1.2.7"
+      placeholder: "1.2.8"
     validations:
       required: true
   - type: input
