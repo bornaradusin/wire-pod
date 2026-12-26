@@ -7,9 +7,15 @@ package sdkapp
 //   GET  /api-ha/state                 sensor state of every robot
 //   POST /api-ha/message   {serial, text}
 //   POST /api-ha/announce  {serial, text, urgent}
-//   GET  /api-ha/settings?serial=      back button, back lights, habitat, styles, bedtime, test features
+//   GET  /api-ha/settings?serial=      back button, back lights, habitat, styles, bedtime, test features, scan lines,
+//                                      face overlay, WallyOS version and the newest release (update)
 //   POST /api-ha/settings  {serial, back_button?, back_button_action?, light_pack?, custom_lights?, habitat?,
-//                           styles?, sleep_times?: {bedtime, wakeup}, test_features?}
+//                           styles?, sleep_times?: {bedtime, wakeup}, test_features?, scanlines?, face_overlay?,
+//                           face_overlay_opacity?}
+//   POST /api-ha/update    {serial, action: "update" | "check"}   start "Update now" on the robot, or read the
+//                                      newest release again; answers with the update part of the settings
+//   POST /api-ha/power     {serial, action: "restart" | "power_off"}   restart or power off the robot
+//                                      (WallyOS 1.3.6 or later, the settings' power.available)
 //   POST /api-ha/actions   {actions: [{entity_id, name}]}   scripts, scenes and switches HA offers
 //   GET  /api-ha/events                live events (server-sent events)
 
@@ -250,6 +256,62 @@ func haSendHandler(w http.ResponseWriter, r *http.Request, kind string) {
 	haJSON(w, http.StatusOK, map[string]any{"ok": true, "result": res})
 }
 
+// ---- restart and power off ----
+
+var haPowerIntents = map[string]string{
+	"restart":   "intent_wally_restart",
+	"power_off": "intent_wally_power_off",
+}
+
+// sendWallyIntent sends an app intent without a parameter (the robot page's restart and power off do the same)
+func sendWallyIntent(esn, intent string) error {
+	robot, err := getRobot(esn)
+	if err != nil {
+		return err
+	}
+	_, err = robot.Vector.Conn.AppIntent(robot.Ctx, &vectorpb.AppIntentRequest{Intent: intent})
+	return err
+}
+
+func haPowerHandlerFor(w http.ResponseWriter, r *http.Request, known func(string) (string, bool), send func(esn, intent string) error) {
+	if r.Method != http.MethodPost {
+		haErr(w, http.StatusMethodNotAllowed, "use POST")
+		return
+	}
+	if !webguard.RequireJSON(w, r) {
+		return
+	}
+	var body struct {
+		Serial string `json:"serial"`
+		Action string `json:"action"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		haErr(w, http.StatusBadRequest, "bad request")
+		return
+	}
+	esn, ok := known(body.Serial)
+	if !ok {
+		haErr(w, http.StatusNotFound, "unknown robot")
+		return
+	}
+	intent, ok := haPowerIntents[body.Action]
+	if !ok {
+		haErr(w, http.StatusBadRequest, "unknown action")
+		return
+	}
+	if !hasFeature(wallyReport(esn), "power") {
+		haErr(w, http.StatusBadRequest, "this robot can't be restarted or powered off from here (needs WallyOS 1.3.6 or later)")
+		return
+	}
+	if err := send(esn, intent); err != nil {
+		logger.Println("Home Assistant " + body.Action + " for " + esn + " failed: " + err.Error())
+		haErr(w, http.StatusBadGateway, "couldn't reach the robot: "+err.Error())
+		return
+	}
+	logger.Println("Home Assistant: " + body.Action + " for " + esn)
+	haJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
 // ---- handler ----
 
 func haHandler(w http.ResponseWriter, r *http.Request) {
@@ -271,6 +333,10 @@ func haHandler(w http.ResponseWriter, r *http.Request) {
 		haSendHandler(w, r, "announce")
 	case "settings":
 		haSettingsHandler(w, r)
+	case "update":
+		wallyUpdateHandlerFor(w, r, haKnownRobot)
+	case "power":
+		haPowerHandlerFor(w, r, haKnownRobot, sendWallyIntent)
 	case "actions":
 		if r.Method != http.MethodPost {
 			haJSON(w, http.StatusOK, map[string]any{"actions": haActionList()})

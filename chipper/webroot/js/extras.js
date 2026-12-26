@@ -1,6 +1,7 @@
 // Robot page WallyOS options kept by wire-pod's /api-sdk/robot_extras: "Button & lights" (WallyOS 1.3.4 or later),
-// "Sleep & behaviour" (habitat mode, bedtime), power and the Test features switch on "Robot & network", the
-// "Test features" tab (style switches), and the Home Assistant page.
+// "Sleep & behaviour" (habitat mode, bedtime), scan lines and face overlay on "Screen & eyes", the WallyOS update,
+// power and the Test features switch on "Robot & network", the "Test features" tab (style switches), and the Home
+// Assistant page.
 "use strict";
 
 /* ---------------- Button & lights ---------------- */
@@ -18,6 +19,7 @@ let haActions = [];
 tabEnter.extras = loadExtras;
 tabEnter.behave = loadExtras;
 tabEnter.test = loadExtras;
+tabEnter.look = loadExtras;
 const styleHints = {
   viccyware: "The animations and sounds Viccyware added or changed.",
   wallyos: "Wally's own animations, sounds and screen effects.",
@@ -107,6 +109,132 @@ function fillExtras() {
   fillSleepTimes();
   fillStyles();
   fillPowerAndTest();
+  fillUpdate();
+  fillFace();
+}
+
+/* WallyOS update (Robot & network) */
+const blockedText = {
+  devtools: "He has a developer install (/anki-devtools on the robot), which stops updates.",
+  user: "Updates are turned off on him (/data/data/user-do-not-auto-update on the robot).",
+  system: "His system doesn't allow updates (/etc/do-not-auto-update on the robot).",
+};
+let updTimer = null;
+
+function fillUpdate() {
+  const u = extras.update || {};
+  const line = (u.version ? "WallyOS " + u.version : "He hasn't reported his WallyOS version yet") +
+    (u.latest ? ", newest " + u.latest : u.check_error ? "" : ", checking GitHub for the newest…");
+  $("updLine").textContent = line + ".";
+  let note = "";
+  let showUpdate = false;
+  let showRestart = false;
+  const busy = u.available && (u.state === "checking" || u.state === "downloading");
+  if (!u.available) {
+    note = "He updates by himself overnight. Update now needs WallyOS 1.3.7 or later.";
+  } else if (u.state === "ready") {
+    note = "The update is installed. Restart him to finish.";
+    showRestart = true;
+  } else if (u.state === "downloading") {
+    note = "Downloading and installing the update: " + u.percent + " %. He keeps going as usual meanwhile.";
+  } else if (u.state === "checking") {
+    note = "Looking for the update…";
+  } else {
+    if (u.state === "blocked") note = blockedText[u.detail] || "Something on the robot stops updates (" + u.detail + ").";
+    else if (u.state === "error") note = /^204\b/.test(u.detail) ? "The update files for his version aren't on GitHub yet. Try again in a few minutes." : "The update didn't work: " + u.detail + ".";
+    else if (u.newer) note = "WallyOS " + u.latest + " is out.";
+    else if (u.latest && u.version) note = "He is up to date.";
+    showUpdate = u.newer;
+  }
+  if (u.check_error) note += (note ? " " : "") + "Couldn't check GitHub: " + u.check_error + ".";
+  $("updNote").textContent = note;
+  $("updNow").hidden = !showUpdate;
+  $("updRestart").hidden = !showRestart;
+  // while he works on it, follow along (only while this tab is open)
+  clearTimeout(updTimer);
+  if (busy || (u.available && !u.latest && !u.check_error)) {
+    const serial = esn;
+    updTimer = setTimeout(async () => {
+      if (curTab !== "net" || serial !== esn) return;
+      try {
+        extras = await getJSON("/api-sdk/robot_extras?serial=" + enc(serial));
+        if (serial === esn) fillUpdate();
+      } catch (e) { /* tried again when the tab opens */ }
+    }, 5000);
+  }
+}
+
+async function updatePost(action) {
+  const t = await postJSON("/api-sdk/wally_update", { serial: esn, action });
+  let j;
+  try { j = JSON.parse(t); } catch (e) { return t || "no answer"; }
+  if (j.error) return j.error;
+  extras.update = j;
+  return true;
+}
+
+/* scan lines and face overlay (Screen & eyes) */
+function fillFace() {
+  const f = extras.face || { scanlines: "normal", overlay: "none", overlay_opacity: 80, overlays: [] };
+  seg($("segScan"), [["off", "Off"], ["faint", "Faint"], ["light", "Light"], ["normal", "Normal"]], f.scanlines, (v) => extrasPost({ scanlines: v }));
+  $("segScan").querySelectorAll("button").forEach((b) => (b.disabled = !f.scanlines_available));
+  const sel = $("overlaySel");
+  sel.innerHTML = "";
+  (f.overlays.length ? f.overlays : [{ id: "none", name: "None" }]).forEach((o) =>
+    sel.appendChild(el("option", { value: o.id, textContent: o.name + (o.id === "custom" && !f.custom_image ? " (upload it below)" : "") })));
+  sel.value = f.overlay;
+  sel.disabled = !f.overlay_available;
+  $("overlayOp").value = f.overlay_opacity;
+  $("overlayOpV").textContent = f.overlay_opacity;
+  $("overlayOp").disabled = !f.overlay_available;
+  $("overlayOpRow").style.opacity = f.overlay === "none" ? 0.5 : 1;
+  $("overlayFile").disabled = !f.overlay_available;
+  $("overlayUpload").disabled = !f.overlay_available || !$("overlayFile").files.length;
+}
+
+async function saveFace(change, okMsg) {
+  const st = statusOf($("overlaySel"));
+  setStatus(st, "Saving…");
+  const r = await extrasPost(change).catch(() => "couldn't reach wire-pod");
+  fillFace();
+  setStatus(st, r === true ? okMsg : "Couldn't save: " + r, r === true ? "ok" : "bad");
+}
+
+// size of a picture file in the browser (rejects what isn't a picture)
+function imageSize(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve([img.naturalWidth, img.naturalHeight]); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("not a picture")); };
+    img.src = url;
+  });
+}
+
+async function uploadOverlay() {
+  const st = statusOf($("overlaySel"));
+  const file = $("overlayFile").files[0];
+  if (!file) return;
+  if (!/\.jpe?g$/i.test(file.name) && file.type !== "image/jpeg") return setStatus(st, "The picture must be a JPEG (.jpg).", "bad");
+  if (file.size > 256 * 1024) return setStatus(st, "The picture is too big (at most 256 KB).", "bad");
+  try {
+    const [w, h] = await imageSize(file);
+    if (w !== 184 || h !== 96) return setStatus(st, "The picture must be 184 x 96 pixels (it is " + w + " x " + h + ").", "bad");
+  } catch (e) {
+    return setStatus(st, "That file isn't a picture.", "bad");
+  }
+  setStatus(st, "Uploading…");
+  try {
+    const t = await getText("/api-sdk/face_overlay_upload?serial=" + enc(esn), { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: file });
+    const j = JSON.parse(t);
+    if (j.error) return setStatus(st, "Couldn't upload: " + j.error, "bad");
+    extras = j;
+    $("overlayFile").value = "";
+    fillFace();
+    setStatus(statusOf($("overlaySel")), "Uploaded. He shows it within half a minute.", "ok");
+  } catch (e) {
+    setStatus(st, "Couldn't upload: couldn't reach wire-pod.", "bad");
+  }
 }
 
 /* bedtime (Sleep & behaviour) */
@@ -303,6 +431,45 @@ function initExtras() {
     if (!(await confirmDialog("Remove the bedtime? He will sleep when he likes again.", "Remove"))) return;
     saveSleepTimes("", "");
   };
+  $("updNow").onclick = async () => {
+    const u = extras.update || {};
+    const st = statusOf($("updNow"));
+    if (!(await confirmDialog("Update " + robotName() + " to WallyOS " + u.latest + " now? He downloads and installs it while he carries on as usual. It is used after a restart.", "Update now"))) return;
+    setStatus(st, "Sending…");
+    const r = await updatePost("update").catch(() => "couldn't reach wire-pod");
+    fillUpdate();
+    setStatus(st, r === true ? "Started." : "Couldn't start: " + r, r === true ? "ok" : "bad");
+  };
+  $("updRestart").onclick = async () => {
+    const st = statusOf($("updRestart"));
+    if (!(await confirmDialog("Restart " + robotName() + " to finish the update?", "Restart"))) return;
+    setStatus(st, "Sending…");
+    try {
+      const t = await sdkPost("cloud_intent", "intent=" + enc("intent_wally_restart"));
+      setStatus(st, okText(t) ? "Restarting. He is back on the new version in a few minutes." : "Couldn't send: " + t, okText(t) ? "ok" : "bad");
+    } catch (e) {
+      setStatus(st, "Couldn't reach wire-pod.", "bad");
+    }
+  };
+  $("updCheck").onclick = async () => {
+    const st = statusOf($("updCheck"));
+    setStatus(st, "Checking GitHub…");
+    const r = await updatePost("check").catch(() => "couldn't reach wire-pod");
+    fillUpdate();
+    setStatus(st, r === true ? "" : "Couldn't check: " + r, r === true ? "" : "bad");
+  };
+  $("overlaySel").onchange = () => {
+    const v = $("overlaySel").value;
+    if (v === "custom" && !(extras.face || {}).custom_image) {
+      fillFace();
+      return setStatus(statusOf($("overlaySel")), "Choose your picture below and press Upload.", "bad");
+    }
+    saveFace({ face_overlay: v }, "Saved.");
+  };
+  $("overlayOp").oninput = () => ($("overlayOpV").textContent = $("overlayOp").value);
+  $("overlayOp").onchange = () => saveFace({ face_overlay_opacity: parseInt($("overlayOp").value, 10) }, "Saved.");
+  $("overlayFile").onchange = () => ($("overlayUpload").disabled = !$("overlayFile").files.length || !(extras && extras.face && extras.face.overlay_available));
+  $("overlayUpload").onclick = uploadOverlay;
   $("powerOffBot").onclick = () => powerAction("intent_wally_power_off", "Power off " + robotName() + "? To turn him on again, press his back button.", "Power off", "Powering off.");
   $("restartBot").onclick = () => powerAction("intent_wally_restart", "Restart " + robotName() + "?", "Restart", "Restarting.");
   $("customReset").onclick = async () => {

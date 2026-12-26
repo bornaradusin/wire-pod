@@ -23,7 +23,8 @@ var (
 	wallyReportKey = map[string]bool{"brightness": true, "eye_size": true, "fps60": true, "speech_glow": true,
 		"question_len": true, "net_name": true, "remote_log": true, "speech_level": true,
 		"button_press": true, "light_pack": true, "habitat": true, "version": true, "features": true,
-		"os_version": true, "styles": true, "sleep_times": true}
+		"os_version": true, "styles": true, "sleep_times": true, "scanlines": true, "face_overlay": true,
+		"face_overlay_opacity": true, "update": true}
 )
 
 func loadWallyReports() {
@@ -84,7 +85,7 @@ func wallyReportHandler(w http.ResponseWriter, r *http.Request) {
 
 func settingsChanged(a, b map[string]string) bool {
 	for _, k := range []string{"button_press", "light_pack", "light_custom", "habitat", "features", "version",
-		"styles", "sleep_times"} {
+		"styles", "sleep_times", "scanlines", "face_overlay", "face_overlay_opacity", "update"} {
 		if a[k] != b[k] {
 			return true
 		}

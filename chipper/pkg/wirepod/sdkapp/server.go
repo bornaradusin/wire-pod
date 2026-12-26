@@ -66,6 +66,20 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		haSettingsHandler(w, r)
 		return
 	}
+	if r.URL.Path == "/api-sdk/wally_update" {
+		// WallyOS version, the newest release, "Update now" and "Check now" (robot page)
+		wallyUpdateHandler(w, r)
+		return
+	}
+	if r.URL.Path == "/api-sdk/face_overlay_upload" {
+		faceOverlayUploadHandler(w, r)
+		return
+	}
+	if r.URL.Path == "/api-sdk/face_overlay_image" {
+		// the custom face overlay, fetched by the robot
+		faceOverlayImageHandler(w, r)
+		return
+	}
 	if r.URL.Path == "/api-sdk/robot_temps" {
 		robotTempsHandler(w, r)
 		return

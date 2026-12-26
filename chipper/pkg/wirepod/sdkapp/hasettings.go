@@ -12,8 +12,10 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
 	"github.com/kercre123/wire-pod/chipper/pkg/webguard"
@@ -124,6 +126,23 @@ func stylesFromReport(v string) []string {
 		return []string{"wireos", "viccyware", "wallyos"}
 	}
 	return s
+}
+
+// face overlays (WallyOS 1.3.7): pictures shown inside his eyes, shipped with WireOS (os-vector/wire-os-victor #17)
+type faceOverlay struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+var faceOverlays = []faceOverlay{
+	{"none", "None"}, {"lesbian", "Lesbian flag"}, {"gay", "Gay flag"}, {"bi", "Bi flag"}, {"trans", "Trans flag"},
+	{"pan", "Pan flag"}, {"frog", "Frog"}, {"all", "Rainbow"}, {"galaxy", "Galaxy"}, {"custom", "My picture"},
+}
+
+var scanlineLevels = []string{"off", "faint", "light", "normal"}
+
+func validFaceOverlay(id string) bool {
+	return slices.ContainsFunc(faceOverlays, func(o faceOverlay) bool { return o.ID == id })
 }
 
 var clockTime = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
@@ -289,6 +308,16 @@ type robotLightSettings struct {
 	Power struct {
 		Available bool `json:"available"` // power off / restart from wire-pod (WallyOS 1.3.6 or later)
 	} `json:"power"`
+	Update robotUpdate `json:"update"` // WallyOS version, the newest release and "Update now" (WallyOS 1.3.7 or later)
+	Face   struct {
+		Scanlines          string        `json:"scanlines"` // off / faint / light / normal
+		ScanlinesAvailable bool          `json:"scanlines_available"`
+		Overlay            string        `json:"overlay"` // an id of overlays
+		Opacity            int           `json:"overlay_opacity"`
+		OverlayAvailable   bool          `json:"overlay_available"`
+		Overlays           []faceOverlay `json:"overlays"`
+		CustomImage        bool          `json:"custom_image"` // a picture for "custom" is uploaded
+	} `json:"face"`
 	TestFeatures bool                   `json:"test_features"` // the robot page shows its Test features section
 	LightCustom  map[string]customLight `json:"light_custom"`
 	Patterns     []lightPattern         `json:"patterns"`
@@ -346,6 +375,23 @@ func robotSettings(esn string) robotLightSettings {
 	s.SleepTimes.Bedtime, s.SleepTimes.Wakeup = sleepTimesFromReport(rep["sleep_times"])
 	s.SleepTimes.Available = hasFeature(rep, "sleep_times")
 	s.Power.Available = hasFeature(rep, "power")
+	s.Update = robotUpdateInfo(rep, false)
+	s.Face.Scanlines = rep["scanlines"]
+	if !slices.Contains(scanlineLevels, s.Face.Scanlines) {
+		s.Face.Scanlines = "normal"
+	}
+	s.Face.ScanlinesAvailable = hasFeature(rep, "scanlines")
+	s.Face.Overlay = rep["face_overlay"]
+	if !validFaceOverlay(s.Face.Overlay) {
+		s.Face.Overlay = "none"
+	}
+	s.Face.Opacity = 80
+	if o, err := strconv.Atoi(rep["face_overlay_opacity"]); err == nil && o >= 10 && o <= 100 {
+		s.Face.Opacity = o
+	}
+	s.Face.OverlayAvailable = hasFeature(rep, "face_overlay")
+	s.Face.Overlays = faceOverlays
+	s.Face.CustomImage = hasFaceOverlayImage(esn)
 	s.TestFeatures = haTestFeatures(esn)
 	s.LightCustom = map[string]customLight{}
 	if c, err := parseLightCustom(rep["light_custom"]); err == nil {
@@ -360,6 +406,15 @@ func haPublishSettings(esn string) {
 	haPublish("settings", map[string]any{"serial": strings.ToLower(esn), "settings": robotSettings(esn)})
 }
 
+// the robot takes one app intent at a time: a second one sent right after the first replaces it before his
+// behaviour reads it, so settings sent together (one request with several, custom lights in parts) are spaced out
+const wallySettingGap = time.Second
+
+var (
+	wallySendMu   sync.Mutex
+	wallyLastSend = map[string]time.Time{}
+)
+
 func sendWallySetting(esn, key, value string) error {
 	param := key + "=" + value
 	if len(param) > maxIntentParam {
@@ -369,7 +424,14 @@ func sendWallySetting(esn, key, value string) error {
 	if err != nil {
 		return err
 	}
+	esn = strings.ToLower(esn)
+	wallySendMu.Lock()
+	defer wallySendMu.Unlock()
+	if wait := wallySettingGap - time.Since(wallyLastSend[esn]); wait > 0 {
+		time.Sleep(wait)
+	}
 	_, err = robot.Vector.Conn.AppIntent(robot.Ctx, &vectorpb.AppIntentRequest{Intent: "intent_wally_setting", Param: param})
+	wallyLastSend[esn] = time.Now()
 	return err
 }
 
@@ -412,7 +474,10 @@ type settingsChange struct {
 		Bedtime string `json:"bedtime"`
 		Wakeup  string `json:"wakeup"`
 	} `json:"sleep_times"`
-	TestFeatures *bool `json:"test_features"`
+	TestFeatures       *bool   `json:"test_features"`
+	Scanlines          *string `json:"scanlines"`
+	FaceOverlay        *string `json:"face_overlay"`
+	FaceOverlayOpacity *int    `json:"face_overlay_opacity"`
 }
 
 func applySettings(esn string, ch settingsChange) error {
@@ -502,6 +567,53 @@ func applySettings(esn string, ch settingsChange) error {
 			v = ""
 		}
 		noteWallySetting(esn, "sleep_times", v)
+	}
+	if ch.Scanlines != nil {
+		v := strings.ToLower(strings.TrimSpace(*ch.Scanlines))
+		if !slices.Contains(scanlineLevels, v) {
+			return errors.New("scan lines are off, faint, light or normal")
+		}
+		if !hasFeature(rep, "scanlines") {
+			return errors.New("this robot doesn't have the scan lines setting (needs WallyOS 1.3.7 or later)")
+		}
+		if err := sendWallySetting(esn, "scanlines", v); err != nil {
+			return err
+		}
+		if v == "normal" {
+			v = ""
+		}
+		noteWallySetting(esn, "scanlines", v)
+	}
+	if ch.FaceOverlay != nil || ch.FaceOverlayOpacity != nil {
+		if !hasFeature(rep, "face_overlay") {
+			return errors.New("this robot doesn't have face overlays (needs WallyOS 1.3.7 or later)")
+		}
+	}
+	if ch.FaceOverlayOpacity != nil {
+		o := *ch.FaceOverlayOpacity
+		if o < 10 || o > 100 {
+			return errors.New("the overlay opacity is 10 to 100")
+		}
+		if err := sendWallySetting(esn, "face_overlay_opacity", strconv.Itoa(o)); err != nil {
+			return err
+		}
+		noteWallySetting(esn, "face_overlay_opacity", strconv.Itoa(o))
+	}
+	if ch.FaceOverlay != nil {
+		v := strings.ToLower(strings.TrimSpace(*ch.FaceOverlay))
+		if !validFaceOverlay(v) {
+			return errors.New("unknown face overlay")
+		}
+		if v == "custom" && !hasFaceOverlayImage(esn) {
+			return errors.New("upload your picture first")
+		}
+		if err := sendWallySetting(esn, "face_overlay", v); err != nil {
+			return err
+		}
+		if v == "none" {
+			v = ""
+		}
+		noteWallySetting(esn, "face_overlay", v)
 	}
 	if ch.LightCustomReset || ch.LightCustom != nil {
 		if !hasFeature(rep, "light_packs") {
