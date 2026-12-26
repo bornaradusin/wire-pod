@@ -5,6 +5,7 @@
 A voice for Vector. This build of [wire-pod](https://github.com/kercre123/wire-pod) brings voice commands to Anki / Digital Dream Labs Vector 1.0 and 2.0, with local Whisper support and ready-made downloads.
 
 [**Installation & setup**](https://github.com/bornaradusin/wire-pod/wiki#install) · [**Downloads**](https://github.com/bornaradusin/wire-pod/releases) · [**Wiki**](https://github.com/bornaradusin/wire-pod/wiki)
+
 <p align="right">
   <a href="https://www.buymeacoffee.com/bornaradusin">
     <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="140">
