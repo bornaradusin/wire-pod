@@ -132,6 +132,26 @@ func wallyEventHandler(w http.ResponseWriter, r *http.Request) {
 			if t, ok := parseCPUTemp(v); ok {
 				haUpdateState(serial, func(s *haRobotState) { s.Online = true; s.HeadTemperatureC = ptr(t) })
 			}
+		case "touched", "picked_up", "charging", "on_charger":
+			// WallyOS 1.3.5+ (features has "state_push"): sent when they change and every minute, in place of
+			// wire-pod's robot_state stream
+			if v == "on" || v == "off" {
+				on := v == "on"
+				haNoteStatePush(serial)
+				haUpdateState(serial, func(s *haRobotState) {
+					s.Online = true
+					switch k {
+					case "touched":
+						s.Touched = ptr(on)
+					case "picked_up":
+						s.PickedUp = ptr(on)
+					case "charging":
+						s.Charging = ptr(on)
+					case "on_charger":
+						s.OnCharger = ptr(on)
+					}
+				})
+			}
 		case "button":
 			go wallyButton(serial, v)
 		case "notify":

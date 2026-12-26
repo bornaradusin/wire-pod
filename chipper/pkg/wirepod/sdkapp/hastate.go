@@ -2,6 +2,8 @@ package sdkapp
 
 // Sensor state per robot for Home Assistant. Battery comes from the robot's SDK (polled while
 // Home Assistant is connected); WallyOS robots also report their state themselves (see haapi.go).
+// Touched / picked up / charging / on charger: WallyOS 1.3.5+ robots push them when they change (wally_event,
+// features "state_push"); for other robots wire-pod reads the SDK's robot_state stream (~48 messages a second).
 
 import (
 	"context"
@@ -141,7 +143,37 @@ var (
 	haStreamsMu sync.Mutex
 	haStreams   = map[string]context.CancelFunc{}
 	haStreamTry = map[string]time.Time{}
+
+	haPushMu    sync.Mutex
+	haLastPush  = map[string]time.Time{}
+	haPushStart = time.Now()
 )
+
+// a pushing robot resends its state every minute; after this long without one, wire-pod reads the stream again
+const haPushStale = 3 * time.Minute
+
+func haNoteStatePush(esn string) {
+	haPushMu.Lock()
+	haLastPush[strings.ToLower(esn)] = time.Now()
+	haPushMu.Unlock()
+}
+
+// haPushesState: the robot sends its own state changes, so it needs no robot_state stream. True when it says so in
+// its settings report and hasn't gone quiet (it may have been downgraded); after a wire-pod restart the report is
+// trusted until a robot that is online has had time to push.
+func haPushesState(esn string) bool {
+	esn = strings.ToLower(esn)
+	if !hasFeature(wallyReport(esn), "state_push") {
+		return false
+	}
+	haPushMu.Lock()
+	last, ok := haLastPush[esn]
+	haPushMu.Unlock()
+	if ok {
+		return time.Since(last) < haPushStale
+	}
+	return time.Since(haPushStart) < haPushStale || !haOnline(esn)
+}
 
 // haManageStreams keeps one state stream per online robot while a Home Assistant client is connected
 func haManageStreams() {
@@ -157,6 +189,13 @@ func haManageStreams() {
 	}
 	for _, b := range vars.GetBotInfo().Robots {
 		esn := strings.ToLower(b.Esn)
+		if haPushesState(esn) {
+			if cancel, running := haStreams[esn]; running {
+				cancel()
+				delete(haStreams, esn)
+			}
+			continue
+		}
 		if _, running := haStreams[esn]; running {
 			continue
 		}
