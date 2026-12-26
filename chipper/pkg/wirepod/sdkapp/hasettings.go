@@ -1,8 +1,9 @@
 package sdkapp
 
-// Back-button option and back-light packs for WallyOS robots (WallyOS 1.3.4 or later, see
-// docs/wirepod-interface.md in the WallyOS repo). Set with the app intent intent_wally_setting
-// (param "key=value", at most 255 bytes); the robot reports them back in wally_report.
+// Back-button option, back-light packs, habitat mode, style switches and bedtime for WallyOS robots (WallyOS 1.3.4
+// or later, see docs/wirepod-interface.md in the WallyOS repo). Set with the app intent intent_wally_setting
+// (param "key=value", at most 255 bytes); the robot reports them back in wally_report. The robot's "features"
+// line says which ones it has, so older robots don't show options they can't do.
 
 import (
 	"encoding/json"
@@ -85,6 +86,73 @@ var lightStates = []lightState{
 
 var buttonOptions = []string{"listen", "home_assistant", "mute", "time_weather"}
 
+// style switches (WallyOS 1.3.6): the groups of animations and sounds on the robot, by where they came from
+type styleGroup struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// WireOS (Vector's own) is always on and has no switch; only these two can be turned off
+var styleGroups = []styleGroup{{"viccyware", "Viccyware"}, {"wallyos", "WallyOS"}}
+
+// parseStyles checks a list of style groups (wireos accepted and always added); returns them in the usual order
+func parseStyles(in []string) ([]string, error) {
+	on := map[string]bool{}
+	for _, v := range in {
+		v = strings.ToLower(strings.TrimSpace(v))
+		if v != "wireos" && !slices.ContainsFunc(styleGroups, func(g styleGroup) bool { return g.ID == v }) {
+			return nil, errors.New("unknown style " + v)
+		}
+		on[v] = true
+	}
+	out := []string{"wireos"}
+	for _, g := range styleGroups {
+		if on[g.ID] {
+			out = append(out, g.ID)
+		}
+	}
+	return out, nil
+}
+
+// stylesFromReport: what the robot reported ("" = not set = all on)
+func stylesFromReport(v string) []string {
+	if v == "" {
+		return []string{"wireos", "viccyware", "wallyos"}
+	}
+	s, err := parseStyles(strings.Split(v, ","))
+	if err != nil {
+		return []string{"wireos", "viccyware", "wallyos"}
+	}
+	return s
+}
+
+var clockTime = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
+
+// sleepTimesValue: the robot's sleep_times value for a bedtime and wake-up time ("HH:MM-HH:MM"), or "off" when
+// both are empty
+func sleepTimesValue(bedtime, wakeup string) (string, error) {
+	bedtime, wakeup = strings.TrimSpace(bedtime), strings.TrimSpace(wakeup)
+	if bedtime == "" && wakeup == "" {
+		return "off", nil
+	}
+	if !clockTime.MatchString(bedtime) || !clockTime.MatchString(wakeup) {
+		return "", errors.New("set both times, as HH:MM (24-hour)")
+	}
+	if bedtime == wakeup {
+		return "", errors.New("bedtime and wake-up time must be different")
+	}
+	return bedtime + "-" + wakeup, nil
+}
+
+// sleepTimesFromReport splits the robot's "HH:MM-HH:MM" ("" when not set)
+func sleepTimesFromReport(v string) (string, string) {
+	b, w, ok := strings.Cut(v, "-")
+	if !ok || !clockTime.MatchString(b) || !clockTime.MatchString(w) {
+		return "", ""
+	}
+	return b, w
+}
+
 type customLight struct {
 	Color   string `json:"color"`
 	Pattern string `json:"pattern"`
@@ -128,6 +196,7 @@ const haSettingsFile = "./ha-settings.json"
 
 type haRobotSettings struct {
 	ButtonAction string `json:"button_action"`
+	TestFeatures bool   `json:"test_features,omitempty"` // the robot page shows its Test features section
 }
 
 var (
@@ -150,6 +219,24 @@ func haButtonAction(esn string) string {
 	defer haSetMu.Unlock()
 	loadHASettingsLocked()
 	return haSet[strings.ToLower(esn)].ButtonAction
+}
+
+func haTestFeatures(esn string) bool {
+	haSetMu.Lock()
+	defer haSetMu.Unlock()
+	loadHASettingsLocked()
+	return haSet[strings.ToLower(esn)].TestFeatures
+}
+
+func setHATestFeatures(esn string, on bool) error {
+	haSetMu.Lock()
+	defer haSetMu.Unlock()
+	loadHASettingsLocked()
+	s := haSet[strings.ToLower(esn)]
+	s.TestFeatures = on
+	haSet[strings.ToLower(esn)] = s
+	b, _ := json.Marshal(haSet)
+	return os.WriteFile(haSettingsFile, b, 0600)
 }
 
 func setHAButtonAction(esn, action string) error {
@@ -189,11 +276,25 @@ type robotLightSettings struct {
 		Value     string `json:"value"`     // on / off
 		Available bool   `json:"available"` // the robot has habitat mode (WallyOS 1.3.5 or later)
 	} `json:"habitat"`
-	LightCustom map[string]customLight `json:"light_custom"`
-	Patterns    []lightPattern         `json:"patterns"`
-	States      []lightState           `json:"states"`
-	HA          bool                   `json:"home_assistant"` // Home Assistant is connected
-	Version     string                 `json:"version"`
+	Styles struct {
+		Value     []string     `json:"value"` // groups that are on (all three = as he always was)
+		Options   []styleGroup `json:"options"`
+		Available bool         `json:"available"` // the robot has style switches (WallyOS 1.3.6 or later)
+	} `json:"styles"`
+	SleepTimes struct {
+		Bedtime   string `json:"bedtime"` // HH:MM, "" when not set
+		Wakeup    string `json:"wakeup"`
+		Available bool   `json:"available"` // WallyOS 1.3.6 or later
+	} `json:"sleep_times"`
+	Power struct {
+		Available bool `json:"available"` // power off / restart from wire-pod (WallyOS 1.3.6 or later)
+	} `json:"power"`
+	TestFeatures bool                   `json:"test_features"` // the robot page shows its Test features section
+	LightCustom  map[string]customLight `json:"light_custom"`
+	Patterns     []lightPattern         `json:"patterns"`
+	States       []lightState           `json:"states"`
+	HA           bool                   `json:"home_assistant"` // Home Assistant is connected
+	Version      string                 `json:"version"`
 }
 
 // robotSettings: options are empty when the robot doesn't have the feature
@@ -236,6 +337,16 @@ func robotSettings(esn string) robotLightSettings {
 		s.Habitat.Value = "off"
 	}
 	s.Habitat.Available = hasFeature(rep, "habitat")
+	s.Styles.Value = stylesFromReport(rep["styles"])
+	s.Styles.Options = []styleGroup{}
+	s.Styles.Available = hasFeature(rep, "styles")
+	if s.Styles.Available {
+		s.Styles.Options = styleGroups
+	}
+	s.SleepTimes.Bedtime, s.SleepTimes.Wakeup = sleepTimesFromReport(rep["sleep_times"])
+	s.SleepTimes.Available = hasFeature(rep, "sleep_times")
+	s.Power.Available = hasFeature(rep, "power")
+	s.TestFeatures = haTestFeatures(esn)
 	s.LightCustom = map[string]customLight{}
 	if c, err := parseLightCustom(rep["light_custom"]); err == nil {
 		s.LightCustom = c
@@ -296,6 +407,12 @@ type settingsChange struct {
 	LightCustom      *map[string]customLight `json:"light_custom"`
 	LightCustomReset bool                    `json:"light_custom_reset"`
 	Habitat          *string                 `json:"habitat"`
+	Styles           *[]string               `json:"styles"`
+	SleepTimes       *struct {
+		Bedtime string `json:"bedtime"`
+		Wakeup  string `json:"wakeup"`
+	} `json:"sleep_times"`
+	TestFeatures *bool `json:"test_features"`
 }
 
 func applySettings(esn string, ch settingsChange) error {
@@ -350,6 +467,41 @@ func applySettings(esn string, ch settingsChange) error {
 			return err
 		}
 		noteWallySetting(esn, "habitat", v)
+	}
+	if ch.TestFeatures != nil {
+		if err := setHATestFeatures(esn, *ch.TestFeatures); err != nil {
+			return err
+		}
+	}
+	if ch.Styles != nil {
+		v, err := parseStyles(*ch.Styles)
+		if err != nil {
+			return err
+		}
+		if !hasFeature(rep, "styles") {
+			return errors.New("this robot doesn't have style switches (needs WallyOS 1.3.6 or later)")
+		}
+		val := strings.Join(v, ",")
+		if err := sendWallySetting(esn, "styles", val); err != nil {
+			return err
+		}
+		noteWallySetting(esn, "styles", val)
+	}
+	if ch.SleepTimes != nil {
+		v, err := sleepTimesValue(ch.SleepTimes.Bedtime, ch.SleepTimes.Wakeup)
+		if err != nil {
+			return err
+		}
+		if !hasFeature(rep, "sleep_times") {
+			return errors.New("this robot doesn't have bedtime (needs WallyOS 1.3.6 or later)")
+		}
+		if err := sendWallySetting(esn, "sleep_times", v); err != nil {
+			return err
+		}
+		if v == "off" {
+			v = ""
+		}
+		noteWallySetting(esn, "sleep_times", v)
 	}
 	if ch.LightCustomReset || ch.LightCustom != nil {
 		if !hasFeature(rep, "light_packs") {

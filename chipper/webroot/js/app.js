@@ -433,6 +433,7 @@ async function openRobot(serial) {
     setStatus($("quickStatus"), "He isn't reachable right now, so his settings can't be read. " + ((s && s.error) || ""), "bad");
   }
   fillRobot(pause);
+  loadExtras(); // WallyOS options on several tabs (extras.js), and whether the Test features tab shows
 }
 
 async function loadRobotLine() {
@@ -628,6 +629,7 @@ async function sendCustomEye(rgb) {
 const tabEnter = {};
 const tabLeave = {};
 function showTab(tab) {
+  if (tab === "listen") tab = "sound"; // the Listening cards moved into Sound & voice
   if (!$("t-" + tab)) tab = "look";
   if (curTab && curTab !== tab && tabLeave[curTab]) tabLeave[curTab]();
   const changed = curTab !== tab;
@@ -1061,7 +1063,7 @@ async function loadPhotosNow() {
 let stimTimer = null;
 let stimData = [];
 function initNet() {
-  tabEnter.net = () => { loadStats(); startStim(); };
+  tabEnter.net = () => { loadStats(); startStim(); loadExtras(); };
   tabLeave.net = stopStim;
   $("statsRefresh").onclick = loadStats;
   $("dispSave").onclick = () => saveDisplayName($("dispName").value.trim());
@@ -1470,7 +1472,7 @@ async function openRobotLogs() {
   if (!sel.options.length) {
     $("logBox").textContent = "";
     $("rlNote").style.display = "";
-    $("rlNote").textContent = "No robot logs yet. Robots on WallyOS 1.3.3 or later send their log here when their Remote log setting (Network & stats) is wire-pod, the default. wire-pod keeps the last 7 days.";
+    $("rlNote").textContent = "No robot logs yet. Robots on WallyOS 1.3.3 or later send their log here when their Remote log setting (Robot & network) is wire-pod, the default. wire-pod keeps the last 7 days.";
     return;
   }
   if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;

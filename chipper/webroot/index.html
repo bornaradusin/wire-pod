@@ -120,13 +120,14 @@
       <p class="status" id="quickStatus"></p>
       <div class="tabs" role="tablist" id="rTabs">
         <button class="tab" data-tab="look">Screen &amp; eyes</button>
-        <button class="tab" data-tab="sound">Sound &amp; speech</button>
-        <button class="tab" data-tab="listen">Listening</button>
+        <button class="tab" data-tab="sound">Sound &amp; voice</button>
+        <button class="tab" data-tab="extras">Button &amp; lights</button>
+        <button class="tab" data-tab="behave">Sleep &amp; behaviour</button>
         <button class="tab" data-tab="faces">Faces</button>
         <button class="tab" data-tab="drive">Drive &amp; camera</button>
-        <button class="tab" data-tab="net">Network &amp; stats</button>
-        <button class="tab" data-tab="extras">Button &amp; lights</button>
-        <button class="tab" data-tab="region">Region</button>
+        <button class="tab" data-tab="region">Time &amp; region</button>
+        <button class="tab" data-tab="net">Robot &amp; network</button>
+        <button class="tab" data-tab="test" id="testTab" hidden>Test features</button>
       </div>
 
       <div class="panel grid" id="t-look">
@@ -156,10 +157,6 @@
       <div class="panel grid" id="t-sound">
         <div class="card"><div class="h">Sounds volume</div><p class="hint">Beeps, music and animation sounds.</p><div class="seg" id="segVol"></div><p class="status"></p></div>
         <div class="card"><div class="h">Speaking volume</div><p class="hint">His voice only. You can also say “speak louder”. Needs WallyOS 1.1.0 or later.</p><div class="seg" id="segSpeak"></div><p class="status"></p></div>
-        <div class="card"><div class="h">Speech glow</div><p class="hint">His back lights pulse in his eye colour while he talks.</p><div class="seg" id="segGlow"></div><p class="status"></p></div>
-      </div>
-
-      <div class="panel grid" id="t-listen">
         <div class="card"><div class="h">Longest question</div><p class="hint">How long he listens after the wake word. Needs WallyOS 1.3.2 or later.</p><div class="seg" id="segQlen"></div><p class="status"></p></div>
         <div class="card"><div class="h">Pause that ends a question</div><p class="hint">Longer lets you stop and think; shorter answers sooner. For every robot on this wire-pod.</p><div class="seg" id="segPause"></div><p class="status"></p></div>
       </div>
@@ -221,6 +218,8 @@
         <div class="card"><div class="h">Remote log</div><p class="hint">Where he sends his log, with a vitals line a minute (CPU, memory, temperatures, battery). Needs WallyOS 1.3.2 or later.</p><div class="seg" id="segLog"></div><div class="row" id="logHostRow"><input class="field grow" id="logHost" maxlength="64" placeholder="192.168.1.10:514" aria-label="Log server address and port"><button class="btn primary" id="logSave">Save</button></div><p class="hint" id="logSaved"></p><p class="status"></p></div>
         <div class="card"><div class="headrow"><div class="h">Stats</div><button class="btn small" id="statsRefresh">Refresh</button></div><div class="stats" id="statsList"></div></div>
         <div class="card"><div class="h">Stimulation</div><p class="hint">How excited he is, live while this tab is open.</p><canvas class="chart" id="stimChart" width="600" height="160"></canvas></div>
+        <div class="card"><div class="h">Power</div><p class="hint">He plays his goodbye first. To turn him on again, press his back button. Needs WallyOS 1.3.6 or later.</p><div class="row"><button class="btn" id="restartBot">Restart</button><button class="btn danger" id="powerOffBot">Power off</button></div><p class="status"></p></div>
+        <div class="card"><div class="h">Test features</div><p class="hint">Shows the Test features tab, with options that are still being tried out.</p><div class="seg" id="segTest"></div><p class="status"></p></div>
         <div class="card"><div class="h">This robot in wire-pod</div><div class="row"><button class="btn" id="copyInfo">Copy serial and IP</button><button class="btn danger" id="removeBot">Remove from wire-pod</button></div><p class="hint">After removing, he has to be set up again to use this wire-pod.</p><p class="status"></p></div>
       </div>
 
@@ -237,12 +236,7 @@
           <p class="hint" id="buttonHint"></p>
           <p class="status"></p>
         </div>
-        <div class="card">
-          <div class="h">Habitat mode</div>
-          <p class="hint">On: white lines on the floor or desk are his edge. He stays as playful as anywhere else and backs off when he reaches a line, except on the way to his charger. Off: lines mean nothing. Needs WallyOS 1.3.5 or later.</p>
-          <div class="seg" id="segHabitat"></div>
-          <p class="status"></p>
-        </div>
+        <div class="card"><div class="h">Speech glow</div><p class="hint">His back lights pulse in his eye colour while he talks.</p><div class="seg" id="segGlow"></div><p class="status"></p></div>
         <div class="card wide">
           <div class="h">Back lights</div>
           <p class="hint">The colours and patterns of his back lights. Changes show within a few seconds.</p>
@@ -259,12 +253,41 @@
         </div>
       </div>
 
+      <div class="panel grid" id="t-behave">
+        <div class="card">
+          <div class="h">Bedtime</div>
+          <p class="hint">He goes to sleep at bedtime and doesn't wake up by himself before the wake-up time: sounds and light don't wake him. “Hey Wally” and touching him still do. In his time zone (Time &amp; region). No times: he sleeps when he likes, as before. Needs WallyOS 1.3.6 or later.</p>
+          <div class="row">
+            <label class="bs-field" style="max-width: 180px">Bedtime<input type="time" class="field" id="bedTime"></label>
+            <label class="bs-field" style="max-width: 180px">Wake-up time<input type="time" class="field" id="wakeTime"></label>
+          </div>
+          <div class="row"><button class="btn primary" id="sleepSave">Save</button><button class="btn" id="sleepClear">No bedtime</button></div>
+          <p class="hint" id="sleepSaved"></p>
+          <p class="status"></p>
+        </div>
+        <div class="card">
+          <div class="h">Habitat mode</div>
+          <p class="hint">On: white lines on the floor or desk are his edge. He stays as playful as anywhere else and backs off when he reaches a line, except on the way to his charger. Off: lines mean nothing. Needs WallyOS 1.3.5 or later.</p>
+          <div class="seg" id="segHabitat"></div>
+          <p class="status"></p>
+        </div>
+      </div>
+
       <div class="panel grid" id="t-region">
+        <div class="card"><div class="h">Time zone</div><div class="row"><select class="field grow" id="tzInput" aria-label="Time zone"></select><button class="btn primary" id="tzSave">Save</button></div><p class="status"></p></div>
         <div class="card"><div class="h">Clock</div><div class="seg" id="segClock"></div><p class="status"></p></div>
         <div class="card"><div class="h">Temperature</div><div class="seg" id="segTemp"></div><p class="status"></p></div>
         <div class="card"><div class="h">Language</div><div class="seg" id="segLocale"></div><p class="status"></p></div>
         <div class="card"><div class="h">Where he is</div><p class="hint">For the weather, e.g. San Francisco, California.</p><div class="row"><input class="field grow" id="locInput" placeholder="City, Country" aria-label="Location" maxlength="128"><button class="btn primary" id="locSave">Save</button></div><p class="status"></p></div>
-        <div class="card"><div class="h">Time zone</div><div class="row"><select class="field grow" id="tzInput" aria-label="Time zone"></select><button class="btn primary" id="tzSave">Save</button></div><p class="status"></p></div>
+      </div>
+
+      <div class="panel grid" id="t-test">
+        <div class="card wide">
+          <div class="h">Animation styles</div>
+          <p class="hint">Which animations and sounds he picks from, by where they came from. Vector's own animations and sounds are always on. All on is how he has always been. When a style is off he picks from the rest; a moment that only has animations of styles that are off plays as before. Changes show within a second. Needs WallyOS 1.3.6 or later.</p>
+          <div class="flow" id="styleList"></div>
+          <p class="status"></p>
+        </div>
       </div>
     </section>
 

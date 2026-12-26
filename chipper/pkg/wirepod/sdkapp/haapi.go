@@ -7,8 +7,9 @@ package sdkapp
 //   GET  /api-ha/state                 sensor state of every robot
 //   POST /api-ha/message   {serial, text}
 //   POST /api-ha/announce  {serial, text, urgent}
-//   GET  /api-ha/settings?serial=      back button and back lights
-//   POST /api-ha/settings  {serial, back_button?, back_button_action?, light_pack?, custom_lights?}
+//   GET  /api-ha/settings?serial=      back button, back lights, habitat, styles, bedtime, test features
+//   POST /api-ha/settings  {serial, back_button?, back_button_action?, light_pack?, custom_lights?, habitat?,
+//                           styles?, sleep_times?: {bedtime, wakeup}, test_features?}
 //   POST /api-ha/actions   {actions: [{entity_id, name}]}   scripts, scenes and switches HA offers
 //   GET  /api-ha/events                live events (server-sent events)
 

@@ -1,4 +1,6 @@
-// Robot page "Button & lights" tab (WallyOS 1.3.4 or later) and the Home Assistant page.
+// Robot page WallyOS options kept by wire-pod's /api-sdk/robot_extras: "Button & lights" (WallyOS 1.3.4 or later),
+// "Sleep & behaviour" (habitat mode, bedtime), power and the Test features switch on "Robot & network", the
+// "Test features" tab (style switches), and the Home Assistant page.
 "use strict";
 
 /* ---------------- Button & lights ---------------- */
@@ -14,6 +16,12 @@ let extras = null; // what wire-pod returned for this robot
 let haActions = [];
 
 tabEnter.extras = loadExtras;
+tabEnter.behave = loadExtras;
+tabEnter.test = loadExtras;
+const styleHints = {
+  viccyware: "The animations and sounds Viccyware added or changed.",
+  wallyos: "Wally's own animations, sounds and screen effects.",
+};
 
 async function extrasPost(change) {
   const t = await postJSON("/api-sdk/robot_extras", Object.assign({ serial: esn }, change));
@@ -96,6 +104,86 @@ function fillExtras() {
   $("packCredits").textContent = s.light_pack.credits || "";
   $("customBox").style.display = hasLights ? "" : "none";
   fillCustom();
+  fillSleepTimes();
+  fillStyles();
+  fillPowerAndTest();
+}
+
+/* bedtime (Sleep & behaviour) */
+function fillSleepTimes() {
+  const t = extras.sleep_times || { bedtime: "", wakeup: "", available: false };
+  if (document.activeElement !== $("bedTime")) $("bedTime").value = t.bedtime || "";
+  if (document.activeElement !== $("wakeTime")) $("wakeTime").value = t.wakeup || "";
+  ["bedTime", "wakeTime", "sleepSave", "sleepClear"].forEach((id) => ($(id).disabled = !t.available));
+  $("sleepSaved").textContent = !t.available ? "" : t.bedtime ? "Saved on " + robotName() + ": bedtime " + t.bedtime + ", up at " + t.wakeup + "." : "No bedtime set: he sleeps when he likes.";
+}
+
+async function saveSleepTimes(bedtime, wakeup) {
+  const st = statusOf($("sleepSave"));
+  if ((bedtime === "") !== (wakeup === "")) return setStatus(st, "Set both times.", "bad");
+  setStatus(st, "Saving…");
+  const r = await extrasPost({ sleep_times: { bedtime, wakeup } }).catch(() => "couldn't reach wire-pod");
+  if (r === true) {
+    fillExtras();
+    setStatus(statusOf($("sleepSave")), "Saved.", "ok");
+  } else {
+    setStatus(st, "Couldn't save: " + r, "bad");
+  }
+}
+
+/* style switches (Test features) */
+function fillStyles() {
+  const s = extras.styles || { value: [], options: [], available: false };
+  const box = $("styleList");
+  box.innerHTML = "";
+  const groups = s.options.length ? s.options : [{ id: "viccyware", name: "Viccyware" }, { id: "wallyos", name: "WallyOS" }];
+  const on = new Set(s.value && s.value.length ? s.value : groups.map((g) => g.id));
+  groups.forEach((g) => {
+    const cb = el("input", { type: "checkbox", checked: on.has(g.id), disabled: !s.available });
+    cb.dataset.style = g.id;
+    cb.onchange = saveStyles;
+    box.appendChild(el("label", { className: "check" }, [cb, el("span", {}, [el("b", { textContent: g.name }), el("br"), el("small", { className: "hint", textContent: styleHints[g.id] || "" })])]));
+  });
+}
+
+async function saveStyles() {
+  const st = statusOf($("styleList"));
+  const boxes = [...$("styleList").querySelectorAll("input[type=checkbox]")];
+  const on = boxes.filter((b) => b.checked).map((b) => b.dataset.style);
+  setStatus(st, "Saving…");
+  const r = await extrasPost({ styles: on }).catch(() => "couldn't reach wire-pod");
+  if (r === true) {
+    fillStyles();
+    setStatus(st, on.length === boxes.length ? "Saved: all styles on." : "Saved.", "ok");
+  } else {
+    fillStyles();
+    setStatus(st, "Couldn't save: " + r, "bad");
+  }
+}
+
+/* power and the Test features switch (Robot & network) */
+function fillPowerAndTest() {
+  const p = extras.power || { available: false };
+  $("restartBot").disabled = !p.available;
+  $("powerOffBot").disabled = !p.available;
+  seg($("segTest"), [["off", "Hidden"], ["on", "Shown"]], extras.test_features ? "on" : "off", async (v) => {
+    const r = await extrasPost({ test_features: v === "on" });
+    if (r === true) $("testTab").hidden = !extras.test_features;
+    return r;
+  });
+  $("testTab").hidden = !extras.test_features;
+}
+
+async function powerAction(intent, question, okLabel, done) {
+  const st = statusOf($("powerOffBot"));
+  if (!(await confirmDialog(question, okLabel))) return;
+  setStatus(st, "Sending…");
+  try {
+    const t = await sdkPost("cloud_intent", "intent=" + enc(intent));
+    setStatus(st, okText(t) ? done : "Couldn't send: " + t, okText(t) ? "ok" : "bad");
+  } catch (e) {
+    setStatus(st, "Couldn't reach wire-pod.", "bad");
+  }
 }
 
 function fillButtonHint() {
@@ -210,6 +298,13 @@ function initExtras() {
     }
   };
   $("customSave").onclick = saveCustom;
+  $("sleepSave").onclick = () => saveSleepTimes($("bedTime").value, $("wakeTime").value);
+  $("sleepClear").onclick = async () => {
+    if (!(await confirmDialog("Remove the bedtime? He will sleep when he likes again.", "Remove"))) return;
+    saveSleepTimes("", "");
+  };
+  $("powerOffBot").onclick = () => powerAction("intent_wally_power_off", "Power off " + robotName() + "? To turn him on again, press his back button.", "Power off", "Powering off.");
+  $("restartBot").onclick = () => powerAction("intent_wally_restart", "Restart " + robotName() + "?", "Restart", "Restarting.");
   $("customReset").onclick = async () => {
     if (!(await confirmDialog("Clear the custom colours and patterns?", "Clear"))) return;
     setStatus($("customStatus"), "Saving…");

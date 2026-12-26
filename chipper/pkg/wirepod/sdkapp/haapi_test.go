@@ -1,6 +1,8 @@
 package sdkapp
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -34,6 +36,51 @@ func TestCutTextAtWord(t *testing.T) {
 	}
 	if got := cleanText(" a\tb\nc "); got != "a b c" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+func TestParseStyles(t *testing.T) {
+	got, err := parseStyles([]string{"WallyOS", "wireos", "wireos"})
+	if err != nil || strings.Join(got, ",") != "wireos,wallyos" {
+		t.Fatalf("got %v %v", got, err)
+	}
+	// WireOS has no switch: it is always added, and turning both others off is allowed
+	if got, err := parseStyles([]string{"viccyware"}); err != nil || strings.Join(got, ",") != "wireos,viccyware" {
+		t.Fatalf("got %v %v", got, err)
+	}
+	if got, err := parseStyles([]string{}); err != nil || strings.Join(got, ",") != "wireos" {
+		t.Fatalf("got %v %v", got, err)
+	}
+	for _, bad := range [][]string{{"vector"}, {"wireos", ""}} {
+		if _, err := parseStyles(bad); err == nil {
+			t.Fatalf("accepted %v", bad)
+		}
+	}
+	if s := stylesFromReport(""); len(s) != 3 {
+		t.Fatalf("not set should be all on, got %v", s)
+	}
+	if s := stylesFromReport("viccyware"); strings.Join(s, ",") != "wireos,viccyware" {
+		t.Fatalf("got %v", s)
+	}
+}
+
+func TestSleepTimes(t *testing.T) {
+	if v, err := sleepTimesValue("22:30", "07:00"); err != nil || v != "22:30-07:00" {
+		t.Fatalf("got %q %v", v, err)
+	}
+	if v, err := sleepTimesValue("", ""); err != nil || v != "off" {
+		t.Fatalf("got %q %v", v, err)
+	}
+	for _, bad := range [][2]string{{"22:30", ""}, {"7:00", "08:00"}, {"24:00", "07:00"}, {"08:00", "08:00"}, {"22:60", "07:00"}} {
+		if _, err := sleepTimesValue(bad[0], bad[1]); err == nil {
+			t.Fatalf("accepted %v", bad)
+		}
+	}
+	if b, w := sleepTimesFromReport("22:30-07:00"); b != "22:30" || w != "07:00" {
+		t.Fatalf("got %q %q", b, w)
+	}
+	if b, w := sleepTimesFromReport(""); b != "" || w != "" {
+		t.Fatalf("got %q %q", b, w)
 	}
 }
 
@@ -101,3 +148,13 @@ func TestValidActionID(t *testing.T) {
 	}
 }
 
+
+func TestWallyReportLongFeatures(t *testing.T) {
+	useReports(t, map[string]map[string]string{})
+	feat := "notify,button_press,light_packs,events,habitat,state_push,styles,sleep_times,power"
+	req := httptest.NewRequest(http.MethodPost, "/api-sdk/wally_report?serial=00800581", strings.NewReader("version=1.3.6\nfeatures="+feat+"\n"))
+	wallyReportHandler(httptest.NewRecorder(), req)
+	if got := wallyReports["00800581"]["features"]; got != feat {
+		t.Fatalf("features kept as %q", got)
+	}
+}
