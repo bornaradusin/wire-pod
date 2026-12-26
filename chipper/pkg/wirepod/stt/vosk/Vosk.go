@@ -199,6 +199,9 @@ func STT(req sr.SpeechRequest) (string, error) {
 	req.DetectEndOfSpeech()
 	for {
 		chunk, err := req.GetNextStreamChunk()
+		if req.ReachedListeningLimit(err) {
+			break
+		}
 		if err != nil {
 			return "", err
 		}

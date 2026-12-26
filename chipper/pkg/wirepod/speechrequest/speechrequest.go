@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"time"
@@ -270,6 +271,18 @@ func ReqToSpeechRequest(req interface{}) SpeechRequest {
 		request.IsOpus = true
 	}
 	return request
+}
+
+// True when the stream ended because the robot stopped sending at the longest it listens for
+// (it closes its side of the stream: io.EOF) and some audio came in. The STT backends then use
+// what was heard instead of returning nothing. From gdh's wire-pod (https://gitlab.com/gdh/wire-pod,
+// commit 7dc101ee), used with thanks.
+func (req *SpeechRequest) ReachedListeningLimit(err error) bool {
+	if errors.Is(err, io.EOF) && len(req.DecodedMicData) > 0 {
+		logger.Println("Bot " + req.Device + " reached its listening limit, using what it heard")
+		return true
+	}
+	return false
 }
 
 // Returns the next chunk in the stream as 16000 Hz PCM

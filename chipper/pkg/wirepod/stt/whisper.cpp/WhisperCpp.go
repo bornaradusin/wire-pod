@@ -81,6 +81,9 @@ func STT(req sr.SpeechRequest) (string, error) {
 	var err error
 	for {
 		_, err = req.GetNextStreamChunk()
+		if req.ReachedListeningLimit(err) {
+			break
+		}
 		if err != nil {
 			return "", err
 		}

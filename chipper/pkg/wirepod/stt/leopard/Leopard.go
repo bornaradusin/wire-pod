@@ -71,6 +71,9 @@ func STT(req sr.SpeechRequest) (transcribedText string, err error) {
 	}
 	for {
 		_, err = req.GetNextStreamChunk()
+		if req.ReachedListeningLimit(err) {
+			break
+		}
 		if err != nil {
 			BotNumMu.Lock()
 			BotNum = BotNum - 1
