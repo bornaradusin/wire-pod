@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # starts the wiki's release notes: a release made with this token fires no release event
 
 concurrency:
   group: build
@@ -97,3 +98,4 @@ jobs:
           cd out && sha256sum chipper-whisper-linux-* > SHA256SUMS && cd ..
           gh release create "v$VERSION" out/* --target "$SHA" --title "wire-pod $VERSION" \
             --notes-file "release-notes/$VERSION.md" --latest
+          gh workflow run wiki-release-notes.yml --ref "${{ github.ref_name }}" -R "$GITHUB_REPOSITORY"
