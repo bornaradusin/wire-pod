@@ -699,6 +699,29 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 			Timeout: 10 * time.Second,
 		}
 
+		// The robot treats this as a single press on his back. On WallyOS the back button can be set to
+		// something else (Home Assistant, mute, time and weather): it is set to "listen" for this press and
+		// put back right after, so the button always makes him listen.
+		restore := ""
+		if rep := wallyReport(robotObj.ESN); hasFeature(rep, "button_press") {
+			if cur := robotSettings(robotObj.ESN).BackButton.Value; cur != "listen" {
+				if err := sendWallySetting(robotObj.ESN, "button_press", "listen"); err == nil {
+					restore = cur
+					time.Sleep(700 * time.Millisecond)
+				}
+			}
+		}
+		if restore != "" {
+			defer func() {
+				go func() {
+					time.Sleep(time.Second)
+					if err := sendWallySetting(robotObj.ESN, "button_press", restore); err != nil {
+						logger.Println("Hey Wally button: couldn't put the back button back to " + restore + ": " + err.Error())
+					}
+				}()
+			}()
+		}
+
 		resp, err := client.Get(consoleURL)
 		if err != nil {
 			http.Error(w, "Failed to trigger wake word: "+err.Error(), http.StatusInternalServerError)
