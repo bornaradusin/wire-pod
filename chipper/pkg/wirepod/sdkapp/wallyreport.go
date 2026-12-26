@@ -24,7 +24,7 @@ var (
 		"question_len": true, "net_name": true, "remote_log": true, "speech_level": true,
 		"button_press": true, "light_pack": true, "habitat": true, "version": true, "features": true,
 		"os_version": true, "styles": true, "sleep_times": true, "scanlines": true, "face_overlay": true,
-		"face_overlay_opacity": true, "update": true}
+		"face_overlay_opacity": true, "update": true, "startle_wait": true}
 )
 
 func loadWallyReports() {

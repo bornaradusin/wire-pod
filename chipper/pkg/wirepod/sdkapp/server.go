@@ -485,11 +485,12 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/api-sdk/wally_setting":
 		// WallyOS settings kept on the robot (persistent/wally/<key>): question_len (3-15), speech_glow (on/off),
 		// net_name (letters, digits, -), remote_log (host:port, off, or wire-pod for this wire-pod's
-		// robot log store). The robot checks the value.
+		// robot log store), startle_wait (0-3 s: how long he waits after a sudden sound before startling, in case
+		// it is the wake word). The robot checks the value.
 		key := r.FormValue("key")
 		value := strings.TrimSpace(r.FormValue("value"))
 		switch key {
-		case "question_len", "speech_glow", "net_name", "remote_log":
+		case "question_len", "speech_glow", "net_name", "remote_log", "startle_wait":
 		default:
 			fmt.Fprint(w, "unknown setting")
 			return

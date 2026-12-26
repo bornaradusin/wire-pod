@@ -512,6 +512,9 @@ function fillRobot(pause) {
   const pv = parseFloat(pause);
   seg($("segPause"), ["0.2", "0.3", "0.4", "0.5", "0.6", "0.8", "1.0", "1.2", "1.5"].map((v) => [v, v + " s"]), isNaN(pv) ? null : pv.toFixed(1),
     (v) => sdkSet("end_pause", "value=" + v));
+  const sw = parseFloat(wallyValue("startle_wait", "wally-startle_wait", "1.2"));
+  seg($("segStartle"), ["0", "0.5", "0.8", "1.0", "1.2", "1.5", "2.0", "3.0"].map((v) => [v, v === "0" ? "No wait" : v + " s"]),
+    isNaN(sw) ? null : (sw === 0 ? "0" : sw.toFixed(1)), (v) => wallySet("startle_wait", v));
 
   // network
   const net = wallyValue("net_name", "wally-net_name", "");
