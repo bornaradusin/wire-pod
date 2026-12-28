@@ -88,7 +88,15 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		haStatusHandler(w)
 		return
 	}
-	robotObj, err := getRobot(r.FormValue("serial"))
+	serial := r.FormValue("serial")
+	switch r.URL.Path {
+	case "/api-sdk/take_photo", "/api-sdk/trigger_wake_word", "/api-sdk/cloud_intent":
+		if IsCryoMuted(serial) {
+			http.Error(w, "robot is in Cryosleep", http.StatusLocked)
+			return
+		}
+	}
+	robotObj, err := getRobot(serial)
 	if err != nil {
 		fmt.Fprint(w, "error: "+err.Error())
 		return
@@ -841,7 +849,12 @@ func startEventStream(robot *Robot) {
 }
 
 func camStreamHandler(w http.ResponseWriter, r *http.Request) {
-	robot, err := getRobot(r.FormValue("serial"))
+	serial := r.FormValue("serial")
+	if IsCryoMuted(serial) {
+		http.Error(w, "robot is in Cryosleep", http.StatusLocked)
+		return
+	}
+	robot, err := getRobot(serial)
 	if err != nil {
 		fmt.Fprint(w, "error: "+err.Error())
 		return
@@ -857,7 +870,7 @@ func camStreamHandler(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case frame, ok := <-frames:
-			if !ok {
+			if !ok || IsCryoMuted(robot.ESN) {
 				return
 			}
 			fmt.Fprintf(w, "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", len(frame))
@@ -888,6 +901,10 @@ func BeginServer() {
 		logger.Println("Jdocs pinger has been disabled")
 	}
 	http.HandleFunc("/api-sdk/", SdkapiHandler)
+	http.HandleFunc("/api-sdk/cryo_mute", handleCryoMute)
+	if cryoConfigured() {
+		startCryoMuteFromDisk()
+	}
 	http.HandleFunc("/api-ha/", haHandler)
 	http.HandleFunc("/delete_bot", func(w http.ResponseWriter, r *http.Request) {
 		if err := deleteBotViaSerial(r.FormValue("serial")); err != nil {

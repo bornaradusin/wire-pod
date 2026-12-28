@@ -103,9 +103,29 @@ func (r *Robot) close() {
 	r.cancel()
 }
 
+func stopCryoCamera(esn string) {
+	robotsMu.Lock()
+	robot := robots[esn]
+	robotsMu.Unlock()
+	if robot == nil {
+		return
+	}
+	robot.camMu.Lock()
+	if robot.camFeed != nil {
+		robot.camFeed.cancel()
+		robot.camFeed = nil
+	}
+	robot.camMu.Unlock()
+}
+
 func (r *Robot) subscribeCam() (<-chan []byte, func()) {
 	ch := make(chan []byte, 1)
 	r.camMu.Lock()
+	if IsCryoMuted(r.ESN) {
+		r.camMu.Unlock()
+		close(ch)
+		return ch, func() {}
+	}
 	f := r.camFeed
 	if f == nil {
 		ctx, cancel := context.WithCancel(r.Ctx)
@@ -163,6 +183,10 @@ func (r *Robot) runCamFeed(ctx context.Context, f *camFeed) {
 		r.touch()
 		frame := buf.Bytes()
 		r.camMu.Lock()
+		if ctx.Err() != nil || IsCryoMuted(r.ESN) {
+			r.camMu.Unlock()
+			return
+		}
 		for ch := range f.subs {
 			select {
 			case <-ch:

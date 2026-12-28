@@ -119,6 +119,9 @@ func KgRequest(req *vtt.KnowledgeGraphRequest, speechReq sr.SpeechRequest) strin
 }
 
 func (s *Server) ProcessKnowledgeGraph(req *vtt.KnowledgeGraphRequest) (*vtt.KnowledgeGraphResponse, error) {
+	if dropIfCryoMutedKG(req) {
+		return nil, nil
+	}
 	InitKnowledge()
 	speechReq := sr.ReqToSpeechRequest(req)
 	if vars.Config().Knowledge.Enable && vars.Config().Knowledge.Provider != "houndify" {

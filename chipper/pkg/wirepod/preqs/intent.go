@@ -12,6 +12,9 @@ import (
 
 // This is here for compatibility with 1.6 and older software
 func (s *Server) ProcessIntent(req *vtt.IntentRequest) (*vtt.IntentResponse, error) {
+	if dropIfCryoMutedIntent(req) {
+		return nil, nil
+	}
 	var successMatched bool
 	gameMode := ttr.IsGameMode(req)
 	if intent, params, ok := ttr.TakeQueuedIntent(req.Device); ok && !gameMode {
