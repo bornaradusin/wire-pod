@@ -23,6 +23,7 @@ The free server your Vector talks to. It understands what you say, answers your 
 - **Quiet mode:** opt in to persistent robot volume and behaviour control through the [Quiet mode API](docs/quiet-mode.md).
 - **Home Assistant:** messages, announcements, sensors and settings. [More](https://github.com/bornaradusin/WallyOS/wiki/Home-Assistant)
 - **Calendar tasks:** optionally connect a CalDAV-backed task service while keeping the built-in spoken reminders. [Setup](docs/calendar-tasks.md)
+- **Recurring alarms:** opt in to one-off and weekly alarms for individual robots or the whole pod. [Setup](chipper/pkg/wirepod/alarms/README.md)
 
 ## Get started
 
