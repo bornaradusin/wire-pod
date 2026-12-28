@@ -687,7 +687,7 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(jdocs[0].GetDoc().GetJsonDoc()))
 		return
 	case r.URL.Path == "/api-sdk/print_robot_info":
-		fmt.Fprint(w, robot)
+		fmt.Fprintf(w, "Serial: %s\nAddress: %s\n", robotObj.ESN, robotObj.Target)
 		return
 	case r.URL.Path == "/api-sdk/disconnect":
 		removeRobot(robotObj)
