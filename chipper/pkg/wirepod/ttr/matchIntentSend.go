@@ -293,9 +293,20 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 		voiceText = normalizeAnswer(voiceText)
 		phrase = func(c string) string { return normalizeAnswer(strings.ToLower(c)) }
 	}
+	// Optional calendar-backed tasks run before spoken reminders. The task
+	// stage only claims explicit task phrases, leaving ordinary reminders local.
+	if !gameMode && calendarTaskHandler(req, voiceText, botSerial) {
+		return true
+	}
 	// spoken reminders come before everything else, so the stock timer and the AI never get them
 	if !gameMode && reminderHandler(req, voiceText, botSerial) {
 		return true
+	}
+	if !gameMode {
+		if reply, handled := AlarmReply(botSerial, voiceText); handled {
+			speakLocalReply(req, voiceText, botSerial, reply)
+			return true
+		}
 	}
 	var pluginMatched, customIntentMatched bool
 	if !gameMode {
@@ -354,6 +365,9 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 		logger.Println("This is a custom intent or plugin!")
 		successMatched = true
 	}
+	if !successMatched && !gameMode {
+		return needleStage(req, voiceText, botSerial)
+	}
 	return successMatched
 }
 
@@ -371,7 +385,7 @@ func KnowledgeGraphResponseIG(req *vtt.IntentGraphRequest, spokenText string, qu
 		QueryText:    queryText,
 		CommandType:  pb.RobotMode_VOICE_COMMAND.String(),
 	}
-	
+
 	if err := req.Stream.Send(&intentGraphSend); err != nil {
 		return err
 	}

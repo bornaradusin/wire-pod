@@ -2,7 +2,6 @@ package wirepod_ttr
 
 import (
 	"context"
-	"log"
 	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vector"
@@ -11,65 +10,25 @@ import (
 )
 
 func sayText(robot *vector.Vector, text string) {
-	controlRequest := &vectorpb.BehaviorControlRequest{
-		RequestType: &vectorpb.BehaviorControlRequest_ControlRequest{
-			ControlRequest: &vectorpb.ControlRequest{
-				Priority: vectorpb.ControlRequest_OVERRIDE_BEHAVIORS,
-			},
-		},
-	}
 	go func() {
-		start := make(chan bool)
-		stop := make(chan bool)
-		go func() {
-			// * begin - modified from official vector-go-sdk
-			r, err := robot.Conn.BehaviorControl(
-				context.Background(),
-			)
-			if err != nil {
-				log.Println(err)
-				return
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		defer cancel()
+		start, stop := make(chan bool, 1), make(chan bool, 1)
+		BControl(robot, ctx, start, stop)
+		defer func() { stop <- true }()
+		select {
+		case <-ctx.Done():
+			return
+		case <-start:
+			hold := kgHoldFor(robot)
+			if err := hold.do(kgHoldTries, func(speechCtx context.Context) error {
+				_, err := robot.Conn.SayText(speechCtx, &vectorpb.SayTextRequest{
+					Text: text, UseVectorVoice: true, DurationScalar: 1,
+				})
+				return err
+			}); err != nil {
+				logger.Println("Robot speech failed: " + err.Error())
 			}
-
-			if err := r.Send(controlRequest); err != nil {
-				log.Println(err)
-				return
-			}
-
-			for {
-				ctrlresp, err := r.Recv()
-				if err != nil {
-					log.Println(err)
-					return
-				}
-				if ctrlresp.GetControlGrantedResponse() != nil {
-					start <- true
-					break
-				}
-			}
-
-			<-stop
-			if err := r.Send(
-				&vectorpb.BehaviorControlRequest{
-					RequestType: &vectorpb.BehaviorControlRequest_ControlRelease{
-						ControlRelease: &vectorpb.ControlRelease{},
-					},
-				},
-			); err != nil {
-				log.Println(err)
-			}
-			// * end - modified from official vector-go-sdk
-		}()
-		for range start {
-			robot.Conn.SayText(
-				context.Background(),
-				&vectorpb.SayTextRequest{
-					Text:           text,
-					UseVectorVoice: true,
-					DurationScalar: 1.0,
-				},
-			)
-			stop <- true
 		}
 	}()
 }
@@ -80,7 +39,7 @@ type kgControlStream interface {
 	Recv() (*vectorpb.BehaviorControlResponse, error)
 }
 
-func BControl(robot *vector.Vector, ctx context.Context, start, stop chan bool) {
+func BControl(robot *vector.Vector, ctx context.Context, start, stop chan bool) *kgHold {
 	hold := newKGHold()
 	kgHolds.Store(robot.Cfg.SerialNo, hold)
 	go func() {
@@ -95,6 +54,7 @@ func BControl(robot *vector.Vector, ctx context.Context, start, stop chan bool) 
 		}
 		runKGControl(ctx, stream, start, stop, time.Second, hold)
 	}()
+	return hold
 }
 
 // runKGControl keeps control until the caller sends stop. If the connection breaks first, the

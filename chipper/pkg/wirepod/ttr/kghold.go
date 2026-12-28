@@ -17,6 +17,7 @@ type kgHold struct {
 	back  chan struct{} // closed while we have control, and at the end
 	gone  chan struct{} // closed when control is lost, and at the end
 	ended bool
+	done  chan struct{}
 }
 
 const (
@@ -31,7 +32,7 @@ var kgHolds sync.Map // robot serial -> *kgHold
 func newKGHold() *kgHold {
 	gone := make(chan struct{})
 	close(gone)
-	return &kgHold{back: make(chan struct{}), gone: gone}
+	return &kgHold{back: make(chan struct{}), gone: gone, done: make(chan struct{})}
 }
 
 func kgHoldFor(robot *vector.Vector) *kgHold {
@@ -74,6 +75,15 @@ func (h *kgHold) lost() {
 	}
 }
 
+func (h *kgHold) ownsControl() bool {
+	if h == nil {
+		return false
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return !h.ended && !isClosed(h.gone)
+}
+
 // end: the answer is over or was stopped, so nothing waits or is repeated any more
 func (h *kgHold) end() {
 	if h == nil {
@@ -85,6 +95,7 @@ func (h *kgHold) end() {
 		return
 	}
 	h.ended = true
+	close(h.done)
 	if !isClosed(h.back) {
 		close(h.back)
 	}

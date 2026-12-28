@@ -17,6 +17,7 @@
     })();
   </script>
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/alarms.css">
 </head>
 <body>
 <div class="app">
@@ -33,6 +34,7 @@
     <a class="nav" href="#robots" data-page="robots">Robots</a>
     <a class="nav" href="#ai" data-page="ai">Voice &amp; AI</a>
     <a class="nav" href="#cmds" data-page="cmds">Custom commands</a>
+    <a class="nav" href="#alarms" data-page="alarms" id="alarmNav" hidden>Alarms</a>
     <a class="nav" href="#ha" data-page="ha">Home Assistant</a>
     <a class="nav" href="#log" data-page="log">Log</a>
     <a class="nav" href="#upd" data-page="upd">Updates &amp; look</a>
@@ -43,6 +45,44 @@
   <main>
 
     <!-- Robots -->
+    <section class="page" id="p-alarms">
+      <div><h1>Alarms</h1><p class="hint" id="alarmTz"></p></div>
+      <p id="alarmStatus" class="alarm-status" role="status"></p>
+      <div id="alarmControls" hidden>
+        <p id="alarmLoadErr" class="alarm-bad" style="display: none"></p>
+        <p id="alarmPaused" class="alarm-warn" style="display: none">All alarms are paused.</p>
+        <div id="alarmBanner"></div>
+        <div class="row alarm-toolbar">
+          <button type="button" class="btn primary" id="alarmNewBtn">New alarm</button>
+          <button type="button" class="btn" id="alarmPauseBtn">Pause all alarms</button>
+          <button type="button" class="btn" id="alarmDismissBtn">Dismiss all</button>
+        </div>
+        <div id="alarmRobots" class="alarm-robots"></div>
+        <div id="alarmList"></div>
+        <div id="alarmEditor"></div>
+        <div class="card alarm-settings">
+          <h2>Tones</h2>
+          <div id="alarmTones"></div>
+          <div class="row">
+            <input type="text" id="alarmToneName" class="field" placeholder="Tone name" aria-label="Tone name">
+            <input type="file" id="alarmToneFile" accept=".wav,audio/wav,audio/x-wav" aria-label="WAV tone">
+            <button type="button" class="btn" id="alarmUploadBtn">Add WAV tone</button>
+          </div>
+          <p class="hint">Upload a WAV file up to 20 seconds.</p>
+        </div>
+        <div class="card alarm-settings">
+          <h2>Settings</h2>
+          <div class="row">
+            <label>Time zone <input type="text" id="alarmSetTz" class="field" placeholder="Pod default"></label>
+            <label>Late grace <input type="number" id="alarmSetGrace" class="field" min="1" max="3600"> seconds</label>
+            <button type="button" class="btn" id="alarmSettingsBtn">Save settings</button>
+          </div>
+          <p class="hint">Grace is how long a missed alarm can still ring after Wire-Pod comes back online.</p>
+        </div>
+        <div class="card alarm-settings"><h2>Recent activity</h2><div id="alarmEvents"></div></div>
+      </div>
+    </section>
+
     <section class="page" id="p-robots">
       <div><h1>Robots</h1><p class="hint">Pick a robot to change its settings, or set up a new one.</p></div>
       <div class="grid" id="robotCards">
@@ -450,6 +490,7 @@
 </div>
 
 <script src="js/app.js"></script>
+<script src="js/alarms.js"></script>
 <script src="js/wallyos.js"></script>
 <script src="js/websetup.js"></script>
 <script src="js/extras.js"></script>

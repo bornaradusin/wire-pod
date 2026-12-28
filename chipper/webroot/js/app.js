@@ -962,7 +962,7 @@ function initDrive() {
     }
     setStatus(st, "Taking control…");
     try {
-      const t = await sdkPost("assume_behavior_control", "priority=high");
+      const t = await sdkPost("assume_behavior_control", "priority=default&wait=true");
       if (t.includes("success")) {
         setControl(true);
         setStatus(st, "You're in control. Release him when you're done.", "ok");
@@ -1247,14 +1247,21 @@ function drawStim() {
 /* ---------------- Voice & AI ---------------- */
 
 let kgLoaded = {};
+const weatherNeedsKey = (provider) => provider && provider !== "environment-canada";
+function showWeatherKey() {
+  $("weatherKey").style.display = weatherNeedsKey($("segWeather").value) ? "" : "none";
+}
 function initAI() {
   pageEnter.ai = loadAI;
-  seg($("segWeather"), [["", "Off"], ["openweathermap.org", "OpenWeatherMap"], ["weatherapi.com", "WeatherAPI"]], "");
-  $("segWeather").addEventListener("change", () => ($("weatherKey").style.display = $("segWeather").value ? "" : "none"));
+  seg($("segWeather"), [["", "Off"], ["openweathermap.org", "OpenWeatherMap"], ["weatherapi.com", "WeatherAPI"], ["environment-canada", "Environment Canada"]], "");
+  $("segWeather").addEventListener("change", showWeatherKey);
+  showWeatherKey();
   $("weatherSave").onclick = async () => {
     setStatus($("weatherStatus"), "Saving…");
     try {
-      const t = await postJSON("/api/set_weather_api", { provider: $("segWeather").value, key: $("weatherKey").value.trim() });
+      const provider = $("segWeather").value;
+      const key = weatherNeedsKey(provider) ? $("weatherKey").value.trim() : "";
+      const t = await postJSON("/api/set_weather_api", { provider, key });
       setStatus($("weatherStatus"), t || "Saved.", /error|invalid/i.test(t) ? "bad" : "ok");
     } catch (e) {
       setStatus($("weatherStatus"), "Couldn't reach wire-pod.", "bad");
@@ -1286,9 +1293,9 @@ async function loadAI() {
     setStatus($("sttStatus"), ok ? "" : "The language can be changed only with Vosk or Whisper.cpp speech recognition. This wire-pod uses " + s.provider + (s.language ? " (" + s.language + ")." : "."));
   }).catch(() => setStatus($("sttStatus"), "Couldn't read the speech settings.", "bad"));
   getJSON("/api/get_weather_api").then((w) => {
-    $("segWeather").set(w.provider || "");
+    $("segWeather").set(w.enable ? w.provider || "" : "");
     $("weatherKey").value = w.key || "";
-    $("weatherKey").style.display = w.provider ? "" : "none";
+    showWeatherKey();
   }).catch(() => {});
   getJSON("/api/get_kg_api").then((k) => {
     kgLoaded = k || {};

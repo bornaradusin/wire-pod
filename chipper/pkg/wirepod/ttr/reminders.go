@@ -384,7 +384,7 @@ func speakReminders(esn string, items []Reminder, repeat bool) (sawSomeone bool,
 	}
 	if err := ctrl.Send(&vectorpb.BehaviorControlRequest{
 		RequestType: &vectorpb.BehaviorControlRequest_ControlRequest{
-			ControlRequest: &vectorpb.ControlRequest{Priority: vectorpb.ControlRequest_OVERRIDE_BEHAVIORS},
+			ControlRequest: &vectorpb.ControlRequest{Priority: vectorpb.ControlRequest_DEFAULT},
 		},
 	}); err != nil {
 		return false, err
@@ -590,11 +590,15 @@ func reminderHandler(req interface{}, voiceText, esn string) bool {
 	StartReminders()
 	watchFaces(esn)
 	logger.Println("Bot " + esn + " reminder request: " + reply)
+	speakLocalReply(req, voiceText, esn, reply)
+	return true
+}
+
+func speakLocalReply(req interface{}, voiceText, esn, reply string) {
 	// answered the way the AI answers: end the voice request, then speak over SDK behaviour control
-	IntentPass(req, "intent_greeting_hello", voiceText, map[string]string{}, false)
+	_, _ = IntentPass(req, "intent_greeting_hello", voiceText, nil, false)
 	time.Sleep(200 * time.Millisecond)
 	if err := KGSim(esn, reply); err != nil {
-		logger.Println("Reminders: reply failed: " + err.Error())
+		logger.Println("Local voice reply failed: " + err.Error())
 	}
-	return true
 }

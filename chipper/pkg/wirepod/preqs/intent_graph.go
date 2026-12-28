@@ -11,6 +11,9 @@ import (
 )
 
 func (s *Server) ProcessIntentGraph(req *vtt.IntentGraphRequest) (*vtt.IntentGraphResponse, error) {
+	if dropIfCryoMutedIntentGraph(req) {
+		return nil, nil
+	}
 	var successMatched bool
 	gameMode := ttr.IsGameMode(req)
 	if intent, params, ok := ttr.TakeQueuedIntent(req.Device); ok && !gameMode {

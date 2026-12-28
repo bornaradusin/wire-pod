@@ -25,8 +25,8 @@ import (
 	wpweb "github.com/kercre123/wire-pod/chipper/pkg/wirepod/config-ws"
 	wp "github.com/kercre123/wire-pod/chipper/pkg/wirepod/preqs"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/robotlog"
-	botsetup "github.com/kercre123/wire-pod/chipper/pkg/wirepod/setup"
 	sdkWeb "github.com/kercre123/wire-pod/chipper/pkg/wirepod/sdkapp"
+	botsetup "github.com/kercre123/wire-pod/chipper/pkg/wirepod/setup"
 	ttr "github.com/kercre123/wire-pod/chipper/pkg/wirepod/ttr"
 	"github.com/soheilhy/cmux"
 	"google.golang.org/grpc"
@@ -114,6 +114,10 @@ func BeginWirepodSpecific(sttInitFunc func() error, sttHandlerFunc interface{}, 
 
 	// begin wirepod stuff
 	vars.Init()
+	ttr.SetRobotActivityGate(func(esn string) bool {
+		return sdkWeb.IsCryoMuted(esn) || sdkWeb.QuietEnabled(esn)
+	})
+	startAlarms()
 	go ttr.StartReminders()
 	var err error
 	voiceProcessor, err = wp.New(sttInitFunc, sttHandlerFunc, voiceProcessorName)

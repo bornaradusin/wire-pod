@@ -20,6 +20,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/scripting"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
+	"github.com/kercre123/wire-pod/chipper/pkg/webguard"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/robotlog"
 	wirepod_ttr "github.com/kercre123/wire-pod/chipper/pkg/wirepod/ttr"
 )
@@ -88,9 +89,57 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		haStatusHandler(w)
 		return
 	}
-	robotObj, err := getRobot(r.FormValue("serial"))
+	serial := r.FormValue("serial")
+	switch r.URL.Path {
+	case "/api-sdk/take_photo", "/api-sdk/trigger_wake_word", "/api-sdk/cloud_intent":
+		if IsCryoMuted(serial) {
+			http.Error(w, "robot is in Cryosleep", http.StatusLocked)
+			return
+		}
+	}
+	var motion func(http.ResponseWriter, *http.Request, *Robot)
+	switch r.URL.Path {
+	case "/api-sdk/move_wheels":
+		if r.FormValue("duration_ms") != "" || r.FormValue("lspeed") != "" || r.FormValue("rspeed") != "" {
+			motion = handleMoveWheels
+		}
+	case "/api-sdk/drive_straight":
+		motion = handleDriveStraight
+	case "/api-sdk/turn_in_place":
+		motion = handleTurnInPlace
+	case "/api-sdk/set_head_angle":
+		motion = handleSetHeadAngle
+	case "/api-sdk/set_lift_height":
+		motion = handleSetLiftHeight
+	case "/api-sdk/stop_motors":
+		motion = handleStopMotors
+	}
+	if motion != nil {
+		if os.Getenv("WIREPOD_SAFE_MOTION") != "1" {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", http.MethodPost)
+			http.Error(w, "use POST", http.StatusMethodNotAllowed)
+			return
+		}
+		if !webguard.Authorized(r) {
+			http.Error(w, "motion controls require an access key or a signed-in session", http.StatusUnauthorized)
+			return
+		}
+	}
+	if motion != nil && r.URL.Path != "/api-sdk/stop_motors" && IsCryoMuted(serial) {
+		http.Error(w, "robot is in Cryosleep", http.StatusLocked)
+		return
+	}
+	robotObj, err := getRobot(serial)
 	if err != nil {
 		fmt.Fprint(w, "error: "+err.Error())
+		return
+	}
+	if motion != nil {
+		motion(w, r, robotObj)
 		return
 	}
 	robot := robotObj.Vector
@@ -304,8 +353,16 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "done")
 		return
 	case r.URL.Path == "/api-sdk/assume_behavior_control":
-		fmt.Fprintf(w, "success")
-		assumeBehaviorControl(robotObj, r.FormValue("priority"))
+		priority := r.FormValue("priority")
+		if wait := r.FormValue("wait"); wait == "true" || wait == "1" {
+			if err := assumeBehaviorControlWait(r.Context(), robotObj, priority, bcGrantWaitTimeout); err != nil {
+				http.Error(w, "could not acquire behavior control: "+err.Error(), http.StatusConflict)
+				return
+			}
+		} else {
+			assumeBehaviorControl(robotObj, priority)
+		}
+		fmt.Fprint(w, "success")
 		return
 	case r.URL.Path == "/api-sdk/release_behavior_control":
 		releaseBehaviorControl(robotObj)
@@ -687,7 +744,7 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(jdocs[0].GetDoc().GetJsonDoc()))
 		return
 	case r.URL.Path == "/api-sdk/print_robot_info":
-		fmt.Fprint(w, robot)
+		fmt.Fprintf(w, "Serial: %s\nAddress: %s\n", robotObj.ESN, robotObj.Target)
 		return
 	case r.URL.Path == "/api-sdk/disconnect":
 		removeRobot(robotObj)
@@ -840,38 +897,6 @@ func startEventStream(robot *Robot) {
 	}()
 }
 
-func camStreamHandler(w http.ResponseWriter, r *http.Request) {
-	robot, err := getRobot(r.FormValue("serial"))
-	if err != nil {
-		fmt.Fprint(w, "error: "+err.Error())
-		return
-	}
-	frames, unsubscribe := robot.subscribeCam()
-	defer unsubscribe()
-	flusher, _ := w.(http.Flusher)
-	// the boundary parameter has no leading "--"; each part starts with "--" + boundary (RFC 2046), else strict
-	// MJPEG clients (ffmpeg, go2rtc, Home Assistant) find no frames (from kercre123/wire-pod #536)
-	w.Header().Set("Content-Type", "multipart/x-mixed-replace; boundary=frame")
-	for {
-		select {
-		case <-r.Context().Done():
-			return
-		case frame, ok := <-frames:
-			if !ok {
-				return
-			}
-			fmt.Fprintf(w, "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", len(frame))
-			if _, err := w.Write(frame); err != nil {
-				return
-			}
-			fmt.Fprint(w, "\r\n")
-			if flusher != nil {
-				flusher.Flush()
-			}
-		}
-	}
-}
-
 func DisableCachingAndSniffing(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate;")
@@ -888,6 +913,21 @@ func BeginServer() {
 		logger.Println("Jdocs pinger has been disabled")
 	}
 	http.HandleFunc("/api-sdk/", SdkapiHandler)
+	http.HandleFunc("/api-sdk/quiet_mode", handleQuietMode)
+	if quietModeConfigured() {
+		go startQuietModeFromDisk()
+	}
+	http.HandleFunc("/api-sdk/cryo_mute", handleCryoMute)
+	if cryoConfigured() {
+		startCryoMuteFromDisk()
+	}
+	http.HandleFunc("/api-sdk/backlight", handleBacklight)
+	http.HandleFunc("/api-sdk/mic_mute", handleMicMute)
+	http.HandleFunc("/api-sdk/robot_state", robotStateHandler)
+	http.HandleFunc("/api-sdk/basal_map", handleBasalMap)
+	if os.Getenv("WIREPOD_MAP_RETENTION") == "1" {
+		startBasalMapFromDisk()
+	}
 	http.HandleFunc("/api-ha/", haHandler)
 	http.HandleFunc("/delete_bot", func(w http.ResponseWriter, r *http.Request) {
 		if err := deleteBotViaSerial(r.FormValue("serial")); err != nil {
