@@ -1,13 +1,13 @@
 package wirepod_ttr
 
 import (
-	"regexp"
 	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -34,6 +34,17 @@ const (
 	ActionPlaySound = 5
 	// arg: one of appActions; sent after he finishes speaking
 	ActionDoAction = 6
+)
+
+const (
+	ActionMoveForward = 7 + iota
+	ActionMoveBackward
+	ActionTurnLeft
+	ActionTurnRight
+	ActionTurnDegrees
+	ActionSetHead
+	ActionSetLift
+	ActionStopMotion
 )
 
 // things the AI can make him do (WallyOS app intents; other robots ignore the ones they don't know)
@@ -249,6 +260,9 @@ func CreatePrompt(origPrompt string, model string, isKG bool) string {
 	if vars.Config().Knowledge.CommandsEnable {
 		prompt += "\n\nYou are running on a Vector robot. Embed commands as {{command||parameter}}, using only the commands and parameters below, for example: {{playAnimationWI||sad}} I'm feeling sad. Use a few animations to show emotion, never two in a row.\n\nCommands:"
 		for _, cmd := range ValidLLMCommands {
+			if IsLLMMotionAction(cmd.Action) && !llmMotionEnabled() {
+				continue
+			}
 			if ModelIsSupported(cmd, model) {
 				prompt += "\n- " + cmd.Command + " (" + cmd.ParamChoices + "): " + cmd.Description
 			}
@@ -811,7 +825,13 @@ func DoGetImage(msgs []openai.ChatCompletionMessage, param string, robot *vector
 		}
 		logger.Println(respSlice[numInResp])
 		acts := GetActionsFromString(respSlice[numInResp])
-		PerformActions(msgs, acts, robot, stopStop)
+		withoutMotion := acts[:0]
+		for _, action := range acts {
+			if !IsLLMMotionAction(action.Action) {
+				withoutMotion = append(withoutMotion, action)
+			}
+		}
+		PerformActions(msgs, withoutMotion, robot, stopStop)
 		numInResp = numInResp + 1
 		if stopImaging {
 			return
@@ -837,6 +857,26 @@ func PerformActions(msgs []openai.ChatCompletionMessage, actions []RobotAction, 
 			return false
 		}
 		switch {
+		case IsLLMMotionAction(action.Action):
+			if !llmMotionEnabled() {
+				continue
+			}
+			if action.Action == ActionStopMotion {
+				if err := ExecuteLLMMotionAction(action, robot); err != nil {
+					logger.Println("AI motor stop did not complete: " + err.Error())
+				}
+				continue
+			}
+			hold := kgHoldFor(robot)
+			if hold == nil {
+				continue
+			}
+			err := hold.do(1, func(ctx context.Context) error {
+				return ExecuteLLMMotionWithBackend(action, sdkMotionBackend{robot: robot, ctx: ctx})
+			})
+			if err != nil {
+				logger.Println("AI movement did not complete: " + err.Error())
+			}
 		case action.Action == ActionSayText:
 			DoSayText(action.Parameter, robot)
 		case action.Action == ActionPlayAnimation:

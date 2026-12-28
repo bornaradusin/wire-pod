@@ -461,6 +461,10 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 		}
 		var disconnect bool
 		var pendingAction string
+		motionBudget := 0
+		if llmMotionEnabled() && requestedMotion.MatchString(transcribedText) {
+			motionBudget = MaxLLMMotionActions
+		}
 		numInResp := 0
 		for {
 			respSlice := fullRespSlice
@@ -479,7 +483,7 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 				break
 			}
 			logger.Println(respSlice[numInResp])
-			acts := GetActionsFromString(respSlice[numInResp])
+			acts := boundLLMMotion(GetActionsFromString(respSlice[numInResp]), &motionBudget)
 			for _, a := range acts {
 				if a.Action == ActionDoAction {
 					pendingAction = a.Parameter
