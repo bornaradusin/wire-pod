@@ -253,7 +253,9 @@ func CreatePrompt(origPrompt string, model string, isKG bool) string {
 				prompt += "\n- " + cmd.Command + " (" + cmd.ParamChoices + "): " + cmd.Description
 			}
 		}
-		if isKG && vars.Config().Knowledge.SaveChat {
+		if followUpListeningEnabled() {
+			prompt += "\n\nYou may ask a brief follow-up question when useful. End with the question in plain text. The pod handles listening automatically."
+		} else if isKG && vars.Config().Knowledge.SaveChat {
 			prompt += "\n\nConversation mode is on: if you end with a question, finish with {{newVoiceRequest||now}}, otherwise leave it out."
 		} else {
 			prompt += "\n\nConversation mode is off: don't ask questions or use newVoiceRequest."
@@ -850,6 +852,9 @@ func performActions(msgs []openai.ChatCompletionMessage, actions []RobotAction, 
 		case action.Action == ActionPlayAnimationWI:
 			DoPlayAnimationWI(action.Parameter, robot)
 		case action.Action == ActionNewRequest:
+			if followUpListeningEnabled() {
+				continue
+			}
 			go DoNewRequest(robot)
 			return true
 		case action.Action == ActionGetImage:

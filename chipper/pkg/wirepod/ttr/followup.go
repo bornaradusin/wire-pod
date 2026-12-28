@@ -109,9 +109,13 @@ func endsWithQuestion(spoken string) bool {
 	return strings.HasSuffix(spoken, "?") || strings.HasSuffix(spoken, "？")
 }
 
+func followUpListeningEnabled() bool {
+	return os.Getenv("WIREPOD_FOLLOWUP_LISTEN") == "1"
+}
+
 func startFollowUpTurn(esn string, isKG bool) (followUpTurn, []openai.ChatCompletionMessage) {
 	esn = strings.ToLower(strings.TrimSpace(esn))
-	if os.Getenv("WIREPOD_FOLLOWUP_LISTEN") != "1" || !vars.ValidESN(esn) {
+	if !followUpListeningEnabled() || !vars.ValidESN(esn) {
 		return followUpTurn{}, nil
 	}
 	return followUpReplies.start(esn, isKG, time.Now())
