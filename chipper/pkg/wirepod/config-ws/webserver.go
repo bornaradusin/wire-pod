@@ -216,7 +216,9 @@ func handleSetWeatherAPI(w http.ResponseWriter, r *http.Request) {
 	} else {
 		vars.UpdateConfig(func(c *vars.APIConfig) {
 			c.Weather.Enable = true
-			c.Weather.Key = unmaskKey(strings.TrimSpace(config.Key), c.Weather.Key)
+			if config.Provider != "environment-canada" {
+				c.Weather.Key = unmaskKey(strings.TrimSpace(config.Key), c.Weather.Key)
+			}
 			c.Weather.Provider = config.Provider
 		})
 	}

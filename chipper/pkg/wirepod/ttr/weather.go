@@ -168,11 +168,12 @@ func getWeather(location string, botUnits string, hoursFromNow int) (string, str
 	var speakable_location_string string
 	var temperature string
 	var temperature_unit string
-	weatherAPIEnabled := vars.Config().Weather.Enable
-	weatherAPIKey := vars.Config().Weather.Key
-	weatherAPIUnit := vars.Config().Weather.Unit
-	weatherAPIProvider := vars.Config().Weather.Provider
-	if weatherAPIEnabled && weatherAPIKey != "" {
+	cfg := vars.Config().Weather
+	weatherAPIEnabled := cfg.Enable
+	weatherAPIKey := cfg.Key
+	weatherAPIUnit := cfg.Unit
+	weatherAPIProvider := cfg.Provider
+	if weatherAPIEnabled && (weatherAPIKey != "" || weatherAPIProvider == ecProvider) {
 		weatherEnabled = true
 		logger.Println("Weather API enabled")
 	} else {
@@ -199,6 +200,14 @@ func getWeather(location string, botUnits string, hoursFromNow int) (string, str
 	}
 
 	if weatherEnabled {
+		if weatherAPIProvider == ecProvider {
+			result, err := getEnvironmentCanadaWeather(location, weatherAPIUnit, hoursFromNow)
+			if err != nil {
+				logger.Println("Environment Canada weather unavailable: " + err.Error())
+				return "undefined", "false", "test", location, "", ""
+			}
+			return result.Condition, result.Forecast, result.Timestamp, result.Location, result.Temperature, result.Unit
+		}
 		if weatherAPIProvider == "weatherapi.com" {
 			params := url.Values{}
 			params.Add("key", weatherAPIKey)
@@ -411,7 +420,7 @@ func weatherParser(speechText string, botLocation string, botUnits string) (stri
 // CurrentWeather: the weather now, for a spoken answer. ok is false when weather isn't set up or fails.
 func CurrentWeather(location string, units string) (condition string, temperature string, ok bool) {
 	cfg := vars.Config().Weather
-	if !cfg.Enable || cfg.Key == "" || strings.TrimSpace(location) == "" {
+	if !cfg.Enable || (cfg.Key == "" && cfg.Provider != ecProvider) || strings.TrimSpace(location) == "" {
 		return "", "", false
 	}
 	cond, _, _, _, temp, _ := getWeather(location, units, 0)

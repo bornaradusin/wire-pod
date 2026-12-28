@@ -16,6 +16,7 @@ The free server your Vector talks to. It understands what you say, answers your 
 ## What it does
 
 - **Voice at home:** speech recognition on your own machine, with Vosk or your own Whisper server. [More](https://github.com/bornaradusin/wire-pod/wiki/Features#listening)
+- **Canadian weather:** choose Environment Canada under **Voice & AI** and enter a city listed by the [City Page Weather service](https://eccc-msc.github.io/open-data/en/msc-data/citypage-weather/readme_citypageweather/). This provider needs no API key.
 - **AI answers:** he answers questions, describes what he sees and sets reminders. [More](https://github.com/bornaradusin/wire-pod/wiki/Features#ai-answers)
 - **A page for each robot:** settings, camera, driving and WallyOS updates, also on your phone. [More](https://github.com/bornaradusin/wire-pod/wiki/Features#his-page)
 - **Easy robot setup:** pairs a Vector over Bluetooth, installs WallyOS and connects him.
