@@ -20,6 +20,7 @@ The free server your Vector talks to. It understands what you say, answers your 
 - **AI answers:** he answers questions, describes what he sees and sets reminders. [More](https://github.com/bornaradusin/wire-pod/wiki/Features#ai-answers)
 - **A page for each robot:** settings, camera, driving and WallyOS updates, also on your phone. [More](https://github.com/bornaradusin/wire-pod/wiki/Features#his-page)
 - **Easy robot setup:** pairs a Vector over Bluetooth, installs WallyOS and connects him.
+- **Quiet mode:** opt in to persistent robot volume and behaviour control through the [Quiet mode API](docs/quiet-mode.md).
 - **Home Assistant:** messages, announcements, sensors and settings. [More](https://github.com/bornaradusin/WallyOS/wiki/Home-Assistant)
 - **Calendar tasks:** optionally connect a CalDAV-backed task service while keeping the built-in spoken reminders. [Setup](docs/calendar-tasks.md)
 
