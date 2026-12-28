@@ -12,9 +12,12 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vector"
+	"github.com/kercre123/wire-pod/chipper/pkg/logger"
+	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	"github.com/kercre123/wire-pod/chipper/pkg/vtt"
 )
 
@@ -147,21 +150,67 @@ func askVoicePipeline(ctx context.Context, client *http.Client, cfg voicePipelin
 	return speech, false
 }
 
-func voicePipelineReply(req interface{}, text string) string {
-	cfg := voicePipelineSettings()
-	if cfg.endpoint == "" {
+var voiceCommands = sync.OnceValue(func() *commandRegistry {
+	path := strings.TrimSpace(os.Getenv("WIREPOD_VOICE_COMMANDS_FILE"))
+	if path == "" {
+		return nil
+	}
+	registry, err := loadCommandRegistry(path)
+	if err != nil {
+		logger.Println("Could not load the voice command registry: " + err.Error())
+		return nil
+	}
+	return registry
+})
+
+func voiceCommandReply(ctx context.Context, registry *commandRegistry, cfg voicePipelineConfig, esn, text string) string {
+	if registry == nil {
 		return ""
 	}
-	switch r := req.(type) {
-	case *vtt.IntentRequest:
-		return queryVoicePipeline(r.Stream.Context(), cfg, text, voicePipelineClient)
-	case *vtt.IntentGraphRequest:
-		return queryVoicePipeline(r.Stream.Context(), cfg, text, voicePipelineClient)
-	case *vtt.KnowledgeGraphRequest:
-		return queryVoicePipeline(r.Stream.Context(), cfg, text, voicePipelineClient)
+	entry, found := registry.handling("vector", registry.classify(text))
+	if !found {
+		return ""
+	}
+	switch entry.Do {
+	case "reply":
+		return entry.Say
+	case "clear":
+		vars.UpdateRememberedChat(esn, func(chat *vars.RememberedChat) { chat.Chats = nil })
+		return entry.Say
+	case "status":
+		if cfg.endpoint != "" && len(cfg.fixedModels) != 0 {
+			cfg.enableFallback = false
+			if reply := queryVoicePipeline(ctx, cfg, text, voicePipelineClient); reply != "" {
+				return reply
+			}
+		}
+		return "The shared voice service is unavailable."
 	default:
 		return ""
 	}
+}
+
+func voicePipelineReply(req interface{}, esn, text string) string {
+	cfg := voicePipelineSettings()
+	registry := voiceCommands()
+	if cfg.endpoint == "" && registry == nil {
+		return ""
+	}
+	var ctx context.Context
+	switch r := req.(type) {
+	case *vtt.IntentRequest:
+		ctx = r.Stream.Context()
+	case *vtt.IntentGraphRequest:
+		ctx = r.Stream.Context()
+	case *vtt.KnowledgeGraphRequest:
+		ctx = r.Stream.Context()
+	default:
+		return ""
+	}
+	if reply := voiceCommandReply(ctx, registry, cfg, esn, text); reply != "" {
+		return reply
+	}
+	return queryVoicePipeline(ctx, cfg, text, voicePipelineClient)
 }
 
 func speakVoicePipelineReply(robot *vector.Vector, text string) error {

@@ -68,3 +68,25 @@ func TestVoicePipelineDoesNotRetryAnUnconfirmedAction(t *testing.T) {
 		t.Fatalf("unexpected answer %q", got)
 	}
 }
+
+func TestLocalVoiceCommandsMatchWholeUtterances(t *testing.T) {
+	reg, err := parseCommandRegistry([]byte(`{
+		"schema":1,"max_utterance_chars":60,"strip_chars":".!?",
+		"unknown_slash":"/[a-z]+",
+		"commands":[{"id":"hello","pattern":"say hello|/hello"}],
+		"surfaces":{"vector":{"hello":{"do":"reply","say":"Hello."},"unsupported":{"do":"pass"}}}
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for utterance, expected := range map[string]string{
+		"SAY HELLO!":          "Hello.",
+		"/hello":              "Hello.",
+		"could you say hello": "",
+		"/other":              "",
+	} {
+		if got := voiceCommandReply(context.Background(), reg, voicePipelineConfig{}, "", utterance); got != expected {
+			t.Errorf("%q reply %q, want %q", utterance, got, expected)
+		}
+	}
+}
