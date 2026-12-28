@@ -962,7 +962,7 @@ function initDrive() {
     }
     setStatus(st, "Taking control…");
     try {
-      const t = await sdkPost("assume_behavior_control", "priority=high");
+      const t = await sdkPost("assume_behavior_control", "priority=default&wait=true");
       if (t.includes("success")) {
         setControl(true);
         setStatus(st, "You're in control. Release him when you're done.", "ok");

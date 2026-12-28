@@ -304,8 +304,16 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "done")
 		return
 	case r.URL.Path == "/api-sdk/assume_behavior_control":
-		fmt.Fprintf(w, "success")
-		assumeBehaviorControl(robotObj, r.FormValue("priority"))
+		priority := r.FormValue("priority")
+		if wait := r.FormValue("wait"); wait == "true" || wait == "1" {
+			if err := assumeBehaviorControlWait(r.Context(), robotObj, priority, bcGrantWaitTimeout); err != nil {
+				http.Error(w, "could not acquire behavior control: "+err.Error(), http.StatusConflict)
+				return
+			}
+		} else {
+			assumeBehaviorControl(robotObj, priority)
+		}
+		fmt.Fprint(w, "success")
 		return
 	case r.URL.Path == "/api-sdk/release_behavior_control":
 		releaseBehaviorControl(robotObj)
