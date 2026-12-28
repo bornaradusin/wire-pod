@@ -308,6 +308,27 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 			return true
 		}
 	}
+	var pipelineCtx context.Context
+	var pipelineCfg voicePipelineConfig
+	var registry *commandRegistry
+	if !gameMode {
+		pipelineCfg = voicePipelineSettings()
+		registry = voiceCommands()
+		if pipelineCfg.endpoint != "" || registry != nil {
+			pipelineCtx = voiceIntentContext(req)
+		}
+	}
+	pipelineCanContinue := pipelineCtx != nil
+	if pipelineCanContinue {
+		if reply := voiceCommandReply(pipelineCtx, registry, pipelineCfg, botSerial, voiceText); answerVoicePipelineIntent(req, botSerial, voiceText, reply) {
+			return true
+		}
+		reply, declined := voicePipelineStage(pipelineCtx, pipelineCfg, "actions", voiceText, voicePipelineClient)
+		if answerVoicePipelineIntent(req, botSerial, voiceText, reply) {
+			return true
+		}
+		pipelineCanContinue = declined
+	}
 	var pluginMatched, customIntentMatched bool
 	if !gameMode {
 		pluginMatched = pluginFunctionHandler(req, voiceText, botSerial)
@@ -365,10 +386,30 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 		logger.Println("This is a custom intent or plugin!")
 		successMatched = true
 	}
-	if !successMatched && !gameMode {
-		return needleStage(req, voiceText, botSerial)
+	if successMatched || gameMode {
+		return successMatched
 	}
-	return successMatched
+	if pipelineCanContinue {
+		reply, declined := voicePipelineStage(pipelineCtx, pipelineCfg, "deterministic", voiceText, voicePipelineClient)
+		if answerVoicePipelineIntent(req, botSerial, voiceText, reply) {
+			return true
+		}
+		pipelineCanContinue = declined
+	}
+	if needleStage(req, voiceText, botSerial) {
+		return true
+	}
+	if pipelineCtx != nil {
+		var reply string
+		if pipelineCanContinue {
+			reply, pipelineCanContinue = voicePipelineStage(pipelineCtx, pipelineCfg, "", voiceText, voicePipelineClient)
+		}
+		if !pipelineCanContinue && reply == "" && pipelineCfg.requireFallback && pipelineCfg.enableFallback {
+			reply = "The shared voice service is unavailable."
+		}
+		return answerVoicePipelineIntent(req, botSerial, voiceText, reply)
+	}
+	return false
 }
 
 func KnowledgeGraphResponseIG(req *vtt.IntentGraphRequest, spokenText string, queryText string) error {

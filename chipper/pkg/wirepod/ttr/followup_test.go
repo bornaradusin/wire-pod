@@ -96,3 +96,21 @@ func TestFollowUpRespectsRobotActivityGate(t *testing.T) {
 		t.Fatalf("activity gate did not prevent follow-up: %v", client.calls)
 	}
 }
+
+func TestFollowUpUsesConfiguredWindowAndDepth(t *testing.T) {
+	t.Setenv("WIREPOD_FOLLOWUP_WINDOW", "45s")
+	t.Setenv("WIREPOD_FOLLOWUP_MAX_DEPTH", "4")
+	store := followUpStore{entries: make(map[string]followUpEntry)}
+	now := time.Unix(500, 0)
+	turn, _ := store.start("00ab0001", false, now)
+	for i := 0; i < 4; i++ {
+		if !store.arm(turn, "Hello.", "How are you?", now) {
+			t.Fatalf("follow-up %d was lost", i+1)
+		}
+		now = now.Add(44 * time.Second)
+		turn, _ = store.start("00ab0001", true, now)
+	}
+	if turn.depth != 4 || store.arm(turn, "Fine.", "How about you?", now) {
+		t.Fatal("configured follow-up depth was not enforced")
+	}
+}

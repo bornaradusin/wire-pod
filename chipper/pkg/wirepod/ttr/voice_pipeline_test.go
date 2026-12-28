@@ -8,13 +8,18 @@ import (
 	"reflect"
 	"sync"
 	"testing"
+
+	pb "github.com/digital-dream-labs/api/go/chipperpb"
+	"github.com/kercre123/wire-pod/chipper/pkg/vars"
+	"github.com/kercre123/wire-pod/chipper/pkg/vtt"
 )
 
 func TestVoicePipelineRoutesExplicitDeclineToNextStage(t *testing.T) {
 	var mu sync.Mutex
 	var stages []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer test-token" {
+		if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer test-token" ||
+			r.Header.Get("X-Voice-Peer") != "test-peer" || r.Header.Get("X-Pipeline-Client") != "wire-pod" {
 			t.Error("unexpected voice pipeline request")
 		}
 		var req struct {
@@ -39,6 +44,8 @@ func TestVoicePipelineRoutesExplicitDeclineToNextStage(t *testing.T) {
 	defer server.Close()
 	t.Setenv("WIREPOD_VOICE_PIPELINE_URL", server.URL)
 	t.Setenv("WIREPOD_VOICE_PIPELINE_TOKEN", "test-token")
+	t.Setenv("WIREPOD_VOICE_PIPELINE_IDENTITY_HEADER", "X-Voice-Peer")
+	t.Setenv("WIREPOD_VOICE_PIPELINE_IDENTITY_VALUE", "test-peer")
 	t.Setenv("WIREPOD_VOICE_PIPELINE_MODEL", "vector")
 	t.Setenv("WIREPOD_VOICE_PIPELINE_FIXED_MODELS", "local-status")
 	t.Setenv("WIREPOD_VOICE_PIPELINE_FALLBACK", "1")
@@ -88,5 +95,71 @@ func TestLocalVoiceCommandsMatchWholeUtterances(t *testing.T) {
 		if got := voiceCommandReply(context.Background(), reg, voicePipelineConfig{}, "", utterance); got != expected {
 			t.Errorf("%q reply %q, want %q", utterance, got, expected)
 		}
+	}
+}
+
+func TestSharedVoicePipelineNativeOrder(t *testing.T) {
+	var mu sync.Mutex
+	var stages []string
+	record := func(stage string) {
+		mu.Lock()
+		defer mu.Unlock()
+		stages = append(stages, stage)
+	}
+	pipeline := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		stage := r.Header.Get("X-Pipeline-Stage")
+		if stage == "" {
+			record("full")
+			_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"I can help."}}]}`))
+			return
+		}
+		record(stage)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer pipeline.Close()
+	needle := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		record("classifier")
+		_, _ = w.Write([]byte(`{"function_calls":[],"confidence":0.95}`))
+	}))
+	defer needle.Close()
+	t.Setenv("WIREPOD_VOICE_PIPELINE_URL", pipeline.URL)
+	t.Setenv("WIREPOD_VOICE_PIPELINE_FIXED_MODELS", "fixed")
+	t.Setenv("WIREPOD_VOICE_PIPELINE_FALLBACK", "1")
+	t.Setenv("NEEDLE_URL", needle.URL)
+	t.Setenv("NEEDLE_MISS_URL", "")
+	language := vars.Config().STT.Language
+	vars.UpdateConfig(func(c *vars.APIConfig) { c.STT.Language = "en-US" })
+	t.Cleanup(func() { vars.UpdateConfig(func(c *vars.APIConfig) { c.STT.Language = language }) })
+	intents := loadTestIntents(t, "en-US")
+
+	check := func(text, intent string, wantStages []string) {
+		t.Helper()
+		stream := &classifierIntentStream{}
+		req := &vtt.IntentRequest{
+			Device:   "00000000",
+			Stream:   stream,
+			FirstReq: &pb.StreamingIntentRequest{Mode: pb.RobotMode_VOICE_COMMAND},
+		}
+		if !ProcessTextAll(req, text, intents, true) || len(stream.sent) != 1 ||
+			stream.sent[0].GetIntentResult().GetAction() != intent || !stream.sent[0].GetIsFinal() {
+			t.Fatalf("unexpected intent response %v for %q", stream.sent, text)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if !reflect.DeepEqual(stages, wantStages) {
+			t.Fatalf("got stages %v, want %v", stages, wantStages)
+		}
+		stages = nil
+	}
+	check("hello", "intent_greeting_hello", []string{"actions"})
+	check("how much do the rings of saturn weigh", "intent_system_noaudio", []string{"actions", "deterministic", "classifier", "full"})
+}
+
+func TestVoicePipelineRejectsProtocolHeaderOverride(t *testing.T) {
+	t.Setenv("WIREPOD_VOICE_PIPELINE_URL", "https://example.test/completions")
+	t.Setenv("WIREPOD_VOICE_PIPELINE_IDENTITY_HEADER", "X-Pipeline-Stage")
+	t.Setenv("WIREPOD_VOICE_PIPELINE_IDENTITY_VALUE", "override")
+	if cfg := voicePipelineSettings(); cfg.identityHeader != "" || cfg.identityValue != "" {
+		t.Fatal("protocol header must not be used as an identity header")
 	}
 }

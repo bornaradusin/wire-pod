@@ -16,10 +16,12 @@ import (
 	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vector"
+	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	"github.com/kercre123/wire-pod/chipper/pkg/vtt"
 	"github.com/sashabaranov/go-openai"
+	"golang.org/x/net/http/httpguts"
 )
 
 const (
@@ -34,83 +36,101 @@ var voicePipelineClient = &http.Client{
 }
 
 type voicePipelineConfig struct {
-	endpoint       string
-	token          string
-	model          string
-	fixedModels    []string
-	enableFallback bool
+	endpoint        string
+	token           string
+	model           string
+	identityHeader  string
+	identityValue   string
+	fixedModels     []string
+	enableFallback  bool
+	requireFallback bool
+}
+
+func voiceServiceEndpoint(endpoint string) bool {
+	target, err := url.Parse(endpoint)
+	if err != nil || target.Hostname() == "" || target.User != nil || target.Fragment != "" {
+		return false
+	}
+	host := target.Hostname()
+	return target.Scheme == "https" ||
+		(target.Scheme == "http" && (host == "localhost" || net.ParseIP(host).IsLoopback()))
 }
 
 func voicePipelineSettings() voicePipelineConfig {
 	endpoint := strings.TrimSpace(os.Getenv("WIREPOD_VOICE_PIPELINE_URL"))
-	target, err := url.Parse(endpoint)
-	if err != nil || target.Host == "" || target.User != nil {
-		return voicePipelineConfig{}
-	}
-	host := target.Hostname()
-	ip := net.ParseIP(host)
-	if target.Scheme != "https" && !(target.Scheme == "http" && (host == "localhost" || ip.IsLoopback())) {
+	if !voiceServiceEndpoint(endpoint) {
 		return voicePipelineConfig{}
 	}
 	model := strings.TrimSpace(os.Getenv("WIREPOD_VOICE_PIPELINE_MODEL"))
 	if model == "" {
 		model = "vector"
 	}
-	fixedModels := strings.FieldsFunc(os.Getenv("WIREPOD_VOICE_PIPELINE_FIXED_MODELS"), func(r rune) bool {
-		return r == ',' || r == ' ' || r == '\t'
-	})
+	header := http.CanonicalHeaderKey(strings.TrimSpace(os.Getenv("WIREPOD_VOICE_PIPELINE_IDENTITY_HEADER")))
+	value := strings.TrimSpace(os.Getenv("WIREPOD_VOICE_PIPELINE_IDENTITY_VALUE"))
+	if !strings.HasPrefix(header, "X-") || strings.HasPrefix(header, "X-Pipeline-") ||
+		strings.HasPrefix(header, "X-Forwarded-") ||
+		!httpguts.ValidHeaderFieldName(header) || !httpguts.ValidHeaderFieldValue(value) {
+		header, value = "", ""
+	}
 	return voicePipelineConfig{
 		endpoint:       endpoint,
 		token:          os.Getenv("WIREPOD_VOICE_PIPELINE_TOKEN"),
 		model:          model,
-		fixedModels:    fixedModels,
-		enableFallback: os.Getenv("WIREPOD_VOICE_PIPELINE_FALLBACK") == "1",
+		identityHeader: header,
+		identityValue:  value,
+		fixedModels: strings.FieldsFunc(os.Getenv("WIREPOD_VOICE_PIPELINE_FIXED_MODELS"), func(r rune) bool {
+			return r == ',' || r == ' ' || r == '\t'
+		}),
+		enableFallback:  os.Getenv("WIREPOD_VOICE_PIPELINE_FALLBACK") == "1",
+		requireFallback: os.Getenv("WIREPOD_VOICE_PIPELINE_REQUIRE_REPLY") == "1",
 	}
 }
 
-func queryVoicePipeline(ctx context.Context, cfg voicePipelineConfig, text string, client *http.Client, previous ...openai.ChatCompletionMessage) string {
-	text = strings.TrimSpace(text)
-	if cfg.endpoint == "" || text == "" || len([]rune(text)) > voicePipelineTextLimit {
-		return ""
-	}
-	type message struct {
-		Role    string `json:"role"`
-		Content string `json:"content"`
-	}
-	user := message{Role: "user", Content: text}
-	makePayload := func(messages []message) []byte {
-		raw, _ := json.Marshal(struct {
-			Model    string    `json:"model"`
-			Stream   bool      `json:"stream"`
-			Messages []message `json:"messages"`
-		}{Model: cfg.model, Messages: messages})
-		return raw
-	}
-	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
-	defer cancel()
+type voicePipelineMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
 
-	if len(cfg.fixedModels) != 0 {
-		payload := makePayload([]message{user})
-		for _, stage := range []string{"actions", "deterministic"} {
-			reply, declined := askVoicePipeline(ctx, client, cfg, stage, payload)
-			if !declined {
-				return reply
-			}
+func voicePipelineStage(ctx context.Context, cfg voicePipelineConfig, stage, text string, client *http.Client, previous ...openai.ChatCompletionMessage) (string, bool) {
+	text = strings.TrimSpace(text)
+	if cfg.endpoint == "" || text == "" || len([]rune(text)) > voicePipelineTextLimit ||
+		(stage != "" && len(cfg.fixedModels) == 0) || (stage == "" && !cfg.enableFallback) {
+		return "", true
+	}
+	messages := make([]voicePipelineMessage, 0, len(previous)+1)
+	if stage == "" {
+		for _, entry := range previous {
+			messages = append(messages, voicePipelineMessage{Role: entry.Role, Content: entry.Content})
 		}
 	}
-	if cfg.enableFallback {
-		messages := make([]message, 0, len(previous)+1)
-		for _, entry := range previous {
-			messages = append(messages, message{Role: entry.Role, Content: entry.Content})
+	messages = append(messages, voicePipelineMessage{Role: "user", Content: text})
+	payload, _ := json.Marshal(struct {
+		Model    string                 `json:"model"`
+		Stream   bool                   `json:"stream"`
+		Messages []voicePipelineMessage `json:"messages"`
+	}{Model: cfg.model, Messages: messages})
+	return askVoicePipeline(ctx, client, cfg, stage, payload)
+}
+
+func queryVoicePipeline(ctx context.Context, cfg voicePipelineConfig, text string, client *http.Client, previous ...openai.ChatCompletionMessage) string {
+	for _, stage := range []string{"actions", "deterministic", ""} {
+		reply, declined := voicePipelineStage(ctx, cfg, stage, text, client, previous...)
+		if !declined {
+			if reply == "" && cfg.requireFallback && cfg.enableFallback {
+				return "The shared voice service is unavailable."
+			}
+			return reply
 		}
-		reply, _ := askVoicePipeline(ctx, client, cfg, "", makePayload(append(messages, user)))
-		return reply
 	}
 	return ""
 }
 
 func askVoicePipeline(ctx context.Context, client *http.Client, cfg voicePipelineConfig, stage string, payload []byte) (replyText string, declined bool) {
-	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	timeout := 5 * time.Second
+	if stage == "actions" {
+		timeout = 19 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.endpoint, bytes.NewReader(payload))
 	if err != nil {
@@ -118,6 +138,9 @@ func askVoicePipeline(ctx context.Context, client *http.Client, cfg voicePipelin
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Pipeline-Client", "wire-pod")
+	if cfg.identityHeader != "" && cfg.identityValue != "" {
+		req.Header.Set(cfg.identityHeader, cfg.identityValue)
+	}
 	if cfg.token != "" {
 		req.Header.Set("Authorization", "Bearer "+cfg.token)
 	}
@@ -201,24 +224,47 @@ func voiceCommandReply(ctx context.Context, registry *commandRegistry, cfg voice
 	}
 }
 
-func voicePipelineReply(req interface{}, esn, text string, previous []openai.ChatCompletionMessage) string {
-	cfg := voicePipelineSettings()
-	registry := voiceCommands()
-	if cfg.endpoint == "" && registry == nil {
-		return ""
-	}
-	var ctx context.Context
+func voiceIntentContext(req interface{}) context.Context {
 	switch r := req.(type) {
 	case *vtt.IntentRequest:
-		ctx = r.Stream.Context()
+		if r != nil && r.Stream != nil {
+			return r.Stream.Context()
+		}
 	case *vtt.IntentGraphRequest:
-		ctx = r.Stream.Context()
-	case *vtt.KnowledgeGraphRequest:
-		ctx = r.Stream.Context()
-	default:
+		if r != nil && r.Stream != nil {
+			return r.Stream.Context()
+		}
+	}
+	return nil
+}
+
+func answerVoicePipelineIntent(req interface{}, esn, text, reply string) bool {
+	if reply == "" {
+		return false
+	}
+	if _, err := IntentPass(req, "intent_system_noaudio", "", nil, false); err != nil || robotActivityBlocked(esn) {
+		return true
+	}
+	turn, _ := startFollowUpTurn(esn, false)
+	robot, err := botconn.Get(esn)
+	if err == nil {
+		err = speakVoicePipelineReply(robot, reply, turn, text)
+	}
+	if err != nil {
+		logger.Println("Shared voice reply could not be spoken: " + err.Error())
+	}
+	return true
+}
+
+func voicePipelineReply(req interface{}, esn, text string, previous []openai.ChatCompletionMessage) string {
+	r, ok := req.(*vtt.KnowledgeGraphRequest)
+	if !ok || r == nil || r.Stream == nil {
+		// Native requests have already run the pipeline during intent matching.
 		return ""
 	}
-	if reply := voiceCommandReply(ctx, registry, cfg, esn, text); reply != "" {
+	ctx := r.Stream.Context()
+	cfg := voicePipelineSettings()
+	if reply := voiceCommandReply(ctx, voiceCommands(), cfg, esn, text); reply != "" {
 		return reply
 	}
 	return queryVoicePipeline(ctx, cfg, text, voicePipelineClient, previous...)

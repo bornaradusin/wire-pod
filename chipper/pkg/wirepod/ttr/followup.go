@@ -3,6 +3,7 @@ package wirepod_ttr
 import (
 	"context"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -66,7 +67,7 @@ func (s *followUpStore) start(serial string, isKG bool, now time.Time) (followUp
 }
 
 func (s *followUpStore) arm(turn followUpTurn, user, answer string, now time.Time) bool {
-	if turn.serial == "" || turn.depth >= followUpLimit || !endsWithQuestion(answer) {
+	if turn.serial == "" || turn.depth >= followUpDepthLimit() || !endsWithQuestion(answer) {
 		return false
 	}
 	s.mu.Lock()
@@ -78,7 +79,7 @@ func (s *followUpStore) arm(turn followUpTurn, user, answer string, now time.Tim
 	s.entries[turn.serial] = followUpEntry{
 		sequence: turn.sequence,
 		depth:    turn.depth + 1,
-		expires:  now.Add(followUpWindow),
+		expires:  now.Add(followUpReplyWindow()),
 		messages: []openai.ChatCompletionMessage{
 			{Role: openai.ChatMessageRoleUser, Content: clipFollowUpText(user)},
 			{Role: openai.ChatMessageRoleAssistant, Content: clipFollowUpText(answer)},
@@ -109,6 +110,20 @@ func endsWithQuestion(spoken string) bool {
 	return strings.HasSuffix(spoken, "?") || strings.HasSuffix(spoken, "？")
 }
 
+func followUpDepthLimit() int {
+	if depth, err := strconv.Atoi(os.Getenv("WIREPOD_FOLLOWUP_MAX_DEPTH")); err == nil && depth >= 1 && depth <= 8 {
+		return depth
+	}
+	return followUpLimit
+}
+
+func followUpReplyWindow() time.Duration {
+	if window, err := time.ParseDuration(os.Getenv("WIREPOD_FOLLOWUP_WINDOW")); err == nil && window >= time.Second && window <= followUpMaxAge {
+		return window
+	}
+	return followUpWindow
+}
+
 func followUpListeningEnabled() bool {
 	return os.Getenv("WIREPOD_FOLLOWUP_LISTEN") == "1"
 }
@@ -137,7 +152,7 @@ func followUpAIReq(req openai.ChatCompletionRequest, previous []openai.ChatCompl
 
 func requestFollowUp(hold *kgHold, robot *vector.Vector, turn followUpTurn, user, answer string) {
 	if turn.serial == "" || hold == nil || robotActivityBlocked(turn.serial) ||
-		turn.depth >= followUpLimit || !endsWithQuestion(answer) {
+		turn.depth >= followUpDepthLimit() || !endsWithQuestion(answer) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)

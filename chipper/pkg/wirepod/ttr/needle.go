@@ -376,7 +376,11 @@ func needleStage(req interface{}, voiceText string, botSerial string) bool {
 		return false
 	}
 	intent, params, ok, err := needleDecide(ctx, needleClient, url, needleMinConfidence(), voiceText)
-	if err != nil || !ok || ctx.Err() != nil {
+	if err != nil || ctx.Err() != nil {
+		return false
+	}
+	if !ok {
+		observeNeedleMiss(voiceText)
 		return false
 	}
 	if feature := intentFeature[intent]; feature != "" && !RobotHas(botSerial, feature) {
