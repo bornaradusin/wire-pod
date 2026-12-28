@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
+	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/scripting"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
@@ -366,15 +367,20 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/api-sdk/move_wheels":
 		lw, _ := strconv.Atoi(r.FormValue("lw"))
 		rw, _ := strconv.Atoi(r.FormValue("rw"))
-		robot.Conn.DriveWheels(ctx,
-			&vectorpb.DriveWheelsRequest{
+		motionCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		client := liveSDKMotionClient{robotObj: robotObj}
+		err := botconn.DriveManualWheels(motionCtx, robotObj.ESN, lw != 0 || rw != 0, lw > 0 || rw > 0, client.StopAllMotors, func(ctx context.Context) error {
+			return client.DriveWheels(ctx, &vectorpb.DriveWheelsRequest{
 				LeftWheelMmps:   float32(lw),
 				RightWheelMmps:  float32(rw),
 				LeftWheelMmps2:  float32(lw),
 				RightWheelMmps2: float32(rw),
-			},
-		)
-		fmt.Fprintf(w, "")
+			})
+		})
+		if err != nil {
+			fmt.Fprint(w, "error: "+err.Error())
+		}
 		return
 	case r.URL.Path == "/api-sdk/move_lift":
 		speed, _ := strconv.Atoi(r.FormValue("speed"))

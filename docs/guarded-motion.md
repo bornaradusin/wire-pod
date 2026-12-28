@@ -17,7 +17,9 @@ control session.
 
 Timed wheel commands stop at the requested duration, clipped to 50–5000
 ms. The guarded commands read the robot's state before moving. Wheel
-moves stop when the robot reports a cliff, lift-off or a fall. Forward
+moves stop when the robot reports a cliff, lift-off or a fall, or when
+state updates stop arriving. The dashboard and AI commands share wheel
+ownership with these routes. Forward
 distance requests use the proximity reading to leave a standoff. The
 guarded route also accepts the legacy `lspeed` and `rspeed` arguments
 for a timed wheel request.
