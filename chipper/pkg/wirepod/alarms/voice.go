@@ -261,6 +261,9 @@ func (e *Engine) HandleVoice(esn, text string) (reply string, handled bool) {
 	if in.kind == vkNone {
 		return "", false
 	}
+	if target.ambiguous {
+		return "More than one robot has that name. Please use the robot's unique name or serial.", true
+	}
 	if in.kind == vkCancel && active && e.cancelMeansStopTarget(esn, target, in) {
 		in.kind = vkStop
 	}
@@ -290,10 +293,6 @@ func (e *Engine) voiceTargetActive(speakingESN string, target voiceTarget) bool 
 func (e *Engine) dispatchVoice(esn string, in voiceIntent, target voiceTarget, active bool, robots []RobotView) string {
 	now := e.clock.Now()
 	loc := e.DefaultLocation()
-	scopeESN := esn
-	if len(target.esns) == 1 {
-		scopeESN = target.esns[0]
-	}
 	switch in.kind {
 	case vkStop:
 		return e.voiceStopTarget(esn, target, active)
@@ -304,18 +303,18 @@ func (e *Engine) dispatchVoice(esn string, in voiceIntent, target voiceTarget, a
 	case vkList:
 		return e.voiceListTarget(esn, target, now, loc)
 	case vkCancel:
-		return e.voiceCancel(scopeESN, in, now, loc)
+		return e.voiceCancel(esn, target, in, now, loc)
 	case vkSkip:
-		return e.voiceSkip(scopeESN, in, now, loc)
+		return e.voiceSkip(esn, target, in, now, loc)
 	case vkEnableOne:
-		return e.voiceEnableOne(scopeESN)
+		return e.voiceEnableOne(esn, target)
 	case vkPause, vkResume:
 		if target.explicit && !target.allRobots {
 			return e.voiceSetPause(target, in.kind == vkPause, robots)
 		}
 		return e.voicePodPause(in.kind == vkPause)
 	default:
-		return e.voiceToggleAll(scopeESN, in.kind == vkEnableAll)
+		return e.voiceToggleAll(esn, target, in.kind == vkEnableAll)
 	}
 }
 
@@ -529,12 +528,15 @@ func (e *Engine) voicePodPause(pause bool) string {
 	return "Alarms are back on."
 }
 
-// voiceToggleAll switches off (or back on) this robot's alarms in a single store save.
-func (e *Engine) voiceToggleAll(esn string, enable bool) string {
+// voiceToggleAll switches the requested alarms in a single store save.
+func (e *Engine) voiceToggleAll(esn string, target voiceTarget, enable bool) string {
 	now := e.clock.Now()
 	batch := "voice-" + now.UTC().Format("20060102T150405")
+	if !target.explicit {
+		target.esns = []string{esn}
+	}
 	n, err := e.store.UpdateMany(now, func(a *Alarm) bool {
-		if a.Enabled == enable || !a.TargetsRobot(esn) {
+		if a.Enabled == enable || (!target.allRobots && !matchesAnyTarget(*a, target.esns)) {
 			return false
 		}
 		if enable && a.DisabledBy == "" {
@@ -550,7 +552,13 @@ func (e *Engine) voiceToggleAll(esn string, enable bool) string {
 		return "I could not update the alarms."
 	}
 	if !enable {
-		e.Dismiss(Selector{ESN: esn})
+		if target.allRobots {
+			e.Dismiss(Selector{})
+		} else {
+			for _, robot := range target.esns {
+				e.Dismiss(Selector{ESN: robot})
+			}
+		}
 	}
 	e.Wake()
 	if n == 0 {
@@ -563,8 +571,8 @@ func (e *Engine) voiceToggleAll(esn string, enable bool) string {
 	return fmt.Sprintf("I %s %d %s.", verb, n, plural(n, "alarm"))
 }
 
-func (e *Engine) voiceEnableOne(esn string) string {
-	off := e.alarmsFor(esn, false)
+func (e *Engine) voiceEnableOne(esn string, target voiceTarget) string {
+	off := e.alarmsForTarget(esn, target, false)
 	switch len(off) {
 	case 0:
 		return "You have no alarms that are switched off."
@@ -580,9 +588,9 @@ func (e *Engine) voiceEnableOne(esn string) string {
 	return fmt.Sprintf("You have %d alarms that are switched off. Use the web page to choose one.", len(off))
 }
 
-// voiceCancel switches ONE alarm off by its time, never guesses, and never touches another robot's.
-func (e *Engine) voiceCancel(esn string, in voiceIntent, now time.Time, loc *time.Location) string {
-	mine := e.alarmsFor(esn, true)
+// voiceCancel switches off one uniquely matching alarm by time, or skips a date.
+func (e *Engine) voiceCancel(esn string, target voiceTarget, in voiceIntent, now time.Time, loc *time.Location) string {
+	mine := e.alarmsForTarget(esn, target, true)
 	if in.days.Relative != "" || in.days.Weekday != "" {
 		return e.voiceSkipDay(in, mine, now, loc)
 	}
@@ -727,7 +735,7 @@ func (e *Engine) skipOnDate(a Alarm, date string, now time.Time) bool {
 	if !hit {
 		return false
 	}
-	if pureOneOff(a) {
+	if len(a.Rules) == 1 && pureOneOff(a) {
 		return e.retire(a, now) == nil
 	}
 	a.SkipDates = append(a.SkipDates, date)
@@ -735,14 +743,14 @@ func (e *Engine) skipOnDate(a Alarm, date string, now time.Time) bool {
 	return perr == nil
 }
 
-func (e *Engine) voiceSkip(esn string, in voiceIntent, now time.Time, loc *time.Location) string {
+func (e *Engine) voiceSkip(esn string, target voiceTarget, in voiceIntent, now time.Time, loc *time.Location) string {
 	if in.days.Relative != "" || in.days.Weekday != "" {
-		return e.voiceSkipDay(in, e.alarmsFor(esn, true), now, loc)
+		return e.voiceSkipDay(in, e.alarmsForTarget(esn, target, true), now, loc)
 	}
 	var best Alarm
 	var bestFire Fire
 	found := false
-	for _, a := range e.alarmsFor(esn, true) {
+	for _, a := range e.alarmsForTarget(esn, target, true) {
 		if f, ok := a.NextFire(now, loc); ok && (!found || f.At.Before(bestFire.At)) {
 			best, bestFire, found = a, f, true
 		}

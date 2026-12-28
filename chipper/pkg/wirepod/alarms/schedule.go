@@ -9,8 +9,8 @@ import (
 const (
 	dateLayout = "2006-01-02"
 	// A weekly rule always has an occurrence within seven days; skip dates can push the next
-	// unskipped one out by at most maxSkipDates days.
-	nextFireSearchDays = 7 + maxSkipDates + 7
+	// unskipped one out by at most seven days per skipped occurrence.
+	nextFireSearchDays = 7 * (maxSkipDates + 2)
 )
 
 // Fire is one scheduled occurrence of one rule.
@@ -109,9 +109,6 @@ func (a Alarm) NextFire(t time.Time, def *time.Location) (Fire, bool) {
 		return a.nextDateOnlyFire(t, loc)
 	}
 	horizonDays := nextFireSearchDays
-	if hasDateRule(a) {
-		horizonDays = 366
-	}
 	limit := t.Add(time.Duration(horizonDays) * 24 * time.Hour)
 	first := t.In(loc).AddDate(0, 0, -1)
 	day := time.Date(first.Year(), first.Month(), first.Day(), 12, 0, 0, 0, loc)
@@ -175,15 +172,6 @@ func (a Alarm) nextDateOnlyFire(t time.Time, loc *time.Location) (Fire, bool) {
 		}
 	}
 	return best, found
-}
-
-func hasDateRule(a Alarm) bool {
-	for _, r := range a.Rules {
-		if r.Date != "" {
-			return true
-		}
-	}
-	return false
 }
 
 // Due lists the occurrences that should ring now: at or before now, no older than grace, not

@@ -12,6 +12,7 @@ import (
 
 	"github.com/fforchino/vector-go-sdk/pkg/vector"
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
+	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 )
 
@@ -443,7 +444,7 @@ func ExecuteLLMMotionWithBackend(action RobotAction, backend MotionBackend) erro
 	if action.Action == ActionStopMotion {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		return backend.StopAllMotors(ctx)
+		return botconn.StopWheelCommand(ctx, backend.RobotKey(), backend.StopAllMotors)
 	}
 	sctx, scancel := context.WithTimeout(motionParent(backend), LLMStateSampleTimeout)
 	st, err := backend.SampleRobotState(sctx)
@@ -485,10 +486,13 @@ func execForward(param string, st *vectorpb.RobotState, backend MotionBackend) e
 	return guardedWheelMove(backend, "moveForward", true, false, false, func(mctx context.Context) error {
 		ctx, cancel := context.WithTimeout(mctx, 8*time.Second)
 		defer cancel()
-		return backend.DriveStraight(ctx, &vectorpb.DriveStraightRequest{
-			SpeedMmps:           LLMDriveSpeedMmps,
-			DistMm:              float32(safeMm),
-			ShouldPlayAnimation: false,
+		return botconn.WithSDKActionTag(func(tag int32) error {
+			return backend.DriveStraight(ctx, &vectorpb.DriveStraightRequest{
+				IdTag:               tag,
+				SpeedMmps:           LLMDriveSpeedMmps,
+				DistMm:              float32(safeMm),
+				ShouldPlayAnimation: false,
+			})
 		})
 	})
 }
@@ -507,10 +511,13 @@ func execBackward(param string, st *vectorpb.RobotState, backend MotionBackend) 
 	return guardedWheelMove(backend, "moveBackward", false, true, fromCliff, func(mctx context.Context) error {
 		ctx, cancel := context.WithTimeout(mctx, 6*time.Second)
 		defer cancel()
-		return backend.DriveStraight(ctx, &vectorpb.DriveStraightRequest{
-			SpeedMmps:           LLMDriveSpeedMmps,
-			DistMm:              float32(-distMm),
-			ShouldPlayAnimation: false,
+		return botconn.WithSDKActionTag(func(tag int32) error {
+			return backend.DriveStraight(ctx, &vectorpb.DriveStraightRequest{
+				IdTag:               tag,
+				SpeedMmps:           LLMDriveSpeedMmps,
+				DistMm:              float32(-distMm),
+				ShouldPlayAnimation: false,
+			})
 		})
 	})
 }
@@ -528,11 +535,14 @@ func execTurnLR(param string, sign float64, st *vectorpb.RobotState, backend Mot
 	return guardedWheelMove(backend, "turn", false, turnClearsLock(deg), false, func(mctx context.Context) error {
 		ctx, cancel := context.WithTimeout(mctx, 6*time.Second)
 		defer cancel()
-		return backend.TurnInPlace(ctx, &vectorpb.TurnInPlaceRequest{
-			AngleRad:        float32(sign * deg * math.Pi / 180.0),
-			SpeedRadPerSec:  LLMTurnSpeedRadPerSec,
-			AccelRadPerSec2: 10.0,
-			TolRad:          0.035,
+		return botconn.WithSDKActionTag(func(tag int32) error {
+			return backend.TurnInPlace(ctx, &vectorpb.TurnInPlaceRequest{
+				IdTag:           tag,
+				AngleRad:        float32(sign * deg * math.Pi / 180.0),
+				SpeedRadPerSec:  LLMTurnSpeedRadPerSec,
+				AccelRadPerSec2: 10.0,
+				TolRad:          0.035,
+			})
 		})
 	})
 }
@@ -550,11 +560,14 @@ func execTurnSigned(param string, st *vectorpb.RobotState, backend MotionBackend
 	return guardedWheelMove(backend, "turnDegrees", false, turnClearsLock(deg), false, func(mctx context.Context) error {
 		ctx, cancel := context.WithTimeout(mctx, 6*time.Second)
 		defer cancel()
-		return backend.TurnInPlace(ctx, &vectorpb.TurnInPlaceRequest{
-			AngleRad:        float32(deg * math.Pi / 180.0),
-			SpeedRadPerSec:  LLMTurnSpeedRadPerSec,
-			AccelRadPerSec2: 10.0,
-			TolRad:          0.035,
+		return botconn.WithSDKActionTag(func(tag int32) error {
+			return backend.TurnInPlace(ctx, &vectorpb.TurnInPlaceRequest{
+				IdTag:           tag,
+				AngleRad:        float32(deg * math.Pi / 180.0),
+				SpeedRadPerSec:  LLMTurnSpeedRadPerSec,
+				AccelRadPerSec2: 10.0,
+				TolRad:          0.035,
+			})
 		})
 	})
 }
@@ -571,11 +584,14 @@ func execHead(param string, st *vectorpb.RobotState, backend MotionBackend) erro
 	}
 	ctx, cancel := context.WithTimeout(motionParent(backend), 4*time.Second)
 	defer cancel()
-	return backend.SetHeadAngle(ctx, &vectorpb.SetHeadAngleRequest{
-		AngleRad:          float32(deg * math.Pi / 180.0),
-		MaxSpeedRadPerSec: 10.0,
-		AccelRadPerSec2:   10.0,
-		DurationSec:       0.5,
+	return botconn.WithSDKActionTag(func(tag int32) error {
+		return backend.SetHeadAngle(ctx, &vectorpb.SetHeadAngleRequest{
+			IdTag:             tag,
+			AngleRad:          float32(deg * math.Pi / 180.0),
+			MaxSpeedRadPerSec: 10.0,
+			AccelRadPerSec2:   10.0,
+			DurationSec:       0.5,
+		})
 	})
 }
 
@@ -592,10 +608,13 @@ func execLift(param string, st *vectorpb.RobotState, backend MotionBackend) erro
 	mm := LLMLiftMinMm + (LLMLiftMaxMm-LLMLiftMinMm)*(pct/100.0)
 	ctx, cancel := context.WithTimeout(motionParent(backend), 4*time.Second)
 	defer cancel()
-	return backend.SetLiftHeight(ctx, &vectorpb.SetLiftHeightRequest{
-		HeightMm:          float32(mm),
-		MaxSpeedRadPerSec: 10.0,
-		AccelRadPerSec2:   10.0,
-		DurationSec:       0.5,
+	return botconn.WithSDKActionTag(func(tag int32) error {
+		return backend.SetLiftHeight(ctx, &vectorpb.SetLiftHeightRequest{
+			IdTag:             tag,
+			HeightMm:          float32(mm),
+			MaxSpeedRadPerSec: 10.0,
+			AccelRadPerSec2:   10.0,
+			DurationSec:       0.5,
+		})
 	})
 }
