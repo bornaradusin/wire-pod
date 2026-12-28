@@ -359,6 +359,9 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 		logger.Println("This is a custom intent or plugin!")
 		successMatched = true
 	}
+	if !successMatched && !gameMode {
+		return needleStage(req, voiceText, botSerial)
+	}
 	return successMatched
 }
 
