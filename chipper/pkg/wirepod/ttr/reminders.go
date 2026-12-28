@@ -384,7 +384,7 @@ func speakReminders(esn string, items []Reminder, repeat bool) (sawSomeone bool,
 	}
 	if err := ctrl.Send(&vectorpb.BehaviorControlRequest{
 		RequestType: &vectorpb.BehaviorControlRequest_ControlRequest{
-			ControlRequest: &vectorpb.ControlRequest{Priority: vectorpb.ControlRequest_OVERRIDE_BEHAVIORS},
+			ControlRequest: &vectorpb.ControlRequest{Priority: vectorpb.ControlRequest_DEFAULT},
 		},
 	}); err != nil {
 		return false, err
