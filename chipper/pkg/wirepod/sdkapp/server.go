@@ -888,6 +888,8 @@ func BeginServer() {
 		logger.Println("Jdocs pinger has been disabled")
 	}
 	http.HandleFunc("/api-sdk/", SdkapiHandler)
+	http.HandleFunc("/api-sdk/backlight", handleBacklight)
+	http.HandleFunc("/api-sdk/mic_mute", handleMicMute)
 	http.HandleFunc("/api-ha/", haHandler)
 	http.HandleFunc("/delete_bot", func(w http.ResponseWriter, r *http.Request) {
 		if err := deleteBotViaSerial(r.FormValue("serial")); err != nil {
