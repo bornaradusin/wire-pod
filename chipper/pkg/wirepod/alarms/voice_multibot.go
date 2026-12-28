@@ -75,8 +75,33 @@ func buildBotAliases(robots []RobotView) []botAlias {
 			add(r.ESN, "vector "+tail)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return len(out[i].alias) > len(out[j].alias) })
+	sort.SliceStable(out, func(i, j int) bool { return len(out[i].alias) > len(out[j].alias) })
 	return out
+}
+
+// sharedAlias returns the name in s that more than one robot answers to, or "".
+func sharedAlias(s string, aliases []botAlias) string {
+	owner := map[string]string{}
+	shared := map[string]bool{}
+	for _, a := range aliases {
+		if first, ok := owner[a.alias]; ok && first != a.esn {
+			shared[a.alias] = true
+		} else {
+			owner[a.alias] = a.esn
+		}
+	}
+	padded := " " + s + " "
+	for _, a := range aliases {
+		if !shared[a.alias] {
+			continue
+		}
+		for _, prep := range []string{" on ", " for "} {
+			if strings.Contains(padded, prep+a.alias+" ") || strings.Contains(padded, prep+"robot "+a.alias+" ") {
+				return a.alias
+			}
+		}
+	}
+	return ""
 }
 
 func addCallsignAliases(add func(string, string), esn, name string) {

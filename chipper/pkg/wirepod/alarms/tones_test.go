@@ -21,39 +21,6 @@ func peakAndRMS(pcm []byte) (peak int, rms float64) {
 	return peak, math.Sqrt(sum / float64(n))
 }
 
-func TestBuiltinTonesAreAudibleBoundedAndCleanlyEnded(t *testing.T) {
-	lib, _ := NewToneLibrary(t.TempDir())
-	for _, info := range lib.List() {
-		if !info.Builtin {
-			t.Fatalf("unexpected custom tone %v", info)
-		}
-		pcm, err := lib.PCM(info.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if info.ID == "none" {
-			if len(pcm) != 0 {
-				t.Fatal("the none tone must be empty")
-			}
-			continue
-		}
-		peak, rms := peakAndRMS(pcm)
-		if peak < 10000 || peak > 32767 {
-			t.Errorf("%s: peak %d is inaudible or clipping", info.ID, peak)
-		}
-		if rms < 1500 {
-			t.Errorf("%s: rms %.0f too quiet", info.ID, rms)
-		}
-		if info.Seconds < 1 || info.Seconds > 8 {
-			t.Errorf("%s: %.2f s is outside the 1-8 s ring-cycle budget", info.ID, info.Seconds)
-		}
-		tail := pcm[len(pcm)-64:]
-		if p, _ := peakAndRMS(tail); p > 800 {
-			t.Errorf("%s: ends at amplitude %d, which clicks", info.ID, p)
-		}
-	}
-}
-
 func TestUnknownAndHostileToneIDs(t *testing.T) {
 	lib, _ := NewToneLibrary(t.TempDir())
 	for _, id := range []string{"nope", "custom:missing", "custom:../x", "../etc/passwd", "custom:"} {
@@ -184,7 +151,7 @@ func TestAddWAVLibraryLifecycle(t *testing.T) {
 	if err = lib.Delete(id); err != nil || lib.Exists(id) {
 		t.Fatalf("delete: %v", err)
 	}
-	if err = lib.Delete("classic"); err == nil {
+	if err = lib.Delete("wally"); err == nil {
 		t.Fatal("builtin tones must not be deletable")
 	}
 	if err = lib.Delete(id); err != ErrNotFound {

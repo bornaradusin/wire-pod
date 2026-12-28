@@ -258,19 +258,15 @@ func TestC10WorstCaseDataReloadsAndOversizeIsRefused(t *testing.T) {
 	}
 }
 
-func TestC12QuietLiftFailureDoesNotRingMuted(t *testing.T) {
+func TestQuietLiftFailureStillRings(t *testing.T) {
 	r := newRig(t, monMorning, "00ab0001")
 	r.prov.quiet["00ab0001"] = true
 	r.prov.failSet = true
 	r.start()
 	a := weekdayAlarm("Work", "06:45", "00ab0001")
-	a.OverrideQuiet = true
 	r.add(a)
 	r.settle(31*time.Second, time.Second)
 	waitFor(t, "ring attempted", func() bool { return r.prov.ringCount() >= 1 })
-	if r.prov.lastRing().OverrideQuiet {
-		t.Fatal("when quiet could not be lifted the plan must not claim an override")
-	}
 	if countKind(r.store.Events(), "error") == 0 {
 		t.Fatal("a failed lift must be recorded")
 	}

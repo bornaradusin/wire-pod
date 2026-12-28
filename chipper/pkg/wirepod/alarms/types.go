@@ -23,14 +23,14 @@ const (
 	maxMessageRunes   = 240
 	maxIDRunes        = 48
 
-	defaultTone       = "classic"
+	defaultTone       = "wally" // his own alarm sound
 	defaultVolume     = 80
-	defaultRepeatSec  = 30
-	minRepeatSec      = 10
+	defaultRepeatSec  = 3
+	minRepeatSec      = 1
 	maxRepeatSec      = 600
-	defaultRingMaxSec = 300
+	defaultRingMaxSec = 3600
 	minRingMaxSec     = 30
-	maxRingMaxSec     = 1800
+	maxRingMaxSec     = 3600
 	defaultSnoozeMin  = 9
 	maxSnoozeMin      = 60
 	defaultSnoozeMax  = 3
@@ -39,6 +39,7 @@ const (
 	maxGraceSec       = 3600
 	defaultMessage    = "Wake up. It is {time}."
 	toneCustomPrefix  = "custom:"
+	noMessage         = "-" // he only plays the sound
 )
 
 // Rule is one schedule line of an alarm. Days+Time repeat weekly; Date+Time fires once.
@@ -82,7 +83,6 @@ type Alarm struct {
 	Volume             int            `json:"volume"`
 	Ring               RingPolicy     `json:"ring"`
 	Snooze             SnoozePolicy   `json:"snooze"`
-	OverrideQuiet      bool           `json:"override_quiet"`                // ring even while the robot is in quiet mode
 	IndependentDismiss bool           `json:"independent_dismiss,omitempty"` // dismiss/snooze only the speaking robot instead of all siblings
 	AutoDelete         bool           `json:"auto_delete,omitempty"`         // a one-off made by voice: removed once it has rung
 	DisabledBy         string         `json:"disabled_by,omitempty"`         // set by a voice "cancel all"; "turn on all" restores only these

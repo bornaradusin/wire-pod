@@ -103,6 +103,7 @@ func (e *Engine) Dismiss(sel Selector) int {
 			continue
 		}
 		s.stop = "dismissed"
+		defer e.Wake()
 		if s.cancel != nil {
 			s.cancel()
 		}
@@ -139,6 +140,7 @@ func (e *Engine) Snooze(sel Selector, minutes int) SnoozeResult {
 	}
 	if res.Snoozed > 0 {
 		e.persist()
+		e.Wake()
 	}
 	return res
 }
@@ -160,6 +162,7 @@ func (e *Engine) applySessionSnoozeLocked(s *session, minutes int, now time.Time
 	}
 	m = min(max(m, 1), maxSnoozeMin)
 	s.snoozeAt = now.Add(time.Duration(m) * time.Minute)
+	s.dueAt = s.snoozeAt
 	s.snap.SnoozeUntil = s.snoozeAt
 	s.snap.State = StateSnoozed
 	s.snap.Snoozes++

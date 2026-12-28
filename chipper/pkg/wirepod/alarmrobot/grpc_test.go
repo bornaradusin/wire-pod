@@ -6,6 +6,7 @@ package alarmrobot
 import (
 	"context"
 	"net"
+	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
@@ -105,6 +106,10 @@ func serveRobot(t *testing.T) (*recSrv, *vector.Vector) {
 	return rs, &vector.Vector{Conn: vectorpb.NewExternalInterfaceClient(conn)}
 }
 
+func testProvider(t *testing.T) *Provider {
+	return &Provider{locks: map[string]chan struct{}{}, volume: newVolumeKeeper(filepath.Join(t.TempDir(), "v.json"))}
+}
+
 func waitSeen(t *testing.T, what string, cond func() bool) {
 	t.Helper()
 	for range 400 {
@@ -124,7 +129,7 @@ func TestDismissMidToneSendsCancelThenRelease(t *testing.T) {
 			time.Sleep(300 * time.Millisecond)
 			cancel()
 		}()
-		err := ringOn(ctx, robot, alarms.RingPlan{ESN: "x", PCM: make([]byte, 16000*2*5), Volume: 50, Say: "wake"})
+		err := testProvider(t).ringOn(ctx, robot, alarms.RingPlan{ESN: "x", PCM: make([]byte, 16000*2*5), Volume: 50, Say: "wake"})
 		if err == nil {
 			t.Fatalf("run %d: a cancelled ring must report the cancellation", run)
 		}
@@ -151,7 +156,7 @@ func TestDismissMidMessageSendsRelease(t *testing.T) {
 			}
 			cancel()
 		}()
-		_ = ringOn(ctx, robot, alarms.RingPlan{ESN: "x", Say: "wake up"})
+		_ = testProvider(t).ringOn(ctx, robot, alarms.RingPlan{ESN: "x", Say: "wake up"})
 		waitSeen(t, "release", func() bool { _, b, _ := rs.snapshot(); return slices.Contains(b, "release") })
 		_ = run
 	}
@@ -159,7 +164,7 @@ func TestDismissMidMessageSendsRelease(t *testing.T) {
 
 func TestNormalCycleSendsCompleteThenReleaseAndNoCancel(t *testing.T) {
 	rs, robot := serveRobot(t)
-	if err := ringOn(context.Background(), robot, alarms.RingPlan{ESN: "x", PCM: make([]byte, 3200), Volume: 50}); err != nil {
+	if err := testProvider(t).ringOn(context.Background(), robot, alarms.RingPlan{ESN: "x", PCM: make([]byte, 3200), Volume: 50}); err != nil {
 		t.Fatal(err)
 	}
 	waitSeen(t, "release", func() bool { _, b, _ := rs.snapshot(); return slices.Contains(b, "release") })
@@ -172,7 +177,7 @@ func TestNormalCycleSendsCompleteThenReleaseAndNoCancel(t *testing.T) {
 func TestToneTheRobotCouldNotPlayIsAnErrorNotASilentSuccess(t *testing.T) {
 	rs, robot := serveRobot(t)
 	rs.failPlayback = true
-	err := ringOn(context.Background(), robot, alarms.RingPlan{ESN: "x", PCM: make([]byte, 3200), Volume: 50})
+	err := testProvider(t).ringOn(context.Background(), robot, alarms.RingPlan{ESN: "x", PCM: make([]byte, 3200), Volume: 50})
 	if err == nil {
 		t.Fatal("a robot reporting playback failure must surface as an error (C18)")
 	}

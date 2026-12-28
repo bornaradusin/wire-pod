@@ -903,9 +903,7 @@ func BeginServer() {
 	http.HandleFunc("/api-sdk/", SdkapiHandler)
 	http.HandleFunc("/api-sdk/robot_state", robotStateHandler)
 	http.HandleFunc("/api-sdk/quiet_mode", handleQuietMode)
-	if quietModeConfigured() {
-		go startQuietModeFromDisk()
-	}
+	go startQuietModeFromDisk()
 	http.HandleFunc("/api-ha/", haHandler)
 	http.HandleFunc("/delete_bot", func(w http.ResponseWriter, r *http.Request) {
 		if err := deleteBotViaSerial(r.FormValue("serial")); err != nil {

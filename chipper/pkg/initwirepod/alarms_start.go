@@ -3,9 +3,7 @@ package initwirepod
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
@@ -16,9 +14,6 @@ import (
 // startAlarms brings up the pod-hosted alarm system next to the custom intents file. A failure is
 // logged and leaves the rest of wire-pod running without alarms.
 func startAlarms() {
-	if !strings.EqualFold(os.Getenv("WIREPOD_ALARMS"), "true") && os.Getenv("WIREPOD_ALARMS") != "1" {
-		return
-	}
 	dir, err := filepath.Abs(filepath.Dir(vars.CustomIntentsPath))
 	if err != nil {
 		logger.Println("alarms: not started: " + err.Error())

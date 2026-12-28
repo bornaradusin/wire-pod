@@ -40,7 +40,8 @@ type RobotView struct {
 	Nickname     string `json:"nickname,omitempty"`
 	HardwareName string `json:"hardware_name,omitempty"`
 	Quiet        bool   `json:"quiet"`
-	Cryo         bool   `json:"cryo"`
+	DeepSleep    bool   `json:"deep_sleep"`
+	Saved        bool   `json:"saved"` // he holds a copy of his next alarm
 	Paused       bool   `json:"paused"`
 	Active       bool   `json:"active"`
 	Enrolled     bool   `json:"enrolled"` // false: an alarm names this robot but the pod does not know it
@@ -133,7 +134,7 @@ func serveMethod(w http.ResponseWriter, r *http.Request, want, msg string, h fun
 func (e *Engine) robotViews() []RobotView {
 	set := e.store.Settings()
 	namer, _ := e.prov.(RobotNamer)
-	cryoProv, _ := e.prov.(RobotCryo)
+	sleeper, _ := e.prov.(DeepSleeper)
 	seen := map[string]bool{}
 	var out []RobotView
 	add := func(raw string, enrolled bool) {
@@ -142,7 +143,7 @@ func (e *Engine) robotViews() []RobotView {
 			return
 		}
 		seen[esn] = true
-		out = append(out, e.buildRobotView(esn, enrolled, set, namer, cryoProv))
+		out = append(out, e.buildRobotView(esn, enrolled, set, namer, sleeper))
 	}
 	for _, s := range e.prov.Enrolled() {
 		add(s, true)
@@ -160,13 +161,14 @@ func (e *Engine) robotViews() []RobotView {
 	return out
 }
 
-func (e *Engine) buildRobotView(esn string, enrolled bool, set Settings, namer RobotNamer, cryoProv RobotCryo) RobotView {
+func (e *Engine) buildRobotView(esn string, enrolled bool, set Settings, namer RobotNamer, sleeper DeepSleeper) RobotView {
 	v := RobotView{
 		ESN: esn, Quiet: e.prov.Quiet(esn), Paused: set.IsRobotPaused(esn),
 		Active: e.Active(esn), Enrolled: enrolled,
 	}
-	if cryoProv != nil {
-		v.Cryo = cryoProv.Cryo(esn)
+	v.Saved = e.Saved(esn)
+	if sleeper != nil {
+		v.DeepSleep = sleeper.DeepSleep(esn)
 	}
 	if namer != nil {
 		v.HardwareName = strings.TrimSpace(namer.Name(esn))
@@ -225,10 +227,10 @@ func (e *Engine) warnings(a Alarm, robots map[string]RobotView) []string {
 		w = append(w, "no robots are enrolled on this pod")
 	}
 	for _, esn := range targets {
-		w = appendRobotWarnings(w, esn, robots[esn], a.OverrideQuiet)
+		w = appendRobotWarnings(w, esn, robots[esn])
 	}
 	if !e.tones.Exists(a.Tone) {
-		w = append(w, "tone "+a.Tone+" is missing; the classic tone will be used")
+		w = append(w, "tone "+a.Tone+" is missing; his own alarm sound will be used")
 	}
 	for i, r := range a.Rules {
 		if r.Tone != "" && !e.tones.Exists(r.Tone) {
@@ -238,14 +240,9 @@ func (e *Engine) warnings(a Alarm, robots map[string]RobotView) []string {
 	return w
 }
 
-func appendRobotWarnings(w []string, esn string, r RobotView, overrideQuiet bool) []string {
+func appendRobotWarnings(w []string, esn string, r RobotView) []string {
 	if !r.Enrolled || r.ESN == "" {
 		return append(w, "robot "+esn+" is not enrolled on this pod")
-	}
-	if r.Cryo {
-		w = append(w, "robot "+esn+" is in Cryosleep: alarms never override Cryosleep")
-	} else if r.Quiet && !overrideQuiet {
-		w = append(w, "robot "+esn+" is in quiet mode: this alarm will not sound unless you allow it to override quiet mode")
 	}
 	if r.Paused {
 		w = append(w, "robot "+esn+" has alarms paused")

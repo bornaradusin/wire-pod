@@ -15,6 +15,8 @@ const (
 	minScanWait    = 100 * time.Millisecond
 	missedLookback = 24 * time.Hour
 	lateNote       = 90 * time.Second
+	ringRetry      = 2 * time.Second  // a ring that did not play is tried again this soon
+	wokenPause     = 12 * time.Second // silence after his wake word, so he can hear the answer
 	shutdownWait   = 5 * time.Second
 	maxSnoozeLoops = 64
 )
@@ -32,6 +34,7 @@ type Engine struct {
 	lastMissedRev uint64
 	quietMu       sync.Mutex
 	quietRefs     map[string]int
+	backups       map[string]*backupTrack
 	persistMu     sync.Mutex
 	wake          chan struct{}
 	ctx           context.Context
@@ -51,6 +54,9 @@ type session struct {
 	snoozeAt  time.Time
 	quietHeld bool
 	toneWarn  bool
+	dueAt     time.Time // when this ring (or the one after a snooze) was due
+	heard     bool      // wire-pod's own ring has started
+	handed    bool      // he rings his own copy instead
 }
 
 // NewEngine builds an engine. clock may be nil (real time).
@@ -60,7 +66,7 @@ func NewEngine(store *Store, tones *ToneLibrary, prov Provider, clock Clock) *En
 	}
 	return &Engine{
 		store: store, tones: tones, prov: prov, clock: clock,
-		sessions: map[string]*session{}, quietRefs: map[string]int{}, wake: make(chan struct{}, 1),
+		sessions: map[string]*session{}, quietRefs: map[string]int{}, backups: map[string]*backupTrack{}, wake: make(chan struct{}, 1),
 	}
 }
 
@@ -193,6 +199,7 @@ func (e *Engine) scan(now time.Time) {
 	e.mu.Lock()
 	e.lastMissedAt, e.lastMissedRev = now, e.store.ConfigRev()
 	e.mu.Unlock()
+	e.syncRobots(now)
 }
 
 func (e *Engine) missedWindowStart(now time.Time, rev uint64) time.Time {
@@ -317,13 +324,14 @@ func (e *Engine) abortStagedSessions(created []*session) {
 }
 
 func newSession(key string, a Alarm, rule int, esn string, fireAt, now time.Time, test bool, resume *SessionSnap) *session {
-	s := &session{key: key, alarm: a, fireAt: fireAt, sig: make(chan struct{}, 1)}
+	s := &session{key: key, alarm: a, fireAt: fireAt, dueAt: fireAt, sig: make(chan struct{}, 1)}
 	s.snap = SessionSnap{AlarmID: a.ID, Robot: esn, Rule: rule, State: StateRinging,
 		StartedAt: now, WindowStart: now, Test: test}
 	if resume != nil {
 		s.snap = *resume
 		if s.snap.State == StateSnoozed {
 			s.snoozeAt = s.snap.SnoozeUntil
+			s.dueAt = s.snoozeAt
 		}
 	}
 	return s
@@ -432,61 +440,71 @@ func (e *Engine) ringWindow(s *session) (string, bool) {
 	return e.ringLoop(s, start)
 }
 
+// ringLoop rings until someone stops or snoozes it, or the ring window ends. A ring that did not play is
+// tried again after ringRetry.
 func (e *Engine) ringLoop(s *session, start time.Time) (string, bool) {
 	repeat := time.Duration(s.alarm.Ring.RepeatSec) * time.Second
-	limit := time.Duration(s.alarm.Ring.MaxSec) * time.Second
-	maxCycles := s.alarm.Ring.MaxSec/s.alarm.Ring.RepeatSec + 2
-	for c := range maxCycles {
+	end := start.Add(time.Duration(s.alarm.Ring.MaxSec) * time.Second)
+	played, failed := 0, 0
+	for {
 		if stop, snoozed := e.signalState(s); stop != "" || snoozed {
 			return stop, snoozed
 		}
-		if e.clock.Now().Sub(start) >= limit {
+		left := end.Sub(e.clock.Now())
+		if left <= 0 {
 			return "expired", false
 		}
-		if r := e.cycleOutcome(s, c); r != "" {
-			return r, false
+		wait := repeat
+		if e.handedOver(s) {
+			if e.handedDone(s) {
+				return "dismissed", false
+			}
+			wait = handedPoll
+		} else {
+			err := e.ringCycle(s, played, left)
+			if s.snap.Test {
+				if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, ErrTouched) && !errors.Is(err, ErrWoken) {
+					e.event("error", &s.alarm, s.snap.Robot, "test ring failed: "+err.Error())
+				}
+				return "test", false
+			}
+			switch {
+			case err == nil:
+				played, failed = played+1, 0
+			case errors.Is(err, context.Canceled):
+			case errors.Is(err, ErrTouched):
+				sel := Selector{AlarmID: s.snap.AlarmID}
+				if s.alarm.IndependentDismiss {
+					sel.ESN = s.snap.Robot
+				}
+				e.Dismiss(sel)
+				continue
+			case errors.Is(err, ErrWoken):
+				wait = wokenPause
+			default:
+				if failed%15 == 0 {
+					e.event("error", &s.alarm, s.snap.Robot, "ring failed, trying again: "+err.Error())
+				}
+				failed++
+				wait = ringRetry
+			}
 		}
+		wait = min(wait, max(end.Sub(e.clock.Now()), 0))
 		select {
 		case <-e.ctx.Done():
 		case <-s.sig:
-		case <-e.clock.After(repeat):
+		case <-e.clock.After(wait):
 		}
-	}
-	return "expired", false
-}
-
-// cycleOutcome rings once and says whether the session must end ("" = keep going).
-func (e *Engine) cycleOutcome(s *session, cycle int) string {
-	err := e.ringCycle(s, cycle)
-	if s.snap.Test {
-		if err != nil && !errors.Is(err, context.Canceled) {
-			e.event("error", &s.alarm, s.snap.Robot, "test ring failed: "+err.Error())
-		}
-		return "test"
-	}
-	var sup *SuppressedError
-	switch {
-	case err == nil, errors.Is(err, context.Canceled):
-		return ""
-	case errors.As(err, &sup):
-		e.event("suppressed", &s.alarm, s.snap.Robot, sup.Reason)
-		return "suppressed"
-	default:
-		if cycle == 0 || cycle%5 == 0 {
-			e.event("error", &s.alarm, s.snap.Robot, "ring failed: "+err.Error())
-		}
-		return ""
 	}
 }
 
-func (e *Engine) ringCycle(s *session, cycle int) error {
+func (e *Engine) ringCycle(s *session, cycle int, left time.Duration) error {
 	e.mu.Lock() // snapshot the fields Snooze and Dismiss write; buildPlan must not read them unlocked
 	rule, snoozes, robot := s.snap.Rule, s.snap.Snoozes, s.snap.Robot
 	e.mu.Unlock()
 	plan := e.buildPlan(s, cycle, rule, snoozes, robot)
-	if s.alarm.OverrideQuiet && !e.liftQuiet(s) && e.prov.Quiet(robot) {
-		plan.OverrideQuiet = false // the lift failed and the robot is still quiet: let the provider suppress the ring
-	}
+	plan.Started = func() { e.ringStarted(s) }
+	e.liftQuiet(s) // an alarm rings in Quiet mode too; if this fails he still rings, and it is tried again next time
 	ctx, cancel := context.WithCancel(e.ctx)
 	e.mu.Lock()
 	if s.stop != "" || s.snap.State == StateSnoozed {
@@ -497,6 +515,13 @@ func (e *Engine) ringCycle(s *session, cycle int) error {
 	s.cancel = cancel
 	s.snap.Cycles++
 	e.mu.Unlock()
+	go func() { // the ring window ends in the middle of a cycle too
+		select {
+		case <-ctx.Done():
+		case <-e.clock.After(left):
+			cancel()
+		}
+	}()
 	defer func() {
 		cancel()
 		e.mu.Lock()
@@ -504,6 +529,17 @@ func (e *Engine) ringCycle(s *session, cycle int) error {
 		e.mu.Unlock()
 	}()
 	return e.prov.Ring(ctx, plan)
+}
+
+// ringStarted: he has control and is about to make a sound, so his own copy can move on to the next alarm.
+func (e *Engine) ringStarted(s *session) {
+	e.mu.Lock()
+	first := !s.heard && !s.snap.Test
+	s.heard = true
+	e.mu.Unlock()
+	if first {
+		e.Wake()
+	}
 }
 
 func (e *Engine) robotDisplayName(esn string) string {
@@ -535,8 +571,12 @@ func (e *Engine) buildPlan(s *session, cycle, ruleIdx, snoozes int, robot string
 	}
 	vol := effectiveVolume(a, rule, robot, cycle)
 	loc := a.Location(e.DefaultLocation())
-	msg := ExpandMessageForRobot(firstNonEmpty(rule.Message, a.Message), a, s.fireAt, loc, snoozes, e.robotDisplayName(robot))
-	return RingPlan{ESN: robot, PCM: pcm, Volume: vol, Say: msg, OverrideQuiet: a.OverrideQuiet, Test: s.snap.Test}
+	text := firstNonEmpty(rule.Message, a.Message)
+	if text == noMessage {
+		text = ""
+	}
+	msg := ExpandMessageForRobot(text, a, s.fireAt, loc, snoozes, e.robotDisplayName(robot))
+	return RingPlan{ESN: robot, PCM: pcm, OwnSound: toneID == defaultTone || err != nil, Volume: vol, Say: msg, Test: s.snap.Test}
 }
 
 func effectiveVolume(a Alarm, rule Rule, robot string, cycle int) int {
@@ -565,6 +605,7 @@ func firstNonEmpty(vals ...string) string {
 
 // waitSnooze holds a snoozed session until its time, a dismissal, or shutdown. "" means ring again.
 func (e *Engine) waitSnooze(s *session) string {
+	e.restoreVolume(s)
 	e.restoreQuiet(s)
 	e.persist()
 	for range maxSnoozeLoops {
@@ -590,12 +631,20 @@ func (e *Engine) waitSnooze(s *session) string {
 	s.snap.SnoozeUntil = time.Time{}
 	s.snap.State = StateRinging
 	s.snap.WindowStart = e.clock.Now()
+	s.heard, s.handed = false, false
 	e.mu.Unlock()
 	e.persist()
 	return ""
 }
 
+func (e *Engine) restoreVolume(s *session) {
+	if v, ok := e.prov.(VolumeRestorer); ok {
+		v.RestoreVolume(s.snap.Robot)
+	}
+}
+
 func (e *Engine) finish(s *session, reason string) {
+	e.restoreVolume(s)
 	e.restoreQuiet(s)
 	e.mu.Lock()
 	delete(e.sessions, s.key)
@@ -603,14 +652,15 @@ func (e *Engine) finish(s *session, reason string) {
 	e.mu.Unlock()
 	e.persist()
 	switch reason {
-	case "shutdown", "suppressed", "test":
-		// suppressed and test already reported themselves; shutdown keeps the session for resume
+	case "shutdown", "test":
+		// a test already reported itself; shutdown keeps the session for resume
 	default:
 		e.event(reason, &s.alarm, s.snap.Robot, fmt.Sprintf("after %d ring cycles, %d snoozes", cycles, snoozes))
 	}
 	if !s.snap.Test && reason != "shutdown" {
 		e.removeFinishedOneOff(s.alarm)
 	}
+	e.Wake() // his own copy may have to change
 }
 
 func (e *Engine) removeFinishedOneOff(fired Alarm) {

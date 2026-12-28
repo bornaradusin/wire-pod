@@ -15,6 +15,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/alarms"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/sdkapp"
 )
 
 const (
@@ -24,16 +25,24 @@ const (
 	chunkPace     = 25 * time.Millisecond
 	lockWait      = 20 * time.Second
 	playbackSlack = 80 * time.Millisecond
+	ownAlarmClip  = "anim_timer_beep_loop_01" // his own timer alarm, with its sound
 )
 
 // Provider implements alarms.Provider on the pod's enrolled robots.
 type Provider struct {
-	mu    sync.Mutex
-	locks map[string]chan struct{}
+	mu     sync.Mutex
+	locks  map[string]chan struct{}
+	volume *volumeKeeper
 }
 
-// New returns a provider.
-func New() *Provider { return &Provider{locks: map[string]chan struct{}{}} }
+// New returns a provider. A volume left over from an alarm that was cut off by a restart is put back.
+func New() *Provider {
+	p := &Provider{locks: map[string]chan struct{}{}, volume: newVolumeKeeper(volumePath())}
+	for _, esn := range p.volume.pending() {
+		p.RestoreVolume(esn)
+	}
+	return p
+}
 
 // Enrolled lists the serials in the pod's bot info.
 func (p *Provider) Enrolled() []string {
@@ -57,11 +66,35 @@ func (p *Provider) Name(esn string) string {
 	return vars.RobotNameForESN(esn)
 }
 
-// WallyOS Wire-Pod does not expose the household Quiet mode manager. Per-robot
-// alarm pause is available through the engine without changing robot settings.
-func (p *Provider) Quiet(string) bool { return false }
+func (p *Provider) Quiet(esn string) bool { return sdkapp.QuietEnabled(esn) }
 
-func (p *Provider) SetQuiet(string, bool) error { return errors.New("quiet mode is unavailable") }
+func (p *Provider) SetQuiet(esn string, on bool) error { return sdkapp.SetQuietEnabled(esn, on) }
+
+func (p *Provider) DeepSleep(esn string) bool { return sdkapp.DeepSleepOn(esn) }
+
+func (p *Provider) CanBackup(esn string) bool { return sdkapp.CanKeepAlarm(esn) }
+
+func (p *Provider) SetBackup(esn string, b alarms.Backup) error {
+	return sdkapp.KeepAlarm(esn, b.At, b.Volume, b.MaxSec)
+}
+
+func (p *Provider) BackupState(esn string) alarms.BackupState {
+	at, ringing := sdkapp.KeptAlarm(esn)
+	return alarms.BackupState{At: at, Ringing: ringing}
+}
+
+// Prepare connects shortly before an alarm, so the ring itself doesn't have to wait for that.
+func (p *Provider) Prepare(esn string) {
+	robot, err := botconn.Get(esn)
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), grantTimeout)
+	defer cancel()
+	_, _ = robot.Conn.BatteryState(ctx, &vectorpb.BatteryStateRequest{})
+}
+
+func (p *Provider) RestoreVolume(esn string) { go p.volume.restore(esn) }
 
 // lock serialises ring cycles per robot so two alarms never fight for behaviour control.
 func (p *Provider) lock(ctx context.Context, esn string) (func(), error) {
@@ -93,10 +126,10 @@ func (p *Provider) Ring(ctx context.Context, plan alarms.RingPlan) error {
 	if err != nil {
 		return err
 	}
-	return ringOn(ctx, robot, plan)
+	return p.ringOn(ctx, robot, plan)
 }
 
-func ringOn(ctx context.Context, robot *vector.Vector, plan alarms.RingPlan) error {
+func (p *Provider) ringOn(ctx context.Context, robot *vector.Vector, plan alarms.RingPlan) error {
 	ringCtx, stopRing := context.WithCancelCause(ctx)
 	defer stopRing(nil)
 	release, err := acquireControl(ringCtx, func(c context.Context) (bcStream, error) {
@@ -106,24 +139,59 @@ func ringOn(ctx context.Context, robot *vector.Vector, plan alarms.RingPlan) err
 		return fmt.Errorf("could not take control of the robot: %w", err)
 	}
 	defer release()
-	if len(plan.PCM) > 0 {
-		if err = playTone(ringCtx, robot, plan); err != nil {
-			if cause := context.Cause(ringCtx); cause != nil {
-				return cause
-			}
-			return err
-		}
+	if events, err := robot.Conn.EventStream(ringCtx, &vectorpb.EventRequest{ListType: &vectorpb.EventRequest_WhiteList{
+		WhiteList: &vectorpb.FilterList{List: []string{"robot_state", "wake_word"}}}}); err == nil {
+		go watchHim(ringCtx, events, stopRing)
 	}
-	if plan.Say == "" || ringCtx.Err() != nil {
-		return context.Cause(ringCtx)
+	// a ring at the wrong volume is better than none
+	if err = p.volume.ringAt(ringCtx, robot, plan.ESN, int32((plan.Volume+19)/20)); err != nil && ringCtx.Err() == nil {
+		alarms.Logf("%s: could not set the alarm volume: %v", plan.ESN, err)
 	}
-	sctx, cancel := context.WithTimeout(ringCtx, sayTimeout)
-	defer cancel()
-	_, err = robot.Conn.SayText(sctx, &vectorpb.SayTextRequest{Text: plan.Say, UseVectorVoice: true, DurationScalar: 1.0})
+	if plan.Started != nil && ringCtx.Err() == nil {
+		plan.Started()
+	}
+	if plan.OwnSound {
+		err = playOwnSound(ringCtx, robot)
+	} else if len(plan.PCM) > 0 {
+		err = playTone(ringCtx, robot, plan)
+	}
 	if cause := context.Cause(ringCtx); cause != nil {
 		return cause
 	}
-	return err
+	soundErr := err // he can still speak when the sound didn't play
+	if plan.Say != "" {
+		sctx, cancel := context.WithTimeout(ringCtx, sayTimeout)
+		defer cancel()
+		resp, err := robot.Conn.SayText(sctx, &vectorpb.SayTextRequest{Text: plan.Say, UseVectorVoice: true, DurationScalar: 1.0})
+		if cause := context.Cause(ringCtx); cause != nil {
+			return cause
+		}
+		if err == nil {
+			err = refused(resp.GetStatus())
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return soundErr
+}
+
+func refused(st *vectorpb.ResponseStatus) error {
+	if st.GetCode() >= vectorpb.ResponseStatus_FORBIDDEN {
+		return fmt.Errorf("the robot refused: %s", st.GetCode())
+	}
+	return nil
+}
+
+func playOwnSound(ctx context.Context, robot *vector.Vector) error {
+	ctx, cancel := context.WithTimeout(ctx, sayTimeout)
+	defer cancel()
+	resp, err := robot.Conn.PlayAnimation(ctx, &vectorpb.PlayAnimationRequest{
+		Animation: &vectorpb.Animation{Name: ownAlarmClip}, Loops: 1, IgnoreBodyTrack: true})
+	if err != nil {
+		return err
+	}
+	return refused(resp.GetStatus())
 }
 
 const audioFlush = 300 * time.Millisecond

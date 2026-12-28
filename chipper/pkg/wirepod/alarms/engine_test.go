@@ -19,7 +19,7 @@ func TestAlarmFiresOnceAndRepeatsUntilDismissed(t *testing.T) {
 	r.settle(31*time.Second, time.Second) // crosses 06:45
 	waitFor(t, "first ring", func() bool { return r.prov.ringCount() >= 1 })
 	p := r.prov.lastRing()
-	if p.ESN != "00ab0001" || len(p.PCM) == 0 || p.Say != "Wake up. It is 6:45 AM." {
+	if p.ESN != "00ab0001" || !p.OwnSound || p.Say != "Wake up. It is 6:45 AM." {
 		t.Fatalf("unexpected plan: esn=%s pcm=%d say=%q", p.ESN, len(p.PCM), p.Say)
 	}
 	if !r.eng.Active("00ab0001") {
@@ -128,16 +128,15 @@ func TestRingExpiresAfterMaxSec(t *testing.T) {
 func TestPerRuleOverridesToneMessageVolume(t *testing.T) {
 	r := newRig(t, monMorning, "00ab0001")
 	r.start()
-	a := Alarm{Name: "Routine", Enabled: true, Robots: []string{"00ab0001"}, Tone: "bell", Message: "Default {name}", Volume: 50,
-		Rules: []Rule{{Days: []string{"mon"}, Time: "06:45", Tone: "chime", Message: "Monday go {time} {day}", Volume: 90},
+	a := Alarm{Name: "Routine", Enabled: true, Robots: []string{"00ab0001"}, Tone: "none", Message: "Default {name}", Volume: 50,
+		Rules: []Rule{{Days: []string{"mon"}, Time: "06:45", Tone: "wally", Message: "Monday go {time} {day}", Volume: 90},
 			{Days: []string{"sat"}, Time: "09:00"}}}
 	r.add(a)
 	r.settle(31*time.Second, time.Second)
 	waitFor(t, "ring", func() bool { return r.prov.ringCount() >= 1 })
 	p := r.prov.lastRing()
-	chime, _ := r.tones.PCM("chime")
-	if string(p.PCM) != string(chime) || p.Say != "Monday go 6:45 AM Monday" || p.Volume != 90 {
-		t.Fatalf("rule override not applied: say=%q vol=%d samePCM=%v", p.Say, p.Volume, string(p.PCM) == string(chime))
+	if !p.OwnSound || p.Say != "Monday go 6:45 AM Monday" || p.Volume != 90 {
+		t.Fatalf("rule override not applied: say=%q vol=%d own=%v", p.Say, p.Volume, p.OwnSound)
 	}
 }
 
@@ -159,27 +158,13 @@ func TestEscalateRaisesVolume(t *testing.T) {
 	}
 }
 
-func TestSuppressedEndsTheSessionAndSaysWhy(t *testing.T) {
-	r := newRig(t, monMorning, "00ab0001")
-	r.prov.hook = func(ctx context.Context, p RingPlan) error { return &SuppressedError{Reason: "cryosleep"} }
-	r.start()
-	r.add(weekdayAlarm("Work", "06:45", "00ab0001"))
-	r.settle(31*time.Second, time.Second)
-	waitFor(t, "end", func() bool { return countKind(r.store.Events(), "suppressed") == 1 && !r.eng.Active("00ab0001") })
-	if r.prov.ringCount() != 1 {
-		t.Fatalf("a suppressed alarm must not retry, rang %d times", r.prov.ringCount())
-	}
-}
-
 func TestQuietLiftedThenRestoredAndRefcounted(t *testing.T) {
 	r := newRig(t, monMorning, "00ab0001")
 	r.prov.quiet["00ab0001"] = true
 	r.start()
 	a := weekdayAlarm("Work", "06:45", "00ab0001")
-	a.OverrideQuiet = true
 	r.add(a)
 	b := weekdayAlarm("Second", "06:45", "00ab0001")
-	b.OverrideQuiet = true
 	r.add(b)
 	r.settle(31*time.Second, time.Second)
 	waitFor(t, "both ring", func() bool { return len(r.eng.Sessions()) == 2 })
@@ -197,21 +182,6 @@ func TestQuietLiftedThenRestoredAndRefcounted(t *testing.T) {
 	}
 	if m := r.store.QuietLifted(); len(m) != 0 {
 		t.Fatalf("marker left behind: %v", m)
-	}
-}
-
-func TestQuietNotOverriddenByDefault(t *testing.T) {
-	r := newRig(t, monMorning, "00ab0001")
-	r.prov.quiet["00ab0001"] = true
-	r.start()
-	r.add(weekdayAlarm("Work", "06:45", "00ab0001"))
-	r.settle(31*time.Second, time.Second)
-	waitFor(t, "ring attempted", func() bool { return r.prov.ringCount() >= 1 })
-	if !r.prov.Quiet("00ab0001") || len(r.prov.setQuiet) != 0 {
-		t.Fatalf("quiet must be untouched without override: %v", r.prov.setQuiet)
-	}
-	if r.prov.lastRing().OverrideQuiet {
-		t.Fatal("plan must not ask the provider to override quiet")
 	}
 }
 

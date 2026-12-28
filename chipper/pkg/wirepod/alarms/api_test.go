@@ -38,7 +38,7 @@ func TestAPISaveListToggleDelete(t *testing.T) {
 	r.start()
 	code, out := call(t, r, "POST", "save", map[string]any{
 		"name": "Work", "enabled": true, "robots": []string{"00ab0001"},
-		"rules": []map[string]any{{"days": []string{"mon", "tue"}, "time": "06:45", "tone": "chime", "message": "Go go"}},
+		"rules": []map[string]any{{"days": []string{"mon", "tue"}, "time": "06:45", "tone": "wally", "message": "Go go"}},
 	})
 	if code != 200 {
 		t.Fatalf("save: %d %v", code, out)

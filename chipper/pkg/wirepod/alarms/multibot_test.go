@@ -17,11 +17,8 @@ type richProvider struct {
 }
 
 func (p *richProvider) Name(esn string) string { return p.names[esn] }
-func (p *richProvider) Cryo(esn string) bool   { return p.cryo[esn] }
+func (p *richProvider) DeepSleep(esn string) bool   { return p.cryo[esn] }
 func (p *richProvider) Ring(ctx context.Context, plan RingPlan) error {
-	if p.cryo[plan.ESN] {
-		return &SuppressedError{Reason: "the robot is in Cryosleep"}
-	}
 	return p.fakeProvider.Ring(ctx, plan)
 }
 
@@ -135,7 +132,8 @@ func TestPerBotPauseAndAPIMetaAndListFilter(t *testing.T) {
 		Rules: []Rule{{Days: []string{"mon"}, Time: "07:00"}}})
 
 	r.settle(31*time.Second, time.Second)
-	waitFor(t, "cryo suppressed on A4B4", func() bool { return countKind(r.store.Events(), "suppressed") >= 2 })
+	waitFor(t, "a robot in Deep sleep rings", func() bool { return r.prov.ringCount() >= 1 })
+	waitFor(t, "the paused robot is noted", func() bool { return countKind(r.store.Events(), "suppressed") >= 1 })
 	r.prov.mu.Lock()
 	for _, p := range r.prov.rings {
 		if p.ESN == "00ab0001" {

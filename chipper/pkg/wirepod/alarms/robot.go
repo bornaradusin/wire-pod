@@ -27,12 +27,13 @@ func (realClock) After(d time.Duration) <-chan time.Time { return time.After(d) 
 
 // RingPlan is one ring cycle for one robot: an optional tone, then an optional spoken message.
 type RingPlan struct {
-	ESN           string
-	PCM           []byte // 16 kHz mono signed 16-bit little-endian; empty means no tone
-	Volume        int    // 1-100, applied to the tone stream
-	Say           string // spoken at the robot's own volume; empty means no message
-	OverrideQuiet bool
-	Test          bool
+	ESN      string
+	PCM      []byte // 16 kHz mono signed 16-bit little-endian; empty means no uploaded sound
+	OwnSound bool   // play his own alarm animation with its sound
+	Volume   int    // 1-100
+	Say      string // empty means no message
+	Test     bool
+	Started  func() // called once he is under control and the ring begins
 }
 
 // Provider is the robot side of the system.
@@ -41,20 +42,15 @@ type Provider interface {
 	Enrolled() []string
 	// Ring plays one cycle and returns when it has finished or ctx is cancelled. It must release
 	// everything it holds (behaviour control, audio stream) before returning, including on cancel.
-	// It returns *SuppressedError when the cycle was deliberately not played.
+	// It returns ErrTouched or ErrWoken when the robot ended the cycle that way.
 	Ring(ctx context.Context, plan RingPlan) error
 	// Quiet reports whether quiet mode is on for esn; SetQuiet turns it on or off.
 	Quiet(esn string) bool
 	SetQuiet(esn string, on bool) error
 }
 
-// RobotCryo is an optional Provider capability reporting whether Cryosleep mutes a robot.
-type RobotCryo interface{ Cryo(esn string) bool }
-
-// SuppressedError says a ring was deliberately not played (cryosleep, quiet mode).
-type SuppressedError struct{ Reason string }
-
-func (e *SuppressedError) Error() string { return "suppressed: " + e.Reason }
+// DeepSleeper is an optional Provider capability reporting whether a robot is in Deep sleep.
+type DeepSleeper interface{ DeepSleep(esn string) bool }
 
 // ExpandMessage fills {time} {name} {day} {date} {snoozes} in a message template and makes the result
 // safe to speak: unknown tags vanish, control characters and markdown stars are dropped.

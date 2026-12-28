@@ -789,11 +789,6 @@ func startQuietModeFromDisk() {
 	defaultQuietMgr.startFromDisk()
 }
 
-func quietModeConfigured() bool {
-	setting := os.Getenv("WIREPOD_QUIET_MODE")
-	return setting == "1" || strings.EqualFold(setting, "true")
-}
-
 func parseQuietEnableParam(r *http.Request) (has bool, val bool, err error) {
 	raw := strings.TrimSpace(r.URL.Query().Get("enable"))
 	if raw == "" && r.Method == http.MethodPost && r.Body != nil {
@@ -835,10 +830,6 @@ func writeQuietJSON(w http.ResponseWriter, statusCode int, payload any) {
 }
 
 func handleQuietMode(w http.ResponseWriter, r *http.Request) {
-	if !quietModeConfigured() {
-		http.NotFound(w, r)
-		return
-	}
 	if r.Method != http.MethodGet && r.Method != http.MethodPost {
 		writeQuietJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method_not_allowed"})
 		return

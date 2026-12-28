@@ -75,7 +75,7 @@ func TestAcquireControlGrantedThenReleasedOnce(t *testing.T) {
 	if reqs, rels := f.kinds(); reqs != 1 || rels != 0 {
 		t.Fatalf("after grant: %d requests %d releases", reqs, rels)
 	}
-	if p := f.sent[0].GetControlRequest().GetPriority(); p != vectorpb.ControlRequest_DEFAULT {
+	if p := f.sent[0].GetControlRequest().GetPriority(); p != vectorpb.ControlRequest_OVERRIDE_BEHAVIORS {
 		t.Fatalf("priority %v", p)
 	}
 	release()

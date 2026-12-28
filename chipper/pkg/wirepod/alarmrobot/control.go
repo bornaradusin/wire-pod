@@ -24,7 +24,8 @@ const (
 
 type bcOpener func(context.Context) (bcStream, error)
 
-// acquireControl asks for normal behaviour control so reflexes can interrupt an alarm. The stream is
+// acquireControl asks for full behaviour control, like the reminders do, so an alarm also rings when he is
+// asleep, in Quiet mode or low on battery. The wheels never move during a ring. The stream is
 // deliberately NOT tied to ctx: when a ring is dismissed ctx is cancelled, and a stream cancelled with
 // it would reach the robot as a reset instead of an orderly ControlRelease. The returned release sends
 // ControlRelease, closes the send side, waits briefly for the robot to end the stream, then cancels
@@ -37,7 +38,7 @@ func acquireControl(ctx context.Context, open bcOpener, timeout time.Duration, i
 		return nil, err
 	}
 	req := &vectorpb.BehaviorControlRequest{RequestType: &vectorpb.BehaviorControlRequest_ControlRequest{
-		ControlRequest: &vectorpb.ControlRequest{Priority: vectorpb.ControlRequest_DEFAULT}}}
+		ControlRequest: &vectorpb.ControlRequest{Priority: vectorpb.ControlRequest_OVERRIDE_BEHAVIORS}}}
 	if err = stream.Send(req); err != nil {
 		cancel()
 		return nil, err

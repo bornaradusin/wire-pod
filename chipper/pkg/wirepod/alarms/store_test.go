@@ -19,7 +19,7 @@ func TestStoreRoundTripAndAtomicFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(a.ID, "a_") || a.CreatedAt != now || a.Tone != "classic" || a.Snooze.Max != 3 {
+	if !strings.HasPrefix(a.ID, "a_") || a.CreatedAt != now || a.Tone != "wally" || a.Snooze.Max != 3 {
 		t.Fatalf("defaults/ids: %+v", a)
 	}
 	if got := strings.Join(a.Rules[0].Days, ","); got != "mon,fri" {
@@ -140,7 +140,7 @@ func TestNormalizeRejections(t *testing.T) {
 		"bad esn":         func(a *Alarm) { a.Robots = []string{"not-hex!"} },
 		"bad tz":          func(a *Alarm) { a.Timezone = "Mars/Olympus" },
 		"huge volume":     func(a *Alarm) { a.Volume = 150 },
-		"short repeat":    func(a *Alarm) { a.Ring.RepeatSec = 3 },
+		"short repeat":    func(a *Alarm) { a.Ring.RepeatSec = -1 },
 		"long ring":       func(a *Alarm) { a.Ring.MaxSec = 99999 },
 		"control in msg":  func(a *Alarm) { a.Message = "hi\x07" },
 		"long message":    func(a *Alarm) { a.Message = strings.Repeat("x", maxMessageRunes+1) },

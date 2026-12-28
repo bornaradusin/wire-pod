@@ -90,7 +90,6 @@ func (s *quietFixtureStream) Recv() (*vectorpb.BehaviorControlResponse, error) {
 
 func installQuietFixture(t *testing.T, bot *quietFixture) {
 	t.Helper()
-	t.Setenv("WIREPOD_QUIET_MODE", "1")
 	dir := t.TempDir()
 	oldPath, oldDialer, oldManager := quietStatePath, quietDialFn, defaultQuietMgr
 	oldInfo, oldInfoPath := vars.GetBotInfo(), vars.BotInfoPath
@@ -178,7 +177,3 @@ func TestQuietModePreservesUnreadableState(t *testing.T) {
 	}
 }
 
-func TestQuietModeIsOptIn(t *testing.T) {
-	t.Setenv("WIREPOD_QUIET_MODE", "")
-	quietFixtureRequest(t, http.MethodGet, "", http.StatusNotFound)
-}

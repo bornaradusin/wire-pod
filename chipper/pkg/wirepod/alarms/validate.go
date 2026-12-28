@@ -297,6 +297,9 @@ func Normalize(in Alarm) (Alarm, error) {
 	if a.Message, err = cleanText(a.Message, maxMessageRunes, "message"); err != nil {
 		return a, err
 	}
+	if a.Tone == "none" && a.Message == noMessage {
+		a.Message = defaultMessage // otherwise he would ring without a sound
+	}
 	if err = checkPolicies(&a); err != nil {
 		return a, err
 	}
