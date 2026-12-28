@@ -396,7 +396,7 @@ func DoSayText(input string, robot *vector.Vector) error {
 		err := DoSayText_OpenAI(robot, input)
 		return err
 	}
-	kgHoldFor(robot).do(kgHoldTries, func(ctx context.Context) error {
+	return kgHoldFor(robot).do(kgHoldTries, func(ctx context.Context) error {
 		_, err := robot.Conn.SayText(
 			ctx,
 			&vectorpb.SayTextRequest{
@@ -407,7 +407,6 @@ func DoSayText(input string, robot *vector.Vector) error {
 		)
 		return err
 	})
-	return nil
 }
 
 func pcmLength(data []byte) time.Duration {
@@ -852,9 +851,6 @@ func performActions(msgs []openai.ChatCompletionMessage, actions []RobotAction, 
 		case action.Action == ActionPlayAnimationWI:
 			DoPlayAnimationWI(action.Parameter, robot)
 		case action.Action == ActionNewRequest:
-			if followUpListeningEnabled() {
-				continue
-			}
 			go DoNewRequest(robot)
 			return true
 		case action.Action == ActionGetImage:
