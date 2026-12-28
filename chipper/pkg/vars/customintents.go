@@ -66,3 +66,25 @@ func RemoveCustomIntent(number int) error {
 	customIntents = slices.Delete(customIntents, number-1, number)
 	return saveCustomIntentsLocked()
 }
+
+// ReplaceCustomIntents persists an update atomically before exposing it to voice requests.
+func ReplaceCustomIntents(fn func([]CustomIntent) ([]CustomIntent, error)) error {
+	customIntentsMu.Lock()
+	defer customIntentsMu.Unlock()
+	prev := customIntents
+	prevExists := customIntentsExists
+	next, err := fn(slices.Clone(customIntents))
+	if err != nil {
+		return err
+	}
+	customIntents = next
+	if len(next) > 0 {
+		customIntentsExists = true
+	}
+	if err := saveCustomIntentsLocked(); err != nil {
+		customIntents = prev
+		customIntentsExists = prevExists
+		return err
+	}
+	return nil
+}

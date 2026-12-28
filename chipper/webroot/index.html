@@ -17,6 +17,7 @@
     })();
   </script>
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/plugins.css">
 </head>
 <body>
 <div class="app">
@@ -33,6 +34,7 @@
     <a class="nav" href="#robots" data-page="robots">Robots</a>
     <a class="nav" href="#ai" data-page="ai">Voice &amp; AI</a>
     <a class="nav" href="#cmds" data-page="cmds">Custom commands</a>
+    <a class="nav" href="#plugins" data-page="plugins">Plugin Store</a>
     <a class="nav" href="#ha" data-page="ha">Home Assistant</a>
     <a class="nav" href="#log" data-page="log">Log</a>
     <a class="nav" href="#upd" data-page="upd">Updates &amp; look</a>
@@ -43,6 +45,39 @@
   <main>
 
     <!-- Robots -->
+    <section class="page" id="p-plugins">
+      <h1>Plugin Store</h1>
+      <p id="pluginStatus" role="status"></p>
+      <p id="pluginErr" class="plugin-error" role="alert" style="display:none"></p>
+      <div class="card">
+        <h2>Catalog</h2>
+        <label for="pluginCatalogUrl">HTTPS catalog URL</label>
+        <div class="row">
+          <input class="field plugin-url" id="pluginCatalogUrl" type="url" placeholder="https://example.org/catalog.json">
+          <button class="btn" id="pluginSaveBtn" type="button">Save URL</button>
+          <button class="btn" id="pluginResetBtn" type="button">Reset</button>
+          <button class="btn" id="pluginRefreshBtn" type="button">Refresh</button>
+        </div>
+        <p class="hint" id="pluginCachedAt"></p>
+        <div id="pluginUpdatesWrap"><h2>Updates</h2><div id="pluginUpdates"></div></div>
+        <h2>Available</h2>
+        <div id="pluginAvailable"></div>
+      </div>
+      <div class="card">
+        <h2>Installed</h2>
+        <div id="pluginInstalled"></div>
+      </div>
+      <div class="card">
+        <h2>Import a pack</h2>
+        <label for="pluginImportFile">Choose a .wpplugin file</label>
+        <div class="row">
+          <input class="field" id="pluginImportFile" type="file" accept=".wpplugin,application/zip">
+          <label><input id="pluginImportForce" type="checkbox"> Allow an older version</label>
+          <button class="btn primary" id="pluginImportBtn" type="button">Import</button>
+        </div>
+      </div>
+    </section>
+
     <section class="page" id="p-robots">
       <div><h1>Robots</h1><p class="hint">Pick a robot to change its settings, or set up a new one.</p></div>
       <div class="grid" id="robotCards">
@@ -450,6 +485,7 @@
 </div>
 
 <script src="js/app.js"></script>
+<script src="js/plugins.js"></script>
 <script src="js/wallyos.js"></script>
 <script src="js/websetup.js"></script>
 <script src="js/extras.js"></script>

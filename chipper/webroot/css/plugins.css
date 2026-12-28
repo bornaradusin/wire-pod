@@ -1,0 +1,8 @@
+#p-plugins .plugin-url { width: min(460px, 100%); }
+#p-plugins .plugin-card { border-top: 1px solid var(--line); padding: 12px 0; }
+#p-plugins .plugin-head, #p-plugins .plugin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#p-plugins .plugin-actions { margin-top: 8px; }
+#p-plugins .plugin-desc, #p-plugins .plugin-meta, #p-plugins .plugin-intents { margin-top: 5px; overflow-wrap: anywhere; }
+#p-plugins .plugin-meta, #p-plugins .plugin-empty { color: var(--muted); font-size: .88rem; }
+#p-plugins .plugin-badge { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: .8rem; }
+#p-plugins .plugin-error { font-weight: 600; }

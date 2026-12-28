@@ -19,6 +19,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	"github.com/kercre123/wire-pod/chipper/pkg/webguard"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/localization"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/pluginstore"
 	processreqs "github.com/kercre123/wire-pod/chipper/pkg/wirepod/preqs"
 	botsetup "github.com/kercre123/wire-pod/chipper/pkg/wirepod/setup"
 )
@@ -459,11 +460,21 @@ func DisableCachingAndSniffing(next http.Handler) http.Handler {
 	})
 }
 
+func pluginStoreAPI(w http.ResponseWriter, r *http.Request) {
+	svc := pluginstore.Default()
+	if svc == nil {
+		http.NotFound(w, r)
+		return
+	}
+	svc.ServeAPI(w, r, strings.TrimPrefix(r.URL.Path, "/api/plugins/"))
+}
+
 func StartWebServer() {
 	botsetup.RegisterSSHAPI()
 	botsetup.RegisterBLEAPI()
 	botsetup.RegisterWallyOSAPI()
 	http.HandleFunc("/api/", apiHandler)
+	http.HandleFunc("/api/plugins/", pluginStoreAPI)
 	http.HandleFunc("/api-auth/", webguard.AccessAPI)
 	http.HandleFunc("/session-certs/", certHandler)
 	var webRoot http.Handler

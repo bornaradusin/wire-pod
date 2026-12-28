@@ -18,6 +18,7 @@ The free server your Vector talks to. It understands what you say, answers your 
 - **Voice at home:** speech recognition on your own machine, with Vosk or your own Whisper server. [More](https://github.com/bornaradusin/wire-pod/wiki/Features#listening)
 - **AI answers:** he answers questions, describes what he sees and sets reminders. [More](https://github.com/bornaradusin/wire-pod/wiki/Features#ai-answers)
 - **A page for each robot:** settings, camera, driving and WallyOS updates, also on your phone. [More](https://github.com/bornaradusin/wire-pod/wiki/Features#his-page)
+- **[Plugin Store](docs/plugin-store.md):** import and manage packs of spoken custom commands.
 - **Easy robot setup:** pairs a Vector over Bluetooth, installs WallyOS and connects him.
 - **Home Assistant:** messages, announcements, sensors and settings. [More](https://github.com/bornaradusin/WallyOS/wiki/Home-Assistant)
 
