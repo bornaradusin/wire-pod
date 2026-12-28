@@ -81,7 +81,11 @@ type kgControlStream interface {
 }
 
 func BControl(robot *vector.Vector, ctx context.Context, start, stop chan bool) {
+	hold := newKGHold()
+	kgHolds.Store(robot.Cfg.SerialNo, hold)
 	go func() {
+		defer kgHolds.CompareAndDelete(robot.Cfg.SerialNo, hold)
+		defer hold.end()
 		streamCtx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		stream, err := robot.Conn.BehaviorControl(streamCtx)
@@ -89,17 +93,38 @@ func BControl(robot *vector.Vector, ctx context.Context, start, stop chan bool) 
 			logger.Println(err)
 			return
 		}
-		if err := runKGControl(ctx, stream, start, stop, time.Second); err != nil {
-			logger.Println(err)
-		}
+		runKGControl(ctx, stream, start, stop, time.Second, hold)
 	}()
 }
 
-// runKGControl leaves mandatory robot reactions enabled, and asks again after
+// runKGControl keeps control until the caller sends stop. If the connection breaks first, the
+// caller still sends its stop later: it is taken here, so the caller never waits for nobody.
+func runKGControl(ctx context.Context, stream kgControlStream, start, stop chan bool, delay time.Duration, hold *kgHold) error {
+	err := holdKGControl(ctx, stream, start, stop, delay, hold)
+	hold.end()
+	if err != nil && ctx.Err() == nil {
+		logger.Println("KGSim: behavior control ended early: " + err.Error())
+		select {
+		case <-stop:
+		case <-ctx.Done():
+		}
+	}
+	return err
+}
+
+// holdKGControl leaves mandatory robot reactions enabled, and asks again after
 // a control loss while the caller still wants control. All sends are serialized.
-func runKGControl(ctx context.Context, stream kgControlStream, start, stop chan bool, delay time.Duration) error {
+// A release that fails is not an error: the caller's stop has been taken.
+func holdKGControl(ctx context.Context, stream kgControlStream, start, stop chan bool, delay time.Duration, hold *kgHold) error {
 	request := &vectorpb.BehaviorControlRequest{RequestType: &vectorpb.BehaviorControlRequest_ControlRequest{ControlRequest: &vectorpb.ControlRequest{Priority: vectorpb.ControlRequest_DEFAULT}}}
 	release := &vectorpb.BehaviorControlRequest{RequestType: &vectorpb.BehaviorControlRequest_ControlRelease{ControlRelease: &vectorpb.ControlRelease{}}}
+	sendRelease := func() error {
+		logger.Println("KGSim: releasing behavior control")
+		if err := stream.Send(release); err != nil {
+			logger.Println(err)
+		}
+		return nil
+	}
 	if err := stream.Send(request); err != nil {
 		return err
 	}
@@ -131,19 +156,25 @@ func runKGControl(ctx context.Context, stream kgControlStream, start, stop chan 
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-stop:
-			return stream.Send(release)
+			return sendRelease()
 		case err := <-failures:
 			return err
 		case resp := <-responses:
 			if resp == nil {
 				continue
 			}
+			if resp.GetControlGrantedResponse() != nil {
+				hold.granted()
+			}
+			if resp.GetControlLostEvent() != nil {
+				hold.lost()
+			}
 			if resp.GetControlGrantedResponse() != nil && !granted {
 				granted = true
 				select {
 				case start <- true:
 				case <-stop:
-					return stream.Send(release)
+					return sendRelease()
 				case <-ctx.Done():
 					return ctx.Err()
 				}
@@ -155,7 +186,7 @@ func runKGControl(ctx context.Context, stream kgControlStream, start, stop chan 
 			regain = nil
 			select {
 			case <-stop:
-				return stream.Send(release)
+				return sendRelease()
 			case <-ctx.Done():
 				return ctx.Err()
 			default:

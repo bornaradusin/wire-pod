@@ -327,16 +327,19 @@ func DoPlayAnimation(animation string, robot *vector.Vector) error {
 	for _, animThing := range animationMap {
 		if animation == animThing[0] {
 			StartAnim_Queue(robot.Cfg.SerialNo)
-			robot.Conn.PlayAnimation(
-				context.Background(),
-				&vectorpb.PlayAnimationRequest{
-					Animation: &vectorpb.Animation{
-						Name: animThing[1],
+			kgHoldFor(robot).do(1, func(ctx context.Context) error {
+				_, err := robot.Conn.PlayAnimation(
+					ctx,
+					&vectorpb.PlayAnimationRequest{
+						Animation: &vectorpb.Animation{
+							Name: animThing[1],
+						},
+						Loops:           1,
+						IgnoreBodyTrack: true, // AI animations never drive him (he may be on his charger)
 					},
-					Loops:           1,
-					IgnoreBodyTrack: true, // AI animations never drive him (he may be on his charger)
-				},
-			)
+				)
+				return err
+			})
 			StopAnim_Queue(robot.Cfg.SerialNo)
 			return nil
 		}
@@ -350,16 +353,19 @@ func DoPlayAnimationWI(animation string, robot *vector.Vector) error {
 		if animation == animThing[0] {
 			go func() {
 				StartAnim_Queue(robot.Cfg.SerialNo)
-				robot.Conn.PlayAnimation(
-					context.Background(),
-					&vectorpb.PlayAnimationRequest{
-						Animation: &vectorpb.Animation{
-							Name: animThing[1],
+				kgHoldFor(robot).do(1, func(ctx context.Context) error {
+					_, err := robot.Conn.PlayAnimation(
+						ctx,
+						&vectorpb.PlayAnimationRequest{
+							Animation: &vectorpb.Animation{
+								Name: animThing[1],
+							},
+							Loops:           1,
+							IgnoreBodyTrack: true, // AI animations never drive him (he may be on his charger)
 						},
-						Loops:           1,
-						IgnoreBodyTrack: true, // AI animations never drive him (he may be on his charger)
-					},
-				)
+					)
+					return err
+				})
 				StopAnim_Queue(robot.Cfg.SerialNo)
 			}()
 			return nil
@@ -388,14 +394,17 @@ func DoSayText(input string, robot *vector.Vector) error {
 		err := DoSayText_OpenAI(robot, input)
 		return err
 	}
-	robot.Conn.SayText(
-		context.Background(),
-		&vectorpb.SayTextRequest{
-			Text:           input,
-			UseVectorVoice: true,
-			DurationScalar: 0.95,
-		},
-	)
+	kgHoldFor(robot).do(kgHoldTries, func(ctx context.Context) error {
+		_, err := robot.Conn.SayText(
+			ctx,
+			&vectorpb.SayTextRequest{
+				Text:           input,
+				UseVectorVoice: true,
+				DurationScalar: 0.95,
+			},
+		)
+		return err
+	})
 	return nil
 }
 
@@ -443,7 +452,13 @@ func DoSayText_OpenAI(robot *vector.Vector, input string) error {
 		return err
 	}
 	speechBytes, _ := io.ReadAll(resp)
-	vclient, err := robot.Conn.ExternalAudioStreamPlayback(context.Background())
+	return kgHoldFor(robot).do(kgHoldTries, func(ctx context.Context) error {
+		return playSpeech(ctx, robot, speechBytes)
+	})
+}
+
+func playSpeech(ctx context.Context, robot *vector.Vector, speechBytes []byte) error {
+	vclient, err := robot.Conn.ExternalAudioStreamPlayback(ctx)
 	if err != nil {
 		return err
 	}
@@ -464,6 +479,9 @@ func DoSayText_OpenAI(robot *vector.Vector, input string) error {
 	}
 	go func() {
 		for _, chunk := range audioChunks {
+			if ctx.Err() != nil {
+				return
+			}
 			vclient.Send(&vectorpb.ExternalAudioStreamRequest{
 				AudioRequestType: &vectorpb.ExternalAudioStreamRequest_AudioStreamChunk{
 					AudioStreamChunk: &vectorpb.ExternalAudioStreamChunk{
@@ -480,7 +498,11 @@ func DoSayText_OpenAI(robot *vector.Vector, input string) error {
 			},
 		})
 	}()
-	time.Sleep(pcmLength(chunksToDetermineLength) + (time.Millisecond * 50))
+	select {
+	case <-time.After(pcmLength(chunksToDetermineLength) + (time.Millisecond * 50)):
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 	return nil
 }
 

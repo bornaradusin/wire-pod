@@ -41,7 +41,7 @@ func TestKGControlPreservesReflexesAndRegains(t *testing.T) {
 	start := make(chan bool, 1)
 	stop := make(chan bool, 1)
 	done := make(chan error, 1)
-	go func() { done <- runKGControl(ctx, f, start, stop, time.Millisecond) }()
+	go func() { done <- runKGControl(ctx, f, start, stop, time.Millisecond, nil) }()
 	if got := waitSend(t, f.sends).GetControlRequest(); got == nil || got.Priority != vectorpb.ControlRequest_DEFAULT {
 		t.Fatalf("unsafe priority: %v", got)
 	}
@@ -69,7 +69,7 @@ func TestKGControlReleaseBeforeGrant(t *testing.T) {
 	f := &fakeKGStream{make(chan *vectorpb.BehaviorControlResponse, 1), make(chan *vectorpb.BehaviorControlRequest, 2), ctx}
 	stop := make(chan bool, 1)
 	done := make(chan error, 1)
-	go func() { done <- runKGControl(ctx, f, make(chan bool), stop, time.Millisecond) }()
+	go func() { done <- runKGControl(ctx, f, make(chan bool), stop, time.Millisecond, nil) }()
 	waitSend(t, f.sends)
 	stop <- true
 	if waitSend(t, f.sends).GetControlRelease() == nil {

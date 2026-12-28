@@ -441,15 +441,21 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 						TTSLoopStopped <- true
 						break
 					}
-					robot.Conn.PlayAnimation(
-						ctx,
-						&vectorpb.PlayAnimationRequest{
-							Animation: &vectorpb.Animation{
-								Name: TTSLoopAnimation,
+					err := kgHoldFor(robot).do(1, func(ctx context.Context) error {
+						_, err := robot.Conn.PlayAnimation(
+							ctx,
+							&vectorpb.PlayAnimationRequest{
+								Animation: &vectorpb.Animation{
+									Name: TTSLoopAnimation,
+								},
+								Loops: 1,
 							},
-							Loops: 1,
-						},
-					)
+						)
+						return err
+					})
+					if err != nil {
+						time.Sleep(time.Second / 10)
+					}
 				}
 			}()
 		}
