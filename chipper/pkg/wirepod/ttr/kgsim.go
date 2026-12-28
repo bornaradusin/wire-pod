@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -225,8 +226,9 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 		IntentPass(req, "intent_greeting_hello", transcribedText, map[string]string{}, false)
 		time.Sleep(time.Millisecond * 200)
 	}
+	var control *kgHold
 	{
-		BControl(robot, ctx, start, stop)
+		control = BControl(robot, ctx, start, stop)
 		go func() {
 			if !isKG {
 				robot.Conn.PlayAnimation(ctx, &vectorpb.PlayAnimationRequest{
@@ -294,7 +296,8 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 	speakReady := make(chan string)
 	successIntent := make(chan bool)
 
-	aireq := CreateAIReq(transcribedText, esn, false, isKG)
+	turn, previous := startFollowUpTurn(esn, isKG)
+	aireq := followUpAIReq(CreateAIReq(transcribedText, esn, false, isKG), previous)
 
 	stream, err := c.CreateChatCompletionStream(ctx, aireq)
 	if err != nil {
@@ -302,7 +305,7 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 		if strings.Contains(err.Error(), "does not exist") && vars.Config().Knowledge.Provider == "openai" {
 			logger.Println("GPT-4 model cannot be accessed with this API key. You likely need to add more than $5 dollars of funds to your OpenAI account.")
 			logger.LogUI("GPT-4 model cannot be accessed with this API key. You likely need to add more than $5 dollars of funds to your OpenAI account.")
-			aireq := CreateAIReq(transcribedText, esn, true, isKG)
+			aireq = followUpAIReq(CreateAIReq(transcribedText, esn, true, isKG), previous)
 			logger.Println("Falling back to " + aireq.Model)
 			logger.LogUI("Falling back to " + aireq.Model)
 			stream, err = c.CreateChatCompletionStream(ctx, aireq)
@@ -400,9 +403,9 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 		}
 	}
 	time.Sleep(time.Millisecond * 200)
-	interrupted := false
+	var interrupted atomic.Bool
 	go func() {
-		interrupted = InterruptKGSimWhenTouchedOrWaked(robot, stop, stopStop)
+		interrupted.Store(InterruptKGSimWhenTouchedOrWaked(robot, stop, stopStop))
 	}()
 	var TTSLoopAnimation string
 	var TTSGetinAnimation string
@@ -461,6 +464,7 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 		}
 		var disconnect bool
 		var pendingAction string
+		var spokenText string
 		numInResp := 0
 		for {
 			respSlice := fullRespSlice
@@ -475,7 +479,7 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 					break
 				}
 			}
-			if interrupted {
+			if interrupted.Load() {
 				break
 			}
 			logger.Println(respSlice[numInResp])
@@ -488,7 +492,11 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 			// what he has said so far (fullRespText is only the unfinished tail, often empty,
 			// and an empty assistant message makes the AI server reject the photo request)
 			nChat[len(nChat)-1].Content = strings.Join(respSlice[:numInResp+1], " ")
-			disconnect = PerformActions(nChat, acts, robot, stopStop)
+			disconnect = performActions(nChat, acts, robot, stopStop, func(text string) {
+				if turn.serial != "" {
+					spokenText = clipFollowUpText(strings.TrimSpace(spokenText + " " + text))
+				}
+			})
 			if disconnect {
 				break
 			}
@@ -513,12 +521,15 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 		// 	)
 		// 	time.Sleep(time.Millisecond * 3300)
 		// }
-		if !interrupted {
+		if !interrupted.Load() {
+			canFollowUp := turn.serial != "" && control.ownsControl()
 			stopStop <- true
 			stop <- true
 			if pendingAction != "" {
 				time.Sleep(time.Millisecond * 700)
 				DoAppAction(pendingAction, robot)
+			} else if canFollowUp && !disconnect {
+				requestFollowUp(control, robot, turn, transcribedText, spokenText)
 			}
 		}
 	}

@@ -1,13 +1,13 @@
 package wirepod_ttr
 
 import (
-	"regexp"
 	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -253,7 +253,9 @@ func CreatePrompt(origPrompt string, model string, isKG bool) string {
 				prompt += "\n- " + cmd.Command + " (" + cmd.ParamChoices + "): " + cmd.Description
 			}
 		}
-		if isKG && vars.Config().Knowledge.SaveChat {
+		if followUpListeningEnabled() {
+			prompt += "\n\nYou may ask a brief follow-up question when useful. End with the question in plain text. The pod handles listening automatically."
+		} else if isKG && vars.Config().Knowledge.SaveChat {
 			prompt += "\n\nConversation mode is on: if you end with a question, finish with {{newVoiceRequest||now}}, otherwise leave it out."
 		} else {
 			prompt += "\n\nConversation mode is off: don't ask questions or use newVoiceRequest."
@@ -825,6 +827,10 @@ func DoNewRequest(robot *vector.Vector) {
 }
 
 func PerformActions(msgs []openai.ChatCompletionMessage, actions []RobotAction, robot *vector.Vector, stopStop chan bool) bool {
+	return performActions(msgs, actions, robot, stopStop, nil)
+}
+
+func performActions(msgs []openai.ChatCompletionMessage, actions []RobotAction, robot *vector.Vector, stopStop chan bool, spoken func(string)) bool {
 	// assuming we have behavior control already
 	stopPerforming := false
 	go func() {
@@ -838,12 +844,17 @@ func PerformActions(msgs []openai.ChatCompletionMessage, actions []RobotAction, 
 		}
 		switch {
 		case action.Action == ActionSayText:
-			DoSayText(action.Parameter, robot)
+			if err := DoSayText(action.Parameter, robot); err == nil && spoken != nil {
+				spoken(action.Parameter)
+			}
 		case action.Action == ActionPlayAnimation:
 			DoPlayAnimation(action.Parameter, robot)
 		case action.Action == ActionPlayAnimationWI:
 			DoPlayAnimationWI(action.Parameter, robot)
 		case action.Action == ActionNewRequest:
+			if followUpListeningEnabled() {
+				continue
+			}
 			go DoNewRequest(robot)
 			return true
 		case action.Action == ActionGetImage:
