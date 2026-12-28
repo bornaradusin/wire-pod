@@ -1,8 +1,5 @@
 package alarms
 
-// Regression tests for the defects the 2026-12-07 polyad confirmed. Each test names the finding it
-// pins (C-numbers are the synthesis's) and fails with the defect present (see mutate_alarms.py).
-
 import (
 	"context"
 	"fmt"
@@ -234,7 +231,7 @@ func TestC10WorstCaseDataReloadsAndOversizeIsRefused(t *testing.T) {
 	amp := strings.Repeat("&", maxMessageRunes)
 	for i := range maxAlarms {
 		// Name and every label are full of "&" as well: with HTML escaping on, each becomes six bytes,
-		// and this is the load that took the file past the loader's limit (the polyad measured 4.27 MB).
+		// and this is the load that took the file past the loader's limit.
 		a := Alarm{Name: fmt.Sprintf("A%02d", i) + strings.Repeat("&", maxNameRunes-3), Enabled: true, Message: amp}
 		for j := range maxRulesPerAlarm {
 			a.Rules = append(a.Rules, Rule{Days: weekOrder, Time: fmt.Sprintf("%02d:%02d", j%24, j), Message: amp,

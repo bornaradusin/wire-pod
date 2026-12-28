@@ -1,9 +1,7 @@
 package alarms
 
-// Voice regression corpus: 252 utterances written by an independent reviewer (polyad voice lens,
-// 2026-12-07) from what a household speaker means, before running anything, not from the parser. Each
-// row is expected to resolve exactly as stated. The old parser got 54 of the 252 wrong (38 idle, 16
-// ringing); this test fails on any mismatch.
+// Each voice fixture must resolve to the specified command both during
+// an active alarm and when no alarm is ringing.
 
 import (
 	"fmt"

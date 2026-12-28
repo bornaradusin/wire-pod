@@ -1,9 +1,7 @@
 package alarmrobot
 
-// Real gRPC (in process): what the robot actually receives when an alarm is dismissed mid-tone or
-// mid-message. The vendored SDK's wire types are used on both ends; only the robot is simulated.
-// Origin: the 2026-12-07 polyad robot lens (finding R1 / C6), which showed a dismiss sent the robot a
-// stream reset instead of ExternalAudioStreamCancel and ControlRelease.
+// These tests exercise the SDK wire protocol against a simulated robot.
+// A mid-alarm dismissal must send ExternalAudioStreamCancel and release control.
 
 import (
 	"context"
@@ -119,7 +117,7 @@ func waitSeen(t *testing.T, what string, cond func() bool) {
 }
 
 func TestDismissMidToneSendsCancelThenRelease(t *testing.T) {
-	for run := range 5 { // the polyad saw this race on some paths; five clean runs, not one
+	for run := range 5 { // Repeat to exercise the timing-sensitive dismissal path.
 		rs, robot := serveRobot(t)
 		ctx, cancel := context.WithCancel(context.Background())
 		go func() {
