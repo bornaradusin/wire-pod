@@ -220,6 +220,14 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 	if err != nil {
 		return "", err
 	}
+	if spoken := voicePipelineReply(req, esn, transcribedText); spoken != "" {
+		if !isKG {
+			if _, err := IntentPass(req, "intent_system_noaudio", "", nil, false); err != nil {
+				return "", err
+			}
+		}
+		return spoken, speakVoicePipelineReply(robot, spoken)
+	}
 	// every question shows the knowledge "searching" face while the answer is on its way; his
 	// normal face (and the AI's emotions) come back when he starts speaking
 	if !isKG {
