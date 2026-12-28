@@ -109,7 +109,6 @@ func TestNeedleAsksNothingWhenOffOrGivenNothing(t *testing.T) {
 	if len(seen) != 0 {
 		t.Fatalf("the sidecar was asked: %v", seen)
 	}
-	t.Setenv("NEEDLE_URL", "")
 	if needleStage(nil, "dance", "00ab0001") {
 		t.Fatalf("stage ran with no URL set")
 	}
@@ -212,10 +211,10 @@ func TestNeedleEveryCommandIsWellFormedAndPointsAtAKnownIntentName(t *testing.T)
 }
 
 func TestNeedleMinConfidenceSetting(t *testing.T) {
-	for value, want := range map[string]float64{"": 0.7, "0.9": 0.9, "0": 0, "1.5": 0.7, "-1": 0.7, "high": 0.7, "NaN": 0.7} {
-		t.Setenv("NEEDLE_MIN_CONFIDENCE", value)
+	for value, want := range map[float64]float64{0: 0.7, 0.9: 0.9, 1.5: 0.7, -1: 0.7} {
+		setTests(t, func(f *vars.TestFeatures) { f.Guesser.MinConfidence = value })
 		if got := needleMinConfidence(); got != want {
-			t.Fatalf("%q: got %v want %v", value, got, want)
+			t.Fatalf("%v: got %v want %v", value, got, want)
 		}
 	}
 }
@@ -279,8 +278,7 @@ func TestIntentClassifierRunsAfterStockMatchingAndSkipsGameMode(t *testing.T) {
 		_, _ = io.WriteString(w, `{"function_calls":[{"name":"go_to_sleep","arguments":{}}],"confidence":0.93}`)
 	}))
 	defer sidecar.Close()
-	t.Setenv("NEEDLE_URL", sidecar.URL)
-	t.Setenv("NEEDLE_MIN_CONFIDENCE", "0.7")
+	setTests(t, func(f *vars.TestFeatures) { f.Guesser.Enable, f.Guesser.URL = true, sidecar.URL })
 	language := vars.Config().STT.Language
 	vars.UpdateConfig(func(c *vars.APIConfig) { c.STT.Language = "en-US" })
 	t.Cleanup(func() { vars.UpdateConfig(func(c *vars.APIConfig) { c.STT.Language = language }) })

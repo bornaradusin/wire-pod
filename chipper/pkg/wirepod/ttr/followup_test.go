@@ -9,6 +9,7 @@ import (
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
 	"github.com/sashabaranov/go-openai"
 	"google.golang.org/grpc"
+	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 )
 
 func TestFollowUpContextExpiresAndCapsConsecutiveRequests(t *testing.T) {
@@ -67,7 +68,7 @@ func (c *followUpIntentClient) AppIntent(_ context.Context, req *vectorpb.AppInt
 
 func TestFollowUpTriggersNativeKnowledgeRequestAfterRelease(t *testing.T) {
 	const esn = "00ab0001"
-	t.Setenv("WIREPOD_FOLLOWUP_LISTEN", "1")
+	setTests(t, func(f *vars.TestFeatures) { f.FollowUp = true })
 	turn, _ := startFollowUpTurn(esn, false)
 	defer followUpReplies.forget(turn)
 	client := &followUpIntentClient{}

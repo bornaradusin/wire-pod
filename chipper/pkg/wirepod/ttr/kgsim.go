@@ -557,7 +557,7 @@ func KGSim(esn string, textToSay string) error {
 	controlRequest := &vectorpb.BehaviorControlRequest{
 		RequestType: &vectorpb.BehaviorControlRequest_ControlRequest{
 			ControlRequest: &vectorpb.ControlRequest{
-				Priority: vectorpb.ControlRequest_DEFAULT,
+				Priority: vectorpb.ControlRequest_OVERRIDE_BEHAVIORS,
 			},
 		},
 	}

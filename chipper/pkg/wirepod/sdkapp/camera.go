@@ -8,7 +8,6 @@ import (
 	"image"
 	"image/jpeg"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
@@ -21,8 +20,6 @@ const (
 	cameraMaxViewers     = 16
 )
 
-var errCameraAsleep = errors.New("robot is asleep")
-
 type camFeed struct {
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -30,7 +27,7 @@ type camFeed struct {
 	subs   map[chan []byte]bool
 }
 
-func (r *Robot) subscribeCam(request context.Context, force bool) (<-chan []byte, func(), error) {
+func (r *Robot) subscribeCam(request context.Context) (<-chan []byte, func(), error) {
 	for {
 		r.camMu.Lock()
 		if err := request.Err(); err != nil {
@@ -58,7 +55,7 @@ func (r *Robot) subscribeCam(request context.Context, force bool) (<-chan []byte
 			return nil, nil, errors.New("camera viewer limit reached")
 		}
 		ch := make(chan []byte, 1)
-		f.subs[ch] = force
+		f.subs[ch] = true
 		r.camMu.Unlock()
 		return ch, func() {
 			r.camMu.Lock()
@@ -71,70 +68,6 @@ func (r *Robot) subscribeCam(request context.Context, force bool) (<-chan []byte
 				f.cancel()
 			}
 		}, nil
-	}
-}
-
-func (r *Robot) cameraStateStream(ctx context.Context, clientID string) (vectorpb.ExternalInterface_EventStreamClient, error) {
-	return r.Vector.Conn.EventStream(ctx, &vectorpb.EventRequest{
-		ListType:     &vectorpb.EventRequest_WhiteList{WhiteList: &vectorpb.FilterList{List: []string{"robot_state"}}},
-		ConnectionId: clientID,
-	})
-}
-
-func (r *Robot) cameraAwake(ctx context.Context) error {
-	sampleCtx, cancel := context.WithTimeout(ctx, cameraQueryTimeout)
-	defer cancel()
-	events, err := r.cameraStateStream(sampleCtx, "wirepod-camera-check")
-	if err != nil {
-		return err
-	}
-	for sampleCtx.Err() == nil {
-		resp, err := events.Recv()
-		if err != nil {
-			return err
-		}
-		if state := resp.GetEvent().GetRobotState(); state != nil {
-			if cameraAsleep(state) {
-				return errCameraAsleep
-			}
-			return nil
-		}
-	}
-	return sampleCtx.Err()
-}
-
-func cameraAsleep(state *vectorpb.RobotState) bool {
-	return state.GetStatus()&uint32(vectorpb.RobotStatus_ROBOT_STATUS_CALM_POWER_MODE) != 0
-}
-
-func (r *Robot) watchCameraSleep(f *camFeed) {
-	events, err := r.cameraStateStream(f.ctx, "wirepod-camera-watch")
-	if err != nil {
-		return
-	}
-	for f.ctx.Err() == nil {
-		resp, err := events.Recv()
-		if err != nil {
-			return
-		}
-		if !cameraAsleep(resp.GetEvent().GetRobotState()) {
-			continue
-		}
-		r.camMu.Lock()
-		for ch, forced := range f.subs {
-			if !forced {
-				select {
-				case <-ch:
-				default:
-				}
-				delete(f.subs, ch)
-				close(ch)
-			}
-		}
-		if len(f.subs) == 0 {
-			f.cancel()
-		}
-		r.camMu.Unlock()
 	}
 }
 
@@ -177,7 +110,6 @@ func (r *Robot) runCamFeed(f *camFeed) {
 		close(f.done)
 		r.camMu.Unlock()
 	}()
-	go r.watchCameraSleep(f)
 	for attempt := 0; attempt < 2 && f.ctx.Err() == nil; attempt++ {
 		if r.startCameraStreaming(f.ctx, attempt > 0) {
 			owned = true
@@ -270,13 +202,7 @@ func camStreamHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
-	force := strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("force")), "true")
-	if !force && errors.Is(robot.cameraAwake(r.Context()), errCameraAsleep) {
-		http.Error(w, errCameraAsleep.Error(), http.StatusConflict)
-		return
-	}
-
-	frames, unsubscribe, err := robot.subscribeCam(r.Context(), force)
+	frames, unsubscribe, err := robot.subscribeCam(r.Context())
 	if err != nil {
 		if r.Context().Err() == nil {
 			http.Error(w, err.Error(), http.StatusServiceUnavailable)

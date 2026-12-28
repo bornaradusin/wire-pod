@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
+	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 )
 
@@ -41,8 +42,6 @@ const (
 	sdkCliffClearTurnDeg  = 45.0
 	sdkCliffClearBackMm   = 30.0
 	sdkWatchMaxSteps      = 2000
-	sdkActionTagFirst     = int32(vectorpb.ActionTagConstants_FIRST_SDK_TAG)
-	sdkActionTagLast      = int32(vectorpb.ActionTagConstants_LAST_SDK_TAG)
 )
 
 var sdkStatePollInterval = 30 * time.Millisecond
@@ -182,25 +181,12 @@ func (c liveSDKMotionClient) StopAllMotors(ctx context.Context) error {
 }
 
 var (
-	sdkActionTagMu  sync.Mutex
-	sdkActionTagSeq = sdkActionTagFirst - 1
 	wheelGenMu      sync.Mutex
 	sdkWheelLocks   sync.Map
 	wheelGenMap     = map[string]uint64{}
 	sdkCliffLockMu  sync.Mutex
 	sdkCliffLockMap = map[string]string{}
 )
-
-func nextSDKActionTag() int32 {
-	sdkActionTagMu.Lock()
-	defer sdkActionTagMu.Unlock()
-	if sdkActionTagSeq < sdkActionTagFirst || sdkActionTagSeq >= sdkActionTagLast {
-		sdkActionTagSeq = sdkActionTagFirst
-	} else {
-		sdkActionTagSeq++
-	}
-	return sdkActionTagSeq
-}
 
 func sdkLockKey(esn string) string {
 	k := strings.TrimSpace(strings.ToLower(esn))
@@ -246,8 +232,8 @@ func sdkHazardOf(st *vectorpb.RobotState) string {
 func bumpWheelGen(esn string) uint64 {
 	wheelGenMu.Lock()
 	defer wheelGenMu.Unlock()
-	wheelGenMap[esn]++
-	return wheelGenMap[esn]
+	wheelGenMap[sdkLockKey(esn)]++
+	return wheelGenMap[sdkLockKey(esn)]
 }
 
 func lockSDKWheelCommand(esn string) func() {
@@ -260,7 +246,7 @@ func lockSDKWheelCommand(esn string) func() {
 func currentWheelGen(esn string) uint64 {
 	wheelGenMu.Lock()
 	defer wheelGenMu.Unlock()
-	return wheelGenMap[esn]
+	return wheelGenMap[sdkLockKey(esn)]
 }
 
 func clampSDKFloat(v, lo, hi float64) float64 {
@@ -367,12 +353,35 @@ func watchSDKStateHazard(ctx context.Context, client SDKMotionClient, fromCliff 
 	return watchSDKWithNext(ctx, pollNext, fromCliff, stopGenFn)
 }
 
+// nextFresh is next with a limit, so a state stream that goes quiet counts as lost.
+func nextFresh(ctx context.Context, next func() (*vectorpb.RobotState, error)) (*vectorpb.RobotState, error) {
+	type result struct {
+		st  *vectorpb.RobotState
+		err error
+	}
+	got := make(chan result, 1)
+	go func() {
+		st, err := next()
+		got <- result{st, err}
+	}()
+	timer := time.NewTimer(sdkStateSampleTimeout)
+	defer timer.Stop()
+	select {
+	case r := <-got:
+		return r.st, r.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-timer.C:
+		return nil, fmt.Errorf("robot_state is late")
+	}
+}
+
 func watchSDKWithNext(ctx context.Context, next func() (*vectorpb.RobotState, error), fromCliff bool, stopGenFn func() bool) string {
 	for i := 0; i < sdkWatchMaxSteps; i++ {
 		if ctx.Err() != nil || (stopGenFn != nil && stopGenFn()) {
 			return ""
 		}
-		st, err := next()
+		st, err := nextFresh(ctx, next)
 		if err != nil || st == nil {
 			if ctx.Err() != nil || (stopGenFn != nil && stopGenFn()) {
 				return ""
@@ -429,6 +438,9 @@ func monitorMoveWheels(expectedGen uint64, esn string, d time.Duration, fromClif
 }
 
 func runGuardedMotion(ctx context.Context, esn string, fromCliff bool, client SDKMotionClient, call func(context.Context) error) (string, error) {
+	unlock := lockSDKWheelCommand(esn)
+	gen := bumpWheelGen(esn) // timed wheel moves from before must not stop this one
+	unlock()
 	wctx, cancelWatch := context.WithCancel(context.Background())
 	mctx, cancelMove := context.WithCancel(ctx)
 	defer cancelWatch()
@@ -450,7 +462,7 @@ func runGuardedMotion(ctx context.Context, esn string, fromCliff bool, client SD
 		}
 		return h, fmt.Errorf("%s", h)
 	}
-	if err != nil {
+	if err != nil && currentWheelGen(esn) == gen {
 		stopSDKMotorsSafe(client)
 	}
 	return "", err
@@ -576,7 +588,7 @@ func handleDriveStraightWithClient(w http.ResponseWriter, r *http.Request, ctx c
 	defer cancel()
 	_, err = runGuardedMotion(dctx, esn, fromCliff, client, func(mctx context.Context) error {
 		return client.DriveStraight(mctx, &vectorpb.DriveStraightRequest{
-			SpeedMmps: float32(speed), DistMm: float32(safeDist), ShouldPlayAnimation: false, IdTag: nextSDKActionTag(),
+			SpeedMmps: float32(speed), DistMm: float32(safeDist), ShouldPlayAnimation: false, IdTag: botconn.NextActionTag(),
 		})
 	})
 	if err != nil {
@@ -624,7 +636,7 @@ func handleTurnInPlaceWithClient(w http.ResponseWriter, r *http.Request, ctx con
 	_, err = runGuardedMotion(tctx, esn, false, client, func(mctx context.Context) error {
 		return client.TurnInPlace(mctx, &vectorpb.TurnInPlaceRequest{
 			AngleRad: float32(ang * math.Pi / 180.0), SpeedRadPerSec: float32(spd * math.Pi / 180.0),
-			AccelRadPerSec2: 10.0, TolRad: 0.035, IdTag: nextSDKActionTag(),
+			AccelRadPerSec2: 10.0, TolRad: 0.035, IdTag: botconn.NextActionTag(),
 		})
 	})
 	if err != nil {
@@ -667,7 +679,7 @@ func handleSetHeadAngleWithClient(w http.ResponseWriter, r *http.Request, ctx co
 		MaxSpeedRadPerSec: 10.0,
 		AccelRadPerSec2:   10.0,
 		DurationSec:       0.5,
-		IdTag:             nextSDKActionTag(),
+		IdTag:             botconn.NextActionTag(),
 	}); err != nil {
 		fmt.Fprint(w, "error: "+err.Error())
 		return
@@ -703,7 +715,7 @@ func handleSetLiftHeightWithClient(w http.ResponseWriter, r *http.Request, ctx c
 		MaxSpeedRadPerSec: 10.0,
 		AccelRadPerSec2:   10.0,
 		DurationSec:       0.5,
-		IdTag:             nextSDKActionTag(),
+		IdTag:             botconn.NextActionTag(),
 	}); err != nil {
 		fmt.Fprint(w, "error: "+err.Error())
 		return

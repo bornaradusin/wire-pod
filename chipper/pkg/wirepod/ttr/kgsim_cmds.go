@@ -410,7 +410,7 @@ func DoSayText(input string, robot *vector.Vector) error {
 		err := DoSayText_OpenAI(robot, input)
 		return err
 	}
-	kgHoldFor(robot).do(kgHoldTries, func(ctx context.Context) error {
+	return kgHoldFor(robot).do(kgHoldTries, func(ctx context.Context) error {
 		_, err := robot.Conn.SayText(
 			ctx,
 			&vectorpb.SayTextRequest{
@@ -421,7 +421,6 @@ func DoSayText(input string, robot *vector.Vector) error {
 		)
 		return err
 	})
-	return nil
 }
 
 func pcmLength(data []byte) time.Duration {
@@ -874,7 +873,7 @@ func performActions(msgs []openai.ChatCompletionMessage, actions []RobotAction, 
 				continue
 			}
 			hold := kgHoldFor(robot)
-			if hold == nil {
+			if hold == nil || robotActivityBlocked(robot.Cfg.SerialNo) {
 				continue
 			}
 			err := hold.do(1, func(ctx context.Context) error {

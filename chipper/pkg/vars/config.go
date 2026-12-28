@@ -54,6 +54,8 @@ type APIConfig struct {
 	Wally struct {
 		EndPause float64 `json:"end_pause"`
 	} `json:"wally"`
+	// the Test features tab
+	Tests TestFeatures `json:"tests"`
 	// access key for Home Assistant and other API clients (see webguard/accesskey.go)
 	Access           AccessConfig `json:"access"`
 	HasReadFromEnv   bool         `json:"hasreadfromenv"`

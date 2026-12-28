@@ -144,7 +144,7 @@ func TestAPISettingsPauseDismissesAndValidates(t *testing.T) {
 	waitFor(t, "ring stopped by pause", func() bool { return !r.eng.Active("00ab0001") })
 }
 
-func TestAPIWarnsAboutQuietModeAndMissingRobot(t *testing.T) {
+func TestAPIWarnsAboutAMissingRobotButNotQuietMode(t *testing.T) {
 	r := newRig(t, monMorning, "00ab0001")
 	r.prov.quiet["00ab0001"] = true
 	r.start()
@@ -155,7 +155,7 @@ func TestAPIWarnsAboutQuietModeAndMissingRobot(t *testing.T) {
 	for _, w := range warns {
 		joined += w.(string) + "|"
 	}
-	if !strings.Contains(joined, "quiet mode") || !strings.Contains(joined, "00ab0003 is not enrolled") {
+	if strings.Contains(joined, "quiet") || !strings.Contains(joined, "00ab0003 is not enrolled") {
 		t.Fatalf("warnings: %v", warns)
 	}
 }

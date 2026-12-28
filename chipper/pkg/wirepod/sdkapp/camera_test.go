@@ -89,7 +89,7 @@ func TestCameraRecoversAndReleasesOnlyItsOwnStreaming(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
 			robot := &Robot{Ctx: ctx, Vector: &vector.Vector{Conn: client}}
-			frames, unsubscribe, err := robot.subscribeCam(ctx, false)
+			frames, unsubscribe, err := robot.subscribeCam(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}

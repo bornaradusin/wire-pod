@@ -289,7 +289,7 @@ func remTick(now time.Time) {
 		if r.At.Sub(now) < 2*time.Hour { // due soon: have his clip list ready
 			refreshTriggerList(r.ESN)
 		}
-		if r.At.After(now) || remBusy[r.ESN] {
+		if r.At.After(now) || remBusy[r.ESN] || robotActivityBlocked(r.ESN) { // in Quiet mode or Deep sleep it waits
 			continue
 		}
 		if t, ok := remNextTry[r.ID]; ok && t.After(now) {
@@ -384,7 +384,7 @@ func speakReminders(esn string, items []Reminder, repeat bool) (sawSomeone bool,
 	}
 	if err := ctrl.Send(&vectorpb.BehaviorControlRequest{
 		RequestType: &vectorpb.BehaviorControlRequest_ControlRequest{
-			ControlRequest: &vectorpb.ControlRequest{Priority: vectorpb.ControlRequest_DEFAULT},
+			ControlRequest: &vectorpb.ControlRequest{Priority: vectorpb.ControlRequest_OVERRIDE_BEHAVIORS},
 		},
 	}); err != nil {
 		return false, err

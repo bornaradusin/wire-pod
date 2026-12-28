@@ -114,6 +114,7 @@ func BeginWirepodSpecific(sttInitFunc func() error, sttHandlerFunc interface{}, 
 
 	// begin wirepod stuff
 	vars.Init()
+	ttr.SetRobotActivityGate(sdkWeb.RobotResting)
 	startAlarms()
 	go ttr.StartReminders()
 	var err error

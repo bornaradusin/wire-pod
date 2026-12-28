@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
+	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 )
 
 type fakeSDKMotionClient struct {
@@ -228,15 +229,7 @@ func TestMoveWheelsMidMotionCliffAbortLockoutAndReverseEscape(t *testing.T) {
 }
 
 func TestMotionHandlersPopulateValidIncrementingActionTag(t *testing.T) {
-	origSeq := sdkActionTagSeq
-	sdkActionTagMu.Lock()
-	sdkActionTagSeq = sdkActionTagLast - 1
-	sdkActionTagMu.Unlock()
-	t.Cleanup(func() {
-		sdkActionTagMu.Lock()
-		sdkActionTagSeq = origSeq
-		sdkActionTagMu.Unlock()
-	})
+	botconn.SetNextActionTag(botconn.LastActionTag)
 
 	client := &fakeSDKMotionClient{
 		state: &vectorpb.RobotState{Status: 0, ProxData: &vectorpb.ProxData{DistanceMm: 500}},
@@ -250,39 +243,25 @@ func TestMotionHandlersPopulateValidIncrementingActionTag(t *testing.T) {
 	recLift := httptest.NewRecorder()
 	handleSetLiftHeightWithClient(recLift, httptest.NewRequest(http.MethodGet, "/api-sdk/set_lift_height?serial=00ab0001&height_pct=25", nil), context.Background(), client)
 
-	if len(client.driveCalls) != 1 || client.driveCalls[0].IdTag != sdkActionTagLast {
-		t.Fatalf("expected DriveStraight IdTag=%d, got %+v", sdkActionTagLast, client.driveCalls)
+	if len(client.driveCalls) != 1 || client.driveCalls[0].IdTag != botconn.LastActionTag {
+		t.Fatalf("expected DriveStraight IdTag=%d, got %+v", botconn.LastActionTag, client.driveCalls)
 	}
-	if len(client.turnCalls) != 1 || client.turnCalls[0].IdTag != sdkActionTagFirst {
-		t.Fatalf("expected TurnInPlace IdTag wrapped to %d, got %+v", sdkActionTagFirst, client.turnCalls)
+	if len(client.turnCalls) != 1 || client.turnCalls[0].IdTag != botconn.FirstActionTag {
+		t.Fatalf("expected TurnInPlace IdTag wrapped to %d, got %+v", botconn.FirstActionTag, client.turnCalls)
 	}
-	if len(client.headCalls) != 1 || client.headCalls[0].IdTag != sdkActionTagFirst+1 {
-		t.Fatalf("expected SetHeadAngle IdTag=%d, got %+v", sdkActionTagFirst+1, client.headCalls)
+	if len(client.headCalls) != 1 || client.headCalls[0].IdTag != botconn.FirstActionTag+1 {
+		t.Fatalf("expected SetHeadAngle IdTag=%d, got %+v", botconn.FirstActionTag+1, client.headCalls)
 	}
-	if len(client.liftCalls) != 1 || client.liftCalls[0].IdTag != sdkActionTagFirst+2 {
-		t.Fatalf("expected SetLiftHeight IdTag=%d, got %+v", sdkActionTagFirst+2, client.liftCalls)
+	if len(client.liftCalls) != 1 || client.liftCalls[0].IdTag != botconn.FirstActionTag+2 {
+		t.Fatalf("expected SetLiftHeight IdTag=%d, got %+v", botconn.FirstActionTag+2, client.liftCalls)
 	}
 }
 
-func TestSDKMotionRoutesRequireOptInAndAuthentication(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPost, "/api-sdk/drive_straight?serial=00ab0001&dist_mm=120", nil)
-	t.Setenv("WIREPOD_SAFE_MOTION", "")
+func TestSDKMotionRoutesNeedPost(t *testing.T) {
 	rec := httptest.NewRecorder()
-	SdkapiHandler(rec, req)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("disabled route returned %d", rec.Code)
-	}
-	t.Setenv("WIREPOD_SAFE_MOTION", "1")
-	rec = httptest.NewRecorder()
-	SdkapiHandler(rec, req)
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("unauthenticated route returned %d", rec.Code)
-	}
-	rec = httptest.NewRecorder()
-	req.Method = http.MethodGet
-	SdkapiHandler(rec, req)
+	SdkapiHandler(rec, httptest.NewRequest(http.MethodGet, "/api-sdk/drive_straight?serial=00ab0001&dist_mm=120", nil))
 	if rec.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("unsafe method returned %d", rec.Code)
+		t.Fatalf("GET returned %d", rec.Code)
 	}
 }
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -12,7 +11,9 @@ import (
 
 	"github.com/fforchino/vector-go-sdk/pkg/vector"
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
+	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
+	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 )
 
 const (
@@ -156,21 +157,25 @@ func llmMotionResponse(status *vectorpb.ResponseStatus, result *vectorpb.ActionR
 }
 
 func (b sdkMotionBackend) DriveStraight(ctx context.Context, req *vectorpb.DriveStraightRequest) error {
+	req.IdTag = botconn.NextActionTag()
 	resp, err := b.robot.Conn.DriveStraight(ctx, req)
 	return llmMotionResponse(resp.GetStatus(), resp.GetResult(), err)
 }
 
 func (b sdkMotionBackend) TurnInPlace(ctx context.Context, req *vectorpb.TurnInPlaceRequest) error {
+	req.IdTag = botconn.NextActionTag()
 	resp, err := b.robot.Conn.TurnInPlace(ctx, req)
 	return llmMotionResponse(resp.GetStatus(), resp.GetResult(), err)
 }
 
 func (b sdkMotionBackend) SetHeadAngle(ctx context.Context, req *vectorpb.SetHeadAngleRequest) error {
+	req.IdTag = botconn.NextActionTag()
 	resp, err := b.robot.Conn.SetHeadAngle(ctx, req)
 	return llmMotionResponse(resp.GetStatus(), resp.GetResult(), err)
 }
 
 func (b sdkMotionBackend) SetLiftHeight(ctx context.Context, req *vectorpb.SetLiftHeightRequest) error {
+	req.IdTag = botconn.NextActionTag()
 	resp, err := b.robot.Conn.SetLiftHeight(ctx, req)
 	return llmMotionResponse(resp.GetStatus(), resp.GetResult(), err)
 }
@@ -186,7 +191,7 @@ func init() {
 
 var requestedMotion = regexp.MustCompile(`(?i)^\s*(?:(?:hey\s+)?vector[, ]+)?(?:please\s+)?(?:(?:can|could|will|would)\s+you\s+)?(?:please\s+)?(?:move|drive|walk\s+(?:forward|back)|back\s+up|turn\s+(?:left|right|around|[0-9]+)|tilt|raise|lower|lift|go\s+(?:forward|back)|stop(?:\s+moving|\s+(?:your\s+)?motors)?)(?:\s|[.!?]|$)`)
 
-func llmMotionEnabled() bool { return os.Getenv("WIREPOD_LLM_MOTION") == "1" }
+func llmMotionEnabled() bool { return vars.Config().Tests.Motion }
 
 func boundLLMMotion(actions []RobotAction, remaining *int) []RobotAction {
 	allowed := actions[:0]

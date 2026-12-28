@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"sync"
 	"testing"
+	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 )
 
 func TestVoicePipelineRoutesExplicitDeclineToNextStage(t *testing.T) {
@@ -37,11 +38,10 @@ func TestVoicePipelineRoutesExplicitDeclineToNextStage(t *testing.T) {
 		_, _ = w.Write([]byte(`{"model":"local-status","choices":[{"message":{"content":"The lights are on."}}]}`))
 	}))
 	defer server.Close()
-	t.Setenv("WIREPOD_VOICE_PIPELINE_URL", server.URL)
-	t.Setenv("WIREPOD_VOICE_PIPELINE_TOKEN", "test-token")
-	t.Setenv("WIREPOD_VOICE_PIPELINE_MODEL", "vector")
-	t.Setenv("WIREPOD_VOICE_PIPELINE_FIXED_MODELS", "local-status")
-	t.Setenv("WIREPOD_VOICE_PIPELINE_FALLBACK", "1")
+	setTests(t, func(f *vars.TestFeatures) {
+		f.Voice.Enable, f.Voice.URL, f.Voice.Token = true, server.URL, "test-token"
+		f.Voice.FixedModels, f.Voice.Fallback = "local-status", true
+	})
 	got := queryVoicePipeline(context.Background(), voicePipelineSettings(), "are the lights on", server.Client())
 	if got != "The lights are on." {
 		t.Fatalf("unexpected answer %q", got)

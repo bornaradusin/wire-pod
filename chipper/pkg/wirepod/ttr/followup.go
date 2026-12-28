@@ -2,7 +2,6 @@ package wirepod_ttr
 
 import (
 	"context"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -110,7 +109,7 @@ func endsWithQuestion(spoken string) bool {
 }
 
 func followUpListeningEnabled() bool {
-	return os.Getenv("WIREPOD_FOLLOWUP_LISTEN") == "1"
+	return vars.Config().Tests.FollowUp
 }
 
 func startFollowUpTurn(esn string, isKG bool) (followUpTurn, []openai.ChatCompletionMessage) {
@@ -136,7 +135,7 @@ func followUpAIReq(req openai.ChatCompletionRequest, previous []openai.ChatCompl
 }
 
 func requestFollowUp(hold *kgHold, robot *vector.Vector, turn followUpTurn, user, answer string) {
-	if turn.serial == "" || hold == nil || turn.depth >= followUpLimit || !endsWithQuestion(answer) {
+	if turn.serial == "" || hold == nil || robotActivityBlocked(turn.serial) || turn.depth >= followUpLimit || !endsWithQuestion(answer) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)

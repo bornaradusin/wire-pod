@@ -10,13 +10,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
+	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 )
 
 const calendarTaskMaxResponse = 65536
@@ -35,25 +34,22 @@ type calendarTaskConfig struct {
 }
 
 func loadCalendarTaskConfig() (calendarTaskConfig, bool) {
-	endpoint := strings.TrimSpace(os.Getenv("VECTOR_TASK_API_URL"))
-	token := strings.TrimSpace(os.Getenv("VECTOR_TASK_API_TOKEN"))
-	if endpoint == "" || token == "" {
+	t := vars.Config().Tests.Tasks
+	if !t.Enable || strings.TrimSpace(t.Token) == "" || len(t.Targets) == 0 || !localOrHTTPS(t.URL) {
 		return calendarTaskConfig{}, false
 	}
-	u, err := url.Parse(endpoint)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.Fragment != "" {
-		return calendarTaskConfig{}, false
-	}
-	var targets map[string]string
-	if err := json.Unmarshal([]byte(os.Getenv("VECTOR_TASK_TARGETS")), &targets); err != nil || len(targets) == 0 {
-		return calendarTaskConfig{}, false
-	}
-	return calendarTaskConfig{Endpoint: endpoint, Token: token, Targets: targets}, true
+	return calendarTaskConfig{Endpoint: strings.TrimSpace(t.URL), Token: strings.TrimSpace(t.Token), Targets: t.Targets}, true
 }
 
 func normalizeCalendarTask(text string) (string, bool) {
 	original := strings.TrimSpace(strings.TrimRight(strings.TrimSpace(text), ".!?"))
 	s := strings.ToLower(original)
+	for _, polite := range []string{"please ", "can you please ", "could you please ", "can you ", "could you "} {
+		if strings.HasPrefix(s, polite) {
+			original, s = original[len(polite):], s[len(polite):]
+			break
+		}
+	}
 	switch s {
 	case "list my tasks", "list tasks", "what are my tasks", "list my open tasks":
 		return "list my tasks", true
@@ -181,7 +177,7 @@ func calendarTaskReply(req interface{}, serial, utterance, reply string) {
 func calendarTaskHandler(req interface{}, text, serial string) bool {
 	utterance, matched := normalizeCalendarTask(text)
 	isReminder := false
-	if !matched && os.Getenv("VECTOR_TASK_ROUTE_REMINDERS") == "1" {
+	if !matched && vars.Config().Tests.Tasks.Reminders {
 		utterance, isReminder = normalizeCalendarReminder(text)
 	}
 	if !matched && !isReminder {

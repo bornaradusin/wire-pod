@@ -2,7 +2,7 @@ package wirepod_ttr
 
 // Optional HTTP intent classifier. It runs after built-in phrase matching,
 // accepts one validated command above the confidence threshold, and falls
-// through on any failure. NEEDLE_URL enables the existing sidecar contract.
+// through on any failure. It is a test feature, off by default.
 
 import (
 	"bytes"
@@ -10,9 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"math"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -241,12 +239,15 @@ func needleResolve(call needleCall) (intent string, params map[string]string, ok
 }
 
 func needleURL() string {
-	return strings.TrimSpace(os.Getenv("NEEDLE_URL"))
+	if g := vars.Config().Tests.Guesser; g.Enable && localOrHTTPS(g.URL) {
+		return strings.TrimSpace(g.URL)
+	}
+	return ""
 }
 
 func needleMinConfidence() float64 {
-	value, err := strconv.ParseFloat(strings.TrimSpace(os.Getenv("NEEDLE_MIN_CONFIDENCE")), 64)
-	if err != nil || math.IsNaN(value) || value < 0 || value > 1 {
+	value := vars.Config().Tests.Guesser.MinConfidence
+	if !(value > 0 && value <= 1) {
 		return needleDefaultMinConfidence
 	}
 	return value

@@ -6,13 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vector"
@@ -41,29 +38,22 @@ type voicePipelineConfig struct {
 }
 
 func voicePipelineSettings() voicePipelineConfig {
-	endpoint := strings.TrimSpace(os.Getenv("WIREPOD_VOICE_PIPELINE_URL"))
-	target, err := url.Parse(endpoint)
-	if err != nil || target.Host == "" || target.User != nil {
+	v := vars.Config().Tests.Voice
+	if !v.Enable || !localOrHTTPS(v.URL) {
 		return voicePipelineConfig{}
 	}
-	host := target.Hostname()
-	ip := net.ParseIP(host)
-	if target.Scheme != "https" && !(target.Scheme == "http" && (host == "localhost" || ip.IsLoopback())) {
-		return voicePipelineConfig{}
-	}
-	model := strings.TrimSpace(os.Getenv("WIREPOD_VOICE_PIPELINE_MODEL"))
+	model := strings.TrimSpace(v.Model)
 	if model == "" {
 		model = "vector"
 	}
-	fixedModels := strings.FieldsFunc(os.Getenv("WIREPOD_VOICE_PIPELINE_FIXED_MODELS"), func(r rune) bool {
-		return r == ',' || r == ' ' || r == '\t'
-	})
 	return voicePipelineConfig{
-		endpoint:       endpoint,
-		token:          os.Getenv("WIREPOD_VOICE_PIPELINE_TOKEN"),
-		model:          model,
-		fixedModels:    fixedModels,
-		enableFallback: os.Getenv("WIREPOD_VOICE_PIPELINE_FALLBACK") == "1",
+		endpoint: strings.TrimSpace(v.URL),
+		token:    v.Token,
+		model:    model,
+		fixedModels: strings.FieldsFunc(v.FixedModels, func(r rune) bool {
+			return r == ',' || r == ' ' || r == '\t'
+		}),
+		enableFallback: v.Fallback,
 	}
 }
 
@@ -150,18 +140,22 @@ func askVoicePipeline(ctx context.Context, client *http.Client, cfg voicePipelin
 	return speech, false
 }
 
-var voiceCommands = sync.OnceValue(func() *commandRegistry {
-	path := strings.TrimSpace(os.Getenv("WIREPOD_VOICE_COMMANDS_FILE"))
-	if path == "" {
+// voiceCommandsFile is optional: exact phrases the shared service and wire-pod answer the same way.
+const voiceCommandsFile = "./voice-commands.json"
+
+func voiceCommands() *commandRegistry {
+	if !vars.Config().Tests.Voice.Enable {
 		return nil
 	}
-	registry, err := loadCommandRegistry(path)
+	registry, err := loadCommandRegistry(voiceCommandsFile)
 	if err != nil {
-		logger.Println("Could not load the voice command registry: " + err.Error())
+		if !errors.Is(err, os.ErrNotExist) {
+			logger.Println("Could not load " + voiceCommandsFile + ": " + err.Error())
+		}
 		return nil
 	}
 	return registry
-})
+}
 
 func voiceCommandReply(ctx context.Context, registry *commandRegistry, cfg voicePipelineConfig, esn, text string) string {
 	if registry == nil {

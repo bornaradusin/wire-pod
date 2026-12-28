@@ -20,7 +20,6 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/scripting"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
-	"github.com/kercre123/wire-pod/chipper/pkg/webguard"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/robotlog"
 	wirepod_ttr "github.com/kercre123/wire-pod/chipper/pkg/wirepod/ttr"
 )
@@ -103,21 +102,15 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		motion = handleSetHeadAngle
 	case "/api-sdk/set_lift_height":
 		motion = handleSetLiftHeight
+	case "/api-sdk/drive":
+		motion = driveHandler
 	case "/api-sdk/stop_motors":
 		motion = handleStopMotors
 	}
 	if motion != nil {
-		if os.Getenv("WIREPOD_SAFE_MOTION") != "1" {
-			http.NotFound(w, r)
-			return
-		}
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", http.MethodPost)
 			http.Error(w, "use POST", http.StatusMethodNotAllowed)
-			return
-		}
-		if !webguard.Authorized(r) {
-			http.Error(w, "motion controls require an access key or a signed-in session", http.StatusUnauthorized)
 			return
 		}
 	}

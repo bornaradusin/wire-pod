@@ -29,6 +29,25 @@ func sampleRobotState(ctx context.Context, conn vectorpb.ExternalInterfaceClient
 	return nil, ctx.Err()
 }
 
+// getRobotWithin is getRobot with a limit; a connection still being made carries on for the next request.
+func getRobotWithin(ctx context.Context, serial string) (*Robot, error) {
+	type result struct {
+		robot *Robot
+		err   error
+	}
+	got := make(chan result, 1)
+	go func() {
+		robot, err := getRobot(serial)
+		got <- result{robot, err}
+	}()
+	select {
+	case r := <-got:
+		return r.robot, r.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
 func robotStatePayload(esn string, state *vectorpb.RobotState) map[string]any {
 	status := state.GetStatus()
 	has := func(flag vectorpb.RobotStatus) bool { return status&uint32(flag) != 0 }
@@ -54,13 +73,13 @@ func robotStateHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "use GET", http.StatusMethodNotAllowed)
 		return
 	}
-	robot, err := getRobot(r.URL.Query().Get("serial"))
+	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+	defer cancel()
+	robot, err := getRobotWithin(ctx, r.URL.Query().Get("serial"))
 	if err != nil {
 		http.Error(w, "robot connection unavailable", http.StatusBadGateway)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
-	defer cancel()
 	state, err := sampleRobotState(ctx, robot.Vector.Conn, "wirepod-sdk-state")
 	if err != nil {
 		http.Error(w, "robot state unavailable", http.StatusBadGateway)
