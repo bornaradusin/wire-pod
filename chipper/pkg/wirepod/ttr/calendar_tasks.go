@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -64,6 +65,26 @@ func normalizeCalendarTask(text string) (string, bool) {
 				return "add task " + title, true
 			}
 			return "", true
+		}
+	}
+	return "", false
+}
+
+var calendarReminderTimeFirst = regexp.MustCompile(`(?i)^remind me in ([a-z0-9]+) (seconds?|minutes?|hours?) to (.+)$`)
+
+func normalizeCalendarReminder(text string) (string, bool) {
+	original := strings.TrimSpace(strings.TrimRight(strings.TrimSpace(text), ".!?"))
+	lower := strings.ToLower(original)
+	if match := calendarReminderTimeFirst.FindStringSubmatch(original); match != nil {
+		return "remind me to " + strings.TrimSpace(match[3]) + " in " + strings.ToLower(match[1]+" "+match[2]), true
+	}
+	switch lower {
+	case "list my reminders", "list reminders", "what are my reminders", "list my open reminders":
+		return "list my reminders", true
+	}
+	for _, prefix := range []string{"remind me to ", "remind me about "} {
+		if strings.HasPrefix(lower, prefix) {
+			return "remind me to " + strings.TrimSpace(original[len(prefix):]), true
 		}
 	}
 	return "", false
@@ -159,7 +180,11 @@ func calendarTaskReply(req interface{}, serial, utterance, reply string) {
 
 func calendarTaskHandler(req interface{}, text, serial string) bool {
 	utterance, matched := normalizeCalendarTask(text)
-	if !matched {
+	isReminder := false
+	if !matched && os.Getenv("VECTOR_TASK_ROUTE_REMINDERS") == "1" {
+		utterance, isReminder = normalizeCalendarReminder(text)
+	}
+	if !matched && !isReminder {
 		return false
 	}
 	cfg, enabled := loadCalendarTaskConfig()
@@ -171,6 +196,12 @@ func calendarTaskHandler(req interface{}, text, serial string) bool {
 		return true
 	}
 	target := cfg.Targets[serial]
+	if target == "" {
+		target = cfg.Targets[strings.TrimPrefix(strings.ToLower(strings.TrimSpace(serial)), "vic:")]
+	}
+	if target == "" && isReminder {
+		return false
+	}
 	if target == "" {
 		calendarTaskReply(req, serial, text, "Calendar tasks aren't configured for this robot.")
 		return true

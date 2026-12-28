@@ -62,3 +62,21 @@ func TestQueryCalendarTaskListFiltersTarget(t *testing.T) {
 		t.Fatalf("got=%q err=%v", got, err)
 	}
 }
+
+func TestNormalizeCalendarReminder(t *testing.T) {
+	cases := map[string]string{
+		"remind me to Water the plants in ten minutes":  "remind me to Water the plants in ten minutes",
+		"Remind me in ten minutes to Water the plants.": "remind me to Water the plants in ten minutes",
+		"Remind me about Milk in two hours":             "remind me to Milk in two hours",
+		"list my reminders":                             "list my reminders",
+	}
+	for phrase, want := range cases {
+		got, matched := normalizeCalendarReminder(phrase)
+		if !matched || got != want {
+			t.Errorf("%q: matched=%v, got %q, want %q", phrase, matched, got, want)
+		}
+	}
+	if _, matched := normalizeCalendarReminder("set an alarm for seven"); matched {
+		t.Fatal("calendar reminder matching claimed an alarm")
+	}
+}

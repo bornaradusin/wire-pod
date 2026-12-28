@@ -14,6 +14,12 @@ The task service receives the transcribed task phrase and configured target. Wir
 
 Only tasks for the current robot's configured target are spoken from a task-list response. Recurring tasks and completing, editing, or deleting calendar tasks are not supported by this integration.
 
+Set `VECTOR_TASK_ROUTE_REMINDERS=1` to also send “remind me to…” and
+“list my reminders” to the service for robots in `VECTOR_TASK_TARGETS`.
+Use this option when the task service delivers CalDAV reminders itself.
+The built-in reminder path handles those phrases by default and on
+robots without a calendar target.
+
 ## API example
 
 When the robot hears `add task water the plants in ten minutes`, wire-pod sends this to the configured URL:
