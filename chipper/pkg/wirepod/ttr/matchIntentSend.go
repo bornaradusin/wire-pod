@@ -297,6 +297,12 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 	if !gameMode && reminderHandler(req, voiceText, botSerial) {
 		return true
 	}
+	if !gameMode {
+		if reply, handled := AlarmReply(botSerial, voiceText); handled {
+			speakLocalReply(req, voiceText, botSerial, reply)
+			return true
+		}
+	}
 	var pluginMatched, customIntentMatched bool
 	if !gameMode {
 		pluginMatched = pluginFunctionHandler(req, voiceText, botSerial)

@@ -20,6 +20,7 @@ The free server your Vector talks to. It understands what you say, answers your 
 - **A page for each robot:** settings, camera, driving and WallyOS updates, also on your phone. [More](https://github.com/bornaradusin/wire-pod/wiki/Features#his-page)
 - **Easy robot setup:** pairs a Vector over Bluetooth, installs WallyOS and connects him.
 - **Home Assistant:** messages, announcements, sensors and settings. [More](https://github.com/bornaradusin/WallyOS/wiki/Home-Assistant)
+- **Recurring alarms:** opt in to one-off and weekly alarms for individual robots or the whole pod. [Setup](chipper/pkg/wirepod/alarms/README.md)
 
 ## Get started
 

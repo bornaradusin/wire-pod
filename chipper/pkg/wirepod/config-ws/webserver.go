@@ -18,12 +18,27 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/scripting"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	"github.com/kercre123/wire-pod/chipper/pkg/webguard"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/alarms"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/localization"
 	processreqs "github.com/kercre123/wire-pod/chipper/pkg/wirepod/preqs"
 	botsetup "github.com/kercre123/wire-pod/chipper/pkg/wirepod/setup"
 )
 
 var SttInitFunc func() error
+
+func alarmAPI(w http.ResponseWriter, r *http.Request) {
+	engine := alarms.Default()
+	if engine == nil {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Method == http.MethodGet && r.URL.Path == "/api/alarms/enabled" {
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	engine.ServeAPI(w, r, strings.TrimPrefix(r.URL.Path, "/api/alarms/"))
+}
 
 func apiHandler(w http.ResponseWriter, r *http.Request) {
 	switch strings.TrimPrefix(r.URL.Path, "/api/") {
@@ -464,6 +479,7 @@ func StartWebServer() {
 	botsetup.RegisterBLEAPI()
 	botsetup.RegisterWallyOSAPI()
 	http.HandleFunc("/api/", apiHandler)
+	http.HandleFunc("/api/alarms/", alarmAPI)
 	http.HandleFunc("/api-auth/", webguard.AccessAPI)
 	http.HandleFunc("/session-certs/", certHandler)
 	var webRoot http.Handler

@@ -90,6 +90,14 @@ func streamingKG(req *vtt.KnowledgeGraphRequest, speechReq sr.SpeechRequest) str
 		}
 		return ""
 	}
+	if reply, handled := ttr.AlarmReply(req.Device, transcribedText); handled {
+		if err := req.Stream.Send(&pb.KnowledgeGraphResponse{
+			Session: req.Session, DeviceId: req.Device, CommandType: NoResult, SpokenText: reply,
+		}); err != nil {
+			logger.Println("(KG) alarm reply failed: " + err.Error())
+		}
+		return ""
+	}
 	kg := pb.KnowledgeGraphResponse{
 		Session:     req.Session,
 		DeviceId:    req.Device,
