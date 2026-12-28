@@ -113,6 +113,7 @@ func runTest() {
 		withGrm = false
 	}
 	rec, recind := getRec(withGrm)
+	defer releaseRec(rec, recind, withGrm)
 	sttTestPath := "./stttest.pcm"
 	if runtime.GOOS == "android" {
 		sttTestPath = vars.AndroidPath + "/static/stttest.pcm"
@@ -124,14 +125,11 @@ func runTest() {
 	for _, sample := range micData {
 		rec.AcceptWaveform(sample)
 	}
-	var jres map[string]interface{}
-	json.Unmarshal([]byte(rec.FinalResult()), &jres)
-	if withGrm {
-		grmRecs[recind].InUse = false
-	} else {
-		gpRecs[recind].InUse = false
+	transcribedText, err := recognizeText(rec.FinalResult())
+	if err != nil {
+		logger.Println("Vosk test returned an invalid result: " + err.Error())
+		return
 	}
-	transcribedText := jres["text"].(string)
 	tTime := time.Now().Sub(cTime)
 	logger.Println("Text (from test):", transcribedText)
 	if tTime.Seconds() > 3 {
@@ -183,6 +181,35 @@ func getRec(withGrm bool) (*vosk.VoskRecognizer, int) {
 	}
 }
 
+func releaseRec(rec *vosk.VoskRecognizer, index int, withGrammar bool) {
+	rec.Reset()
+	recsmu.Lock()
+	defer recsmu.Unlock()
+	if withGrammar {
+		grmRecs[index].InUse = false
+	} else {
+		gpRecs[index].InUse = false
+	}
+}
+
+func recognizeText(raw string) (string, error) {
+	var result struct {
+		Text string `json:"text"`
+	}
+	if err := json.Unmarshal([]byte(raw), &result); err != nil {
+		return "", err
+	}
+	return result.Text, nil
+}
+
+func feedVoskChunk(rec interface{ AcceptWaveform([]byte) int }, chunk []byte, detect func() (bool, bool)) bool {
+	if len(chunk) != 0 {
+		rec.AcceptWaveform(chunk)
+	}
+	done, _ := detect()
+	return done
+}
+
 func STT(req sr.SpeechRequest) (string, error) {
 	logger.Println("(Bot " + req.Device + ", Vosk) Processing...")
 	var withGrm bool
@@ -194,9 +221,13 @@ func STT(req sr.SpeechRequest) (string, error) {
 		withGrm = true
 	}
 	rec, recind := getRec(withGrm)
+	defer releaseRec(rec, recind, withGrm)
 	rec.SetWords(1)
-	rec.AcceptWaveform(req.FirstReq)
-	req.DetectEndOfSpeech()
+	first := req.FirstReq
+	if req.IsOpus {
+		first = req.DecodedMicData
+	}
+	feedVoskChunk(rec, first, req.DetectEndOfSpeech)
 	for {
 		chunk, err := req.GetNextStreamChunk()
 		if req.ReachedListeningLimit(err) {
@@ -205,22 +236,14 @@ func STT(req sr.SpeechRequest) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		speechIsDone, doProcess := req.DetectEndOfSpeech()
-		if doProcess {
-			rec.AcceptWaveform(chunk)
-		}
-		if speechIsDone {
+		if feedVoskChunk(rec, chunk, req.DetectEndOfSpeech) {
 			break
 		}
 	}
-	var jres map[string]interface{}
-	json.Unmarshal([]byte(rec.FinalResult()), &jres)
-	if withGrm {
-		grmRecs[recind].InUse = false
-	} else {
-		gpRecs[recind].InUse = false
+	transcribedText, err := recognizeText(rec.FinalResult())
+	if err != nil {
+		return "", fmt.Errorf("invalid Vosk result: %w", err)
 	}
-	transcribedText := jres["text"].(string)
 	logger.Println("Bot " + req.Device + " Transcribed text: " + transcribedText)
 	return transcribedText, nil
 }

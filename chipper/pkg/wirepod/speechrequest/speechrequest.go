@@ -285,6 +285,19 @@ func (req *SpeechRequest) ReachedListeningLimit(err error) bool {
 	return false
 }
 
+// The decoder keeps per-stream state. Decode each packet once and use the
+// same PCM for both the recognizer and the voice activity detector.
+func (req *SpeechRequest) recordPCM(packet []byte) []byte {
+	req.MicData = append(req.MicData, packet...)
+	decoded := req.OpusDecode(packet)
+	req.DecodedMicData = append(req.DecodedMicData, decoded...)
+	req.LastAudioChunk = highPassFilter(decoded)
+	req.FilteredMicData = append(req.FilteredMicData, req.LastAudioChunk...)
+	data := req.DecodedMicData[req.PrevLen:]
+	req.PrevLen = len(req.DecodedMicData)
+	return data
+}
+
 // Returns the next chunk in the stream as 16000 Hz PCM
 func (req *SpeechRequest) GetNextStreamChunk() ([]byte, error) {
 	// returns next chunk in voice stream as pcm
@@ -295,12 +308,7 @@ func (req *SpeechRequest) GetNextStreamChunk() ([]byte, error) {
 			logger.Println(chunkErr)
 			return nil, chunkErr
 		}
-		req.MicData = append(req.MicData, chunk.InputAudio...)
-		req.DecodedMicData = append(req.DecodedMicData, req.OpusDecode(chunk.InputAudio)...)
-		req.FilteredMicData = append(req.FilteredMicData, highPassFilter(req.OpusDecode(chunk.InputAudio))...)
-		dataReturn := req.DecodedMicData[req.PrevLen:]
-		req.LastAudioChunk = req.FilteredMicData[req.PrevLen:]
-		req.PrevLen = len(req.DecodedMicData)
+		dataReturn := req.recordPCM(chunk.InputAudio)
 		return dataReturn, nil
 	} else if str, ok := req.Stream.(pb.ChipperGrpc_StreamingIntentGraphServer); ok {
 		var stream pb.ChipperGrpc_StreamingIntentGraphServer = str
@@ -309,12 +317,7 @@ func (req *SpeechRequest) GetNextStreamChunk() ([]byte, error) {
 			logger.Println(chunkErr)
 			return nil, chunkErr
 		}
-		req.MicData = append(req.MicData, chunk.InputAudio...)
-		req.DecodedMicData = append(req.DecodedMicData, req.OpusDecode(chunk.InputAudio)...)
-		req.FilteredMicData = append(req.FilteredMicData, highPassFilter(req.OpusDecode(chunk.InputAudio))...)
-		dataReturn := req.DecodedMicData[req.PrevLen:]
-		req.LastAudioChunk = req.FilteredMicData[req.PrevLen:]
-		req.PrevLen = len(req.DecodedMicData)
+		dataReturn := req.recordPCM(chunk.InputAudio)
 		if debugWriteFile {
 			debugFile.Write(chunk.InputAudio)
 		}
@@ -326,12 +329,7 @@ func (req *SpeechRequest) GetNextStreamChunk() ([]byte, error) {
 			logger.Println(chunkErr)
 			return nil, chunkErr
 		}
-		req.MicData = append(req.MicData, chunk.InputAudio...)
-		req.DecodedMicData = append(req.DecodedMicData, req.OpusDecode(chunk.InputAudio)...)
-		req.FilteredMicData = append(req.FilteredMicData, highPassFilter(req.OpusDecode(chunk.InputAudio))...)
-		dataReturn := req.DecodedMicData[req.PrevLen:]
-		req.LastAudioChunk = req.FilteredMicData[req.PrevLen:]
-		req.PrevLen = len(req.DecodedMicData)
+		dataReturn := req.recordPCM(chunk.InputAudio)
 		return dataReturn, nil
 	}
 	logger.Println("invalid type")
