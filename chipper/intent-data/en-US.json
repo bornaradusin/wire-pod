@@ -281,7 +281,7 @@
 	},
 	{
 		"name" : "intent_play_fistbump",
-		"keyphrases": ["this pomp", "this pump", "bump", "fistb", "fistf", "this book", "pisto", "with pomp", "fison", "first", "fifth", "were fifteen", "if bump", "wisdom", "this bu", "fist bomb", "fist ball", "this ball", "system", "fistbump"],
+		"keyphrases": ["this pomp", "this pump", "bump", "fistb", "fistf", "this book", "pisto", "with pomp", "fison", "first", "fifth", "were fifteen", "if bump", "wisdom", "this bu", "fist bomb", "fist ball", "this ball", "fistbump"],
 		"requiresexact": false
 	},
 	{

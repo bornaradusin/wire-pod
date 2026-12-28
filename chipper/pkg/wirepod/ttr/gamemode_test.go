@@ -206,3 +206,21 @@ func TestWally135Phrases(t *testing.T) {
 		}
 	}
 }
+
+func TestSystemDoesNotTriggerFistBump(t *testing.T) {
+	intents := loadTestIntents(t, "en-US")
+	for _, phrase := range []string{"system", "what system are you running"} {
+		req, stream := intentReq(pb.RobotMode_VOICE_COMMAND)
+		ProcessTextAll(req, phrase, intents, true)
+		for _, reply := range stream.sent {
+			if reply.GetIntentResult().GetAction() == "intent_play_fistbump" {
+				t.Errorf("%q triggered a fist bump", phrase)
+			}
+		}
+	}
+	req, stream := intentReq(pb.RobotMode_VOICE_COMMAND)
+	if !ProcessTextAll(req, "fistbump", intents, true) || len(stream.sent) != 1 ||
+		stream.sent[0].GetIntentResult().GetAction() != "intent_play_fistbump" {
+		t.Fatal("explicit fist-bump command was lost")
+	}
+}
