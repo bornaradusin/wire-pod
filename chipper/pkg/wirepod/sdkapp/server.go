@@ -840,38 +840,6 @@ func startEventStream(robot *Robot) {
 	}()
 }
 
-func camStreamHandler(w http.ResponseWriter, r *http.Request) {
-	robot, err := getRobot(r.FormValue("serial"))
-	if err != nil {
-		fmt.Fprint(w, "error: "+err.Error())
-		return
-	}
-	frames, unsubscribe := robot.subscribeCam()
-	defer unsubscribe()
-	flusher, _ := w.(http.Flusher)
-	// the boundary parameter has no leading "--"; each part starts with "--" + boundary (RFC 2046), else strict
-	// MJPEG clients (ffmpeg, go2rtc, Home Assistant) find no frames (from kercre123/wire-pod #536)
-	w.Header().Set("Content-Type", "multipart/x-mixed-replace; boundary=frame")
-	for {
-		select {
-		case <-r.Context().Done():
-			return
-		case frame, ok := <-frames:
-			if !ok {
-				return
-			}
-			fmt.Fprintf(w, "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", len(frame))
-			if _, err := w.Write(frame); err != nil {
-				return
-			}
-			fmt.Fprint(w, "\r\n")
-			if flusher != nil {
-				flusher.Flush()
-			}
-		}
-	}
-}
-
 func DisableCachingAndSniffing(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate;")
