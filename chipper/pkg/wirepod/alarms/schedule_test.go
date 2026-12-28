@@ -119,3 +119,21 @@ func TestMissedLists(t *testing.T) {
 		t.Fatalf("missed = %+v", missed)
 	}
 }
+
+func TestNextFireAfterEveryAllowedWeeklySkip(t *testing.T) {
+	first := utc(2026, 12, 7, 7, 0)
+	for _, mixed := range []bool{false, true} {
+		a := Alarm{ID: "weekly", Enabled: true, Rules: []Rule{{Days: []string{"mon"}, Time: "07:00"}}}
+		for n := range maxSkipDates {
+			a.SkipDates = append(a.SkipDates, first.AddDate(0, 0, 7*n).Format(dateLayout))
+		}
+		if mixed {
+			a.Rules = append(a.Rules, Rule{Date: a.SkipDates[0], Time: "08:00"})
+		}
+		want := first.AddDate(0, 0, 7*maxSkipDates)
+		got, ok := a.NextFire(first.Add(-time.Minute), time.UTC)
+		if !ok || !got.At.Equal(want) {
+			t.Fatalf("mixed=%v got %v, want %v", mixed, got.At, want)
+		}
+	}
+}

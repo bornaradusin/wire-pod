@@ -435,29 +435,40 @@ func (e *Engine) ringWindow(s *session) (string, bool) {
 func (e *Engine) ringLoop(s *session, start time.Time) (string, bool) {
 	repeat := time.Duration(s.alarm.Ring.RepeatSec) * time.Second
 	limit := time.Duration(s.alarm.Ring.MaxSec) * time.Second
+	deadline := start.Add(limit)
+	window, closeWindow := context.WithCancel(e.ctx)
+	defer closeWindow()
+	expire := e.clock.After(deadline.Sub(e.clock.Now()))
+	go func() {
+		select {
+		case <-expire:
+			closeWindow()
+		case <-window.Done():
+		}
+	}()
 	maxCycles := s.alarm.Ring.MaxSec/s.alarm.Ring.RepeatSec + 2
 	for c := range maxCycles {
 		if stop, snoozed := e.signalState(s); stop != "" || snoozed {
 			return stop, snoozed
 		}
-		if e.clock.Now().Sub(start) >= limit {
+		if !e.clock.Now().Before(deadline) || window.Err() != nil {
 			return "expired", false
 		}
-		if r := e.cycleOutcome(s, c); r != "" {
+		if r := e.cycleOutcome(window, s, c); r != "" {
 			return r, false
 		}
 		select {
-		case <-e.ctx.Done():
+		case <-window.Done():
 		case <-s.sig:
-		case <-e.clock.After(repeat):
+		case <-e.clock.After(min(repeat, deadline.Sub(e.clock.Now()))):
 		}
 	}
 	return "expired", false
 }
 
 // cycleOutcome rings once and says whether the session must end ("" = keep going).
-func (e *Engine) cycleOutcome(s *session, cycle int) string {
-	err := e.ringCycle(s, cycle)
+func (e *Engine) cycleOutcome(ctx context.Context, s *session, cycle int) string {
+	err := e.ringCycle(ctx, s, cycle)
 	if s.snap.Test {
 		if err != nil && !errors.Is(err, context.Canceled) {
 			e.event("error", &s.alarm, s.snap.Robot, "test ring failed: "+err.Error())
@@ -479,7 +490,10 @@ func (e *Engine) cycleOutcome(s *session, cycle int) string {
 	}
 }
 
-func (e *Engine) ringCycle(s *session, cycle int) error {
+func (e *Engine) ringCycle(parent context.Context, s *session, cycle int) error {
+	if err := parent.Err(); err != nil {
+		return err
+	}
 	e.mu.Lock() // snapshot the fields Snooze and Dismiss write; buildPlan must not read them unlocked
 	rule, snoozes, robot := s.snap.Rule, s.snap.Snoozes, s.snap.Robot
 	e.mu.Unlock()
@@ -487,7 +501,7 @@ func (e *Engine) ringCycle(s *session, cycle int) error {
 	if s.alarm.OverrideQuiet && !e.liftQuiet(s) && e.prov.Quiet(robot) {
 		plan.OverrideQuiet = false // the lift failed and the robot is still quiet: let the provider suppress the ring
 	}
-	ctx, cancel := context.WithCancel(e.ctx)
+	ctx, cancel := context.WithCancel(parent)
 	e.mu.Lock()
 	if s.stop != "" || s.snap.State == StateSnoozed {
 		e.mu.Unlock()
