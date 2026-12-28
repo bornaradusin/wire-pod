@@ -80,7 +80,7 @@ type kgControlStream interface {
 	Recv() (*vectorpb.BehaviorControlResponse, error)
 }
 
-func BControl(robot *vector.Vector, ctx context.Context, start, stop chan bool) {
+func BControl(robot *vector.Vector, ctx context.Context, start, stop chan bool) *kgHold {
 	hold := newKGHold()
 	kgHolds.Store(robot.Cfg.SerialNo, hold)
 	go func() {
@@ -95,6 +95,7 @@ func BControl(robot *vector.Vector, ctx context.Context, start, stop chan bool) 
 		}
 		runKGControl(ctx, stream, start, stop, time.Second, hold)
 	}()
+	return hold
 }
 
 // runKGControl keeps control until the caller sends stop. If the connection breaks first, the

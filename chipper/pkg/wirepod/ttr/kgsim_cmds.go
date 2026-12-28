@@ -1,13 +1,13 @@
 package wirepod_ttr
 
 import (
-	"regexp"
 	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -825,6 +825,10 @@ func DoNewRequest(robot *vector.Vector) {
 }
 
 func PerformActions(msgs []openai.ChatCompletionMessage, actions []RobotAction, robot *vector.Vector, stopStop chan bool) bool {
+	return performActions(msgs, actions, robot, stopStop, nil)
+}
+
+func performActions(msgs []openai.ChatCompletionMessage, actions []RobotAction, robot *vector.Vector, stopStop chan bool, spoken func(string)) bool {
 	// assuming we have behavior control already
 	stopPerforming := false
 	go func() {
@@ -838,7 +842,9 @@ func PerformActions(msgs []openai.ChatCompletionMessage, actions []RobotAction, 
 		}
 		switch {
 		case action.Action == ActionSayText:
-			DoSayText(action.Parameter, robot)
+			if err := DoSayText(action.Parameter, robot); err == nil && spoken != nil {
+				spoken(action.Parameter)
+			}
 		case action.Action == ActionPlayAnimation:
 			DoPlayAnimation(action.Parameter, robot)
 		case action.Action == ActionPlayAnimationWI:

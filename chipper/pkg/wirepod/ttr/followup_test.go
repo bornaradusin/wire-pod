@@ -1,0 +1,81 @@
+package wirepod_ttr
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/fforchino/vector-go-sdk/pkg/vector"
+	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
+	"github.com/sashabaranov/go-openai"
+	"google.golang.org/grpc"
+)
+
+func TestFollowUpContextExpiresAndCapsConsecutiveRequests(t *testing.T) {
+	const esn = "00ab0001"
+	store := followUpStore{entries: make(map[string]followUpEntry)}
+	now := time.Unix(500, 0)
+	turn, _ := store.start(esn, false, now)
+	if store.arm(turn, "hello", "Good morning.", now) {
+		t.Fatal("a statement opened a follow-up")
+	}
+	if !store.arm(turn, "hello", "How are you?", now) {
+		t.Fatal("a question did not open a follow-up")
+	}
+	other, previous := store.start("00ab0002", true, now)
+	if other.depth != 0 || len(previous) != 0 {
+		t.Fatal("follow-up state carried over to another robot")
+	}
+	turn, previous = store.start(esn, true, now)
+	if turn.depth != 1 || len(previous) != 2 || previous[1].Content != "How are you?" {
+		t.Fatalf("unexpected follow-up state: depth %d previous %v", turn.depth, previous)
+	}
+	req := openai.ChatCompletionRequest{Messages: []openai.ChatCompletionMessage{
+		{Role: openai.ChatMessageRoleSystem, Content: "Be concise."},
+		{Role: openai.ChatMessageRoleUser, Content: "Very well."},
+	}}
+	req = followUpAIReq(req, previous)
+	if len(req.Messages) != 4 || req.Messages[2].Content != "How are you?" || req.Messages[3].Content != "Very well." {
+		t.Fatalf("unexpected context ordering: %v", req.Messages)
+	}
+	if !store.arm(turn, "Very well.", "Would you like to chat?", now) {
+		t.Fatal("second follow-up was lost")
+	}
+	turn, _ = store.start(esn, true, now)
+	if turn.depth != 2 || store.arm(turn, "Yes.", "Which topic?", now) {
+		t.Fatal("the automatic follow-up cap did not stop the exchange")
+	}
+	turn, _ = store.start(esn, false, now)
+	if !store.arm(turn, "a new greeting", "How are you?", now) {
+		t.Fatal("a new deliberate turn did not reset the cap")
+	}
+	turn, previous = store.start(esn, true, now.Add(followUpWindow))
+	if turn.depth != 0 || len(previous) != 0 {
+		t.Fatal("expired follow-up retained context")
+	}
+}
+
+type followUpIntentClient struct {
+	vectorpb.ExternalInterfaceClient
+	calls []string
+}
+
+func (c *followUpIntentClient) AppIntent(_ context.Context, req *vectorpb.AppIntentRequest, _ ...grpc.CallOption) (*vectorpb.AppIntentResponse, error) {
+	c.calls = append(c.calls, req.GetIntent())
+	return &vectorpb.AppIntentResponse{Status: &vectorpb.ResponseStatus{Code: vectorpb.ResponseStatus_OK}}, nil
+}
+
+func TestFollowUpTriggersNativeKnowledgeRequestAfterRelease(t *testing.T) {
+	const esn = "00ab0001"
+	t.Setenv("WIREPOD_FOLLOWUP_LISTEN", "1")
+	turn, _ := startFollowUpTurn(esn, false)
+	defer followUpReplies.forget(turn)
+	client := &followUpIntentClient{}
+	robot := &vector.Vector{Conn: client}
+	hold := newKGHold()
+	hold.end()
+	requestFollowUp(hold, robot, turn, "hello", "Would you like to chat?")
+	if len(client.calls) != 1 || client.calls[0] != "knowledge_question" {
+		t.Fatalf("unexpected app intents %v", client.calls)
+	}
+}
