@@ -295,7 +295,7 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 	}
 	// Optional calendar-backed tasks run before spoken reminders. The task
 	// stage only claims explicit task phrases, leaving ordinary reminders local.
-	if !gameMode && calendarTaskHandler(voiceText, botSerial) {
+	if !gameMode && calendarTaskHandler(req, voiceText, botSerial) {
 		return true
 	}
 	// spoken reminders come before everything else, so the stock timer and the AI never get them

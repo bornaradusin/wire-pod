@@ -13,3 +13,23 @@ Configure these environment variables for the wire-pod process:
 The task service receives the transcribed task phrase and configured target. Wire-pod sends a fresh request ID for each utterance. If a write times out or the service returns a conflict, wire-pod asks the user to check the task list before retrying, because the task may already have been saved.
 
 Only tasks for the current robot's configured target are spoken from a task-list response. Recurring tasks and completing, editing, or deleting calendar tasks are not supported by this integration.
+
+## API example
+
+When the robot hears `add task water the plants in ten minutes`, wire-pod sends this to the configured URL:
+
+```http
+POST /v1/intents
+Authorization: Bearer <configured-token>
+Content-Type: application/json
+
+{"request_id":"b2458c6e2a11429e934bbef2d7c3982a","target":"<service-target>","utterance":"add task water the plants in ten minutes"}
+```
+
+A successful task service can return:
+
+```json
+{"task":{"id":"task-123","title":"water the plants","due_at":"<service-computed-UTC-time>","status":"NEEDS-ACTION","target":"<service-target>"},"notification_scheduled":true}
+```
+
+For `list my tasks`, wire-pod sends the same fields with `"utterance":"list my tasks"`. The service returns `{"action":"list","tasks":[...]}`; wire-pod speaks up to four titles whose `target` matches the current robot. A reused request ID or uncertain write should return HTTP 409, and wire-pod asks the user to check the list instead of retrying automatically.

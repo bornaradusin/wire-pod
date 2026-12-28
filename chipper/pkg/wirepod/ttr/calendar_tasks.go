@@ -147,7 +147,17 @@ func queryCalendarTask(ctx context.Context, client *http.Client, endpoint, token
 	return "Calendar task saved.", nil
 }
 
-func calendarTaskHandler(text, serial string) bool {
+func calendarTaskReply(req interface{}, serial, utterance, reply string) {
+	if _, err := IntentPass(req, "intent_greeting_hello", utterance, map[string]string{}, false); err != nil {
+		logger.Println("Calendar tasks: could not end voice request: " + err.Error())
+	}
+	time.Sleep(200 * time.Millisecond)
+	if err := KGSim(serial, reply); err != nil {
+		logger.Println("Calendar tasks: could not speak response: " + err.Error())
+	}
+}
+
+func calendarTaskHandler(req interface{}, text, serial string) bool {
 	utterance, matched := normalizeCalendarTask(text)
 	if !matched {
 		return false
@@ -157,31 +167,23 @@ func calendarTaskHandler(text, serial string) bool {
 		return false
 	}
 	if utterance == "" {
-		if err := KGSim(serial, "What task should I add?"); err != nil {
-			logger.Println("Calendar tasks: could not speak prompt: " + err.Error())
-		}
+		calendarTaskReply(req, serial, text, "What task should I add?")
 		return true
 	}
 	target := cfg.Targets[serial]
 	if target == "" {
-		if err := KGSim(serial, "Calendar tasks aren't configured for this robot."); err != nil {
-			logger.Println("Calendar tasks: could not speak configuration message: " + err.Error())
-		}
+		calendarTaskReply(req, serial, text, "Calendar tasks aren't configured for this robot.")
 		return true
 	}
 	var id [16]byte
 	if _, err := rand.Read(id[:]); err != nil {
-		if speakErr := KGSim(serial, "I couldn't start that calendar task request."); speakErr != nil {
-			logger.Println("Calendar tasks: could not speak request error: " + speakErr.Error())
-		}
+		calendarTaskReply(req, serial, text, "I couldn't start that calendar task request.")
 		return true
 	}
 	reply, err := queryCalendarTask(context.Background(), calendarTaskClient, cfg.Endpoint, cfg.Token, target, hex.EncodeToString(id[:]), utterance)
 	if err != nil {
 		reply = "I couldn't confirm the calendar task. Please check your task list before trying again."
 	}
-	if err := KGSim(serial, reply); err != nil {
-		logger.Println("Calendar tasks: could not speak response: " + err.Error())
-	}
+	calendarTaskReply(req, serial, text, reply)
 	return true
 }
