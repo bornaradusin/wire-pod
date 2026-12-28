@@ -30,9 +30,7 @@ type hazardBackend struct {
 }
 
 func newHazardBackend(t *testing.T, key string) *hazardBackend {
-	clearForwardLock(key)
-	t.Cleanup(func() { clearForwardLock(key) })
-	return &hazardBackend{key: key, driveFor: 150 * time.Millisecond,
+	return &hazardBackend{key: t.Name() + "/" + key, driveFor: 150 * time.Millisecond,
 		clear: &vectorpb.RobotState{ProxData: &vectorpb.ProxData{DistanceMm: 900}}}
 }
 
@@ -265,5 +263,26 @@ func TestQuietMoveIsNotStopped(t *testing.T) {
 	}
 	if drives, _, stops, cut := b.counts(); drives != 1 || stops != 0 || cut != 0 {
 		t.Fatalf("drives=%d stops=%d cut=%d, want one untouched drive", drives, stops, cut)
+	}
+}
+
+type stalledLLMStateStream struct{ *hazardBackend }
+
+func (s stalledLLMStateStream) WatchRobotState(ctx context.Context) (RobotStateRecv, error) {
+	return func() (*vectorpb.RobotState, error) {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}, nil
+}
+
+func TestStalledTelemetryCancelsAIWheelMotion(t *testing.T) {
+	backend := newHazardBackend(t, "stalled")
+	backend.driveFor = 3 * time.Second
+	err := ExecuteLLMMotionWithBackend(act(ActionMoveForward, "100"), stalledLLMStateStream{backend})
+	if err == nil || !strings.Contains(err.Error(), "robot_state_lost") {
+		t.Fatalf("stalled telemetry returned %v", err)
+	}
+	if _, _, stops, cut := backend.counts(); stops != 1 || cut != 1 {
+		t.Fatalf("stops=%d cancelled moves=%d", stops, cut)
 	}
 }
