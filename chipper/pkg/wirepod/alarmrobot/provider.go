@@ -28,8 +28,10 @@ const (
 
 // Provider implements alarms.Provider on the pod's enrolled robots.
 type Provider struct {
-	mu    sync.Mutex
-	locks map[string]chan struct{}
+	mu      sync.Mutex
+	locks   map[string]chan struct{}
+	names   map[string]string
+	namesAt time.Time
 }
 
 // New returns a provider.
@@ -53,6 +55,9 @@ func (p *Provider) Name(esn string) string {
 		if strings.EqualFold(r.Esn, esn) && strings.TrimSpace(r.Name) != "" {
 			return strings.TrimSpace(r.Name)
 		}
+	}
+	if name := p.discoveredName(esn); name != "" {
+		return name
 	}
 	return vars.RobotNameForESN(esn)
 }
