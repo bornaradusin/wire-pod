@@ -868,6 +868,11 @@ function releaseOnLeave() {
 function camStart() {
   camOn = true;
   const img = el("img", { alt: "Camera" });
+  img.onerror = () => {
+    if (!camOn || !img.isConnected) return;
+    camStop();
+    $("camBox").textContent = "No picture from him. If he is asleep, press Take control to wake him, then try again.";
+  };
   img.src = "/cam-stream?serial=" + enc(esn);
   $("camBox").innerHTML = "";
   $("camBox").appendChild(img);
