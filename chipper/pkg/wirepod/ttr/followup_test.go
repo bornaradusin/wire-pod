@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	pb "github.com/digital-dream-labs/api/go/chipperpb"
 	"github.com/fforchino/vector-go-sdk/pkg/vector"
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
 	"github.com/sashabaranov/go-openai"
@@ -126,5 +127,25 @@ func TestExplicitFollowUpStillRunsWithAutomaticFollowUpEnabled(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("explicit request did not reach the robot client")
+	}
+}
+
+func TestPendingFollowUpYieldsNativeYesButKeepsGameAnswer(t *testing.T) {
+	t.Setenv("WIREPOD_FOLLOWUP_LISTEN", "1")
+	t.Setenv("WIREPOD_VOICE_PIPELINE_URL", "")
+	t.Setenv("NEEDLE_URL", "")
+	intents := loadTestIntents(t, "en-US")
+	ordinary, ordinaryStream := intentReq(pb.RobotMode_VOICE_COMMAND)
+	game, gameStream := intentReq(pb.RobotMode_GAME)
+	turn, _ := startFollowUpTurn(ordinary.Device, false)
+	defer followUpReplies.forget(turn)
+	if !followUpReplies.arm(turn, "hello", "Would you like to talk?", time.Now()) {
+		t.Fatal("failed to open a follow-up conversation")
+	}
+	if ProcessTextAll(ordinary, "yes", intents, true) || len(ordinaryStream.sent) != 0 {
+		t.Fatal("a pending follow-up was consumed by the stock affirmative")
+	}
+	if !ProcessTextAll(game, "yes", intents, true) || len(gameStream.sent) != 1 {
+		t.Fatal("native game-mode answer was lost")
 	}
 }

@@ -296,7 +296,7 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 	speakReady := make(chan string)
 	successIntent := make(chan bool)
 
-	turn, previous := startFollowUpTurn(esn, isKG)
+	turn, previous := startFollowUpTurn(esn, isKG || len(pendingFollowUpMessages(esn)) != 0)
 	aireq := followUpAIReq(CreateAIReq(transcribedText, esn, false, isKG), previous)
 
 	stream, err := c.CreateChatCompletionStream(ctx, aireq)

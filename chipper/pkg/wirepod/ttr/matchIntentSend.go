@@ -288,6 +288,7 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 	voiceText = strings.Trim(strings.TrimSpace(voiceText), " .,!?")
 	// a game-mode answer (yes/no to the robot's own question) is only matched against the stock intents
 	gameMode := IsGameMode(req)
+	pendingFollowUp := !gameMode && len(pendingFollowUpMessages(botSerial)) != 0
 	phrase := strings.ToLower
 	if gameMode {
 		voiceText = normalizeAnswer(voiceText)
@@ -306,6 +307,9 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 		logger.Println("Not a custom intent")
 		// Look for a perfect match first
 		for _, b := range intents {
+			if suppressStockFollowUpIntent(b.Name, pendingFollowUp) {
+				continue
+			}
 			for _, c := range b.Keyphrases {
 				if voiceText == phrase(c) {
 					logger.Println("Bot " + botSerial + " Perfect match for intent " + b.Name + " (" + strings.ToLower(c) + ")")
@@ -330,6 +334,9 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 			intentNum = 0
 			matched = 0
 			for _, b := range intents {
+				if suppressStockFollowUpIntent(b.Name, pendingFollowUp) {
+					continue
+				}
 				for _, c := range b.Keyphrases {
 					if p := phrase(c); p != "" && strings.Contains(voiceText, p) && !b.RequireExactMatch && (gameMode || !partOfLongerRequest(voiceText, strings.ToLower(c))) {
 						logger.Println("Bot " + botSerial + " Partial match for intent " + b.Name + " (" + strings.ToLower(c) + ")")
@@ -371,7 +378,7 @@ func KnowledgeGraphResponseIG(req *vtt.IntentGraphRequest, spokenText string, qu
 		QueryText:    queryText,
 		CommandType:  pb.RobotMode_VOICE_COMMAND.String(),
 	}
-	
+
 	if err := req.Stream.Send(&intentGraphSend); err != nil {
 		return err
 	}
