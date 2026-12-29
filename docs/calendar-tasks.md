@@ -16,6 +16,7 @@ Only tasks for the current robot's configured target are spoken from a task-list
 
 Tick **Send “remind me to…” there too** to also send “remind me to…” and
 “list my reminders” to the service for robots that have a list.
+“Remind to” and “remind in” also work then.
 Use this option when the task service delivers CalDAV reminders itself.
 The built-in reminder path handles those phrases by default and on
 robots without a calendar target.

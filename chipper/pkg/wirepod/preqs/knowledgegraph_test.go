@@ -1,7 +1,11 @@
 package processreqs
 
 import (
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	pb "github.com/digital-dream-labs/api/go/chipperpb"
@@ -53,5 +57,32 @@ func TestStreamingKGClosesStreamOnSTTErrorOrEmptyTranscript(t *testing.T) {
 	streamingKG(&vtt.KnowledgeGraphRequest{Device: "00000001", Session: "s", Stream: s}, sr.SpeechRequest{Device: "00000001"})
 	if len(s.sent) != 1 || simCalled != 1 || gotText != "tell me more" {
 		t.Fatalf("normal request: sent=%+v sim=%d text=%q", s.sent, simCalled, gotText)
+	}
+}
+
+func TestKnowledgeGraphRoutesReminderWithoutCallingAI(t *testing.T) {
+	calendar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request["utterance"] != "remind me to get milk in ten minutes" {
+			t.Errorf("unexpected calendar request %v: %v", request, err)
+		}
+		_, _ = w.Write([]byte(`{"task":{"title":"get milk","due_at":"2026-12-29T12:00:00Z"},"notification_scheduled":true}`))
+	}))
+	defer calendar.Close()
+	t.Setenv("VECTOR_TASK_API_URL", calendar.URL)
+	t.Setenv("VECTOR_TASK_API_TOKEN", "test-token")
+	t.Setenv("VECTOR_TASK_TARGETS", `{"00000001":"robot-a"}`)
+	t.Setenv("VECTOR_TASK_ROUTE_REMINDERS", "1")
+	previousSTT, previousFallback := sttHandler, streamKGFunc
+	t.Cleanup(func() { sttHandler, streamKGFunc = previousSTT, previousFallback })
+	sttHandler = func(sr.SpeechRequest) (string, error) { return "remind in ten minutes to get milk", nil }
+	streamKGFunc = func(interface{}, string, string, bool) (string, error) {
+		t.Fatal("local calendar command reached the AI fallback")
+		return "", nil
+	}
+	stream := &mockKGStream{}
+	streamingKGWithFallback(&vtt.KnowledgeGraphRequest{Device: "00000001", Session: "s", Stream: stream}, sr.SpeechRequest{}, false)
+	if len(stream.sent) != 1 || !strings.Contains(stream.sent[0].SpokenText, "saved with a reminder") {
+		t.Fatalf("expected one calendar reply, got %+v", stream.sent)
 	}
 }
