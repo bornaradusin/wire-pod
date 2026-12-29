@@ -25,7 +25,8 @@ const (
 	chunkPace     = 25 * time.Millisecond
 	lockWait      = 20 * time.Second
 	playbackSlack = 80 * time.Millisecond
-	ownAlarmClip  = "anim_timer_beep_02" // his own timer beeps, about 8 seconds
+	ownAlarmClip  = "anim_timer_beep_02" // his own timer beeps
+	ownAlarmTime  = 8500 * time.Millisecond
 )
 
 // Provider implements alarms.Provider on the pod's enrolled robots.
@@ -191,12 +192,24 @@ func refused(st *vectorpb.ResponseStatus) error {
 func playOwnSound(ctx context.Context, robot *vector.Vector) error {
 	ctx, cancel := context.WithTimeout(ctx, sayTimeout)
 	defer cancel()
+	start := time.Now()
 	resp, err := robot.Conn.PlayAnimation(ctx, &vectorpb.PlayAnimationRequest{
 		Animation: &vectorpb.Animation{Name: ownAlarmClip}, Loops: 1, IgnoreBodyTrack: true})
 	if err != nil {
 		return err
 	}
-	return refused(resp.GetStatus())
+	if err := refused(resp.GetStatus()); err != nil {
+		return err
+	}
+	// He answers for whichever clip ends first. Taking control of a sleeping robot starts his wake-up clip, which this
+	// one cuts off: that answer comes at once, and letting go of him then would cut off the alarm sound.
+	if clip := resp.GetAnimation().GetName(); clip != "" && clip != ownAlarmClip {
+		select {
+		case <-ctx.Done():
+		case <-time.After(ownAlarmTime - time.Since(start)):
+		}
+	}
+	return nil
 }
 
 const audioFlush = 300 * time.Millisecond

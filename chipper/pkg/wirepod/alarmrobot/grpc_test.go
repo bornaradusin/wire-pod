@@ -182,3 +182,21 @@ func TestToneTheRobotCouldNotPlayIsAnErrorNotASilentSuccess(t *testing.T) {
 		t.Fatal("a robot reporting playback failure must surface as an error (C18)")
 	}
 }
+
+// PlayAnimation answers at once about the wake-up clip the alarm cut off, like a robot that was asleep.
+func (s *recSrv) PlayAnimation(context.Context, *vectorpb.PlayAnimationRequest) (*vectorpb.PlayAnimationResponse, error) {
+	return &vectorpb.PlayAnimationResponse{Animation: &vectorpb.Animation{Name: "anim_gotosleep_getout_01"}}, nil
+}
+
+func TestAlarmSoundOnASleepingRobotIsNotCutOff(t *testing.T) {
+	_, robot := serveRobot(t)
+	ctx, stop := context.WithTimeout(context.Background(), 600*time.Millisecond)
+	defer stop()
+	start := time.Now()
+	if err := playOwnSound(ctx, robot); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(start); d < 500*time.Millisecond {
+		t.Fatalf("let go of him after %v, his alarm sound had only just started", d)
+	}
+}
