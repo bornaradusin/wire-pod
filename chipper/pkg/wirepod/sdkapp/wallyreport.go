@@ -26,7 +26,8 @@ var (
 		"question_len": true, "net_name": true, "remote_log": true, "speech_level": true,
 		"button_press": true, "light_pack": true, "habitat": true, "version": true, "features": true,
 		"os_version": true, "styles": true, "sleep_times": true, "scanlines": true, "face_overlay": true,
-		"face_overlay_opacity": true, "update": true, "startle_wait": true}
+		"face_overlay_opacity": true, "update": true, "startle_wait": true,
+		"alarm": true, "deep_sleep": true, "mic": true}
 )
 
 func init() {
@@ -67,7 +68,7 @@ func wallyReportHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		max := 64
 		if k == "features" {
-			max = 256 // the list of what the robot can do grows with each version
+			max = 512 // the list of what the robot can do grows with each version
 		}
 		if wallyReportKey[k] && len(v) <= max && !strings.ContainsAny(v, "<>\"'&") {
 			got[k] = v
@@ -91,7 +92,7 @@ func wallyReportHandler(w http.ResponseWriter, r *http.Request) {
 
 func settingsChanged(a, b map[string]string) bool {
 	for _, k := range []string{"button_press", "light_pack", "light_custom", "habitat", "features", "version",
-		"styles", "sleep_times", "scanlines", "face_overlay", "face_overlay_opacity", "update"} {
+		"styles", "sleep_times", "scanlines", "face_overlay", "face_overlay_opacity", "update", "deep_sleep", "mic"} {
 		if a[k] != b[k] {
 			return true
 		}

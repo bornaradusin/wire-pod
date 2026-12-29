@@ -25,7 +25,7 @@ const (
 	chunkPace     = 25 * time.Millisecond
 	lockWait      = 20 * time.Second
 	playbackSlack = 80 * time.Millisecond
-	ownAlarmClip  = "anim_timer_beep_loop_01" // his own timer alarm, with its sound
+	ownAlarmClip  = "anim_timer_beep_02" // his own timer beeps, about 8 seconds
 )
 
 // Provider implements alarms.Provider on the pod's enrolled robots.

@@ -42,7 +42,7 @@ func SetQuietEnabled(serial string, enable bool) error {
 	return nil
 }
 
-// DeepSleepOn reports whether the robot said he is in Deep sleep.
+// DeepSleepOn reports whether Deep sleep is set to always (not only "when he sleeps").
 func DeepSleepOn(serial string) bool { return wallyReport(serial)["deep_sleep"] == "on" }
 
 // RobotResting: Quiet mode or Deep sleep is on, so wire-pod starts nothing on him by itself.

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"image"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -734,59 +733,18 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/api-sdk/take_photo":
 		// the robot takes photos only as a voice intent: queue it, then wake him so his next request gets it
 		wirepod_ttr.QueueIntent(robotObj.ESN, "intent_photo_take_extend", map[string]string{"entity_photo_selfie": ""})
-		consoleURL := "http://" + net.JoinHostPort(vars.HostOnly(robotObj.Target), "8889") + "/consolevarset?key=FakeButtonPressType&value=singlePressDetected"
-		resp, err := (&http.Client{Timeout: 10 * time.Second}).Get(consoleURL)
-		if err != nil {
+		if err := makeHimListen(robotObj, false); err != nil {
 			wirepod_ttr.DropQueuedIntent(robotObj.ESN)
-			fmt.Fprint(w, "error: couldn't wake him: "+err.Error())
+			fmt.Fprint(w, "error: "+err.Error())
 			return
 		}
-		resp.Body.Close()
 		fmt.Fprint(w, "success")
 		return
 	case r.URL.Path == "/api-sdk/trigger_wake_word":
-		robotIP := vars.HostOnly(robotObj.Target)
-		consoleURL := "http://" + net.JoinHostPort(robotIP, "8889") + "/consolevarset?key=FakeButtonPressType&value=singlePressDetected"
-
-		client := &http.Client{
-			Timeout: 10 * time.Second,
-		}
-
-		// The robot treats this as a single press on his back. On WallyOS the back button can be set to
-		// something else (Home Assistant, mute, time and weather): it is set to "listen" for this press and
-		// put back right after, so the button always makes him listen.
-		restore := ""
-		if rep := wallyReport(robotObj.ESN); hasFeature(rep, "button_press") {
-			if cur := robotSettings(robotObj.ESN).BackButton.Value; cur != "listen" {
-				if err := sendWallySetting(robotObj.ESN, "button_press", "listen"); err == nil {
-					restore = cur
-					time.Sleep(700 * time.Millisecond)
-				}
-			}
-		}
-		if restore != "" {
-			defer func() {
-				go func() {
-					time.Sleep(time.Second)
-					if err := sendWallySetting(robotObj.ESN, "button_press", restore); err != nil {
-						logger.Println("Hey Wally button: couldn't put the back button back to " + restore + ": " + err.Error())
-					}
-				}()
-			}()
-		}
-
-		resp, err := client.Get(consoleURL)
-		if err != nil {
+		if err := makeHimListen(robotObj, true); err != nil {
 			http.Error(w, "Failed to trigger wake word: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
-		defer resp.Body.Close()
-
-		if resp.StatusCode != http.StatusOK {
-			http.Error(w, "Consolevars returned error", resp.StatusCode)
-			return
-		}
-
 		fmt.Fprint(w, "success")
 		return
 	}

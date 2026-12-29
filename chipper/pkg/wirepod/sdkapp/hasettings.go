@@ -279,7 +279,28 @@ type optionID struct {
 	ID string `json:"id"`
 }
 
+// deepSleepModes: off; sleep = whenever he sleeps, he sleeps deeply; on = asleep until it is switched off
+var deepSleepModes = []string{"off", "sleep", "on"}
+
+// a switch on the robot page: "on" or "off" (Deep sleep: one of deepSleepModes)
+type onOffSetting struct {
+	Value     string `json:"value"`
+	Available bool   `json:"available"`
+}
+
+func onOffFrom(on, available bool) onOffSetting {
+	if on {
+		return onOffSetting{"on", available}
+	}
+	return onOffSetting{"off", available}
+}
+
 type robotLightSettings struct {
+	Rest struct {
+		Quiet     onOffSetting `json:"quiet"`      // awake but silent, stays where he is (any robot)
+		DeepSleep onOffSetting `json:"deep_sleep"` // WallyOS 1.4.5 or later
+		Mic       onOffSetting `json:"mic"`        // WallyOS 1.4.5 or later
+	} `json:"rest"`
 	BackButton struct {
 		Value      string     `json:"value"`
 		Action     string     `json:"action"`
@@ -361,6 +382,12 @@ func robotSettings(esn string) robotLightSettings {
 		s.LightPack.Options = lightPacks
 		s.LightPack.Credits = lightCredits
 	}
+	s.Rest.Quiet = onOffFrom(QuietEnabled(esn), true)
+	s.Rest.DeepSleep = onOffFrom(false, hasFeature(rep, "deep_sleep"))
+	if slices.Contains(deepSleepModes, rep["deep_sleep"]) {
+		s.Rest.DeepSleep.Value = rep["deep_sleep"]
+	}
+	s.Rest.Mic = onOffFrom(rep["mic"] != "off", hasFeature(rep, "mic"))
 	s.Habitat.Value = rep["habitat"]
 	if s.Habitat.Value != "on" {
 		s.Habitat.Value = "off"
@@ -468,6 +495,9 @@ type settingsChange struct {
 	LightPack        *string                 `json:"light_pack"`
 	LightCustom      *map[string]customLight `json:"light_custom"`
 	LightCustomReset bool                    `json:"light_custom_reset"`
+	Quiet            *string                 `json:"quiet"`
+	DeepSleep        *string                 `json:"deep_sleep"`
+	Mic              *string                 `json:"mic"`
 	Habitat          *string                 `json:"habitat"`
 	Styles           *[]string               `json:"styles"`
 	SleepTimes       *struct {
@@ -519,6 +549,32 @@ func applySettings(esn string, ch settingsChange) error {
 			return err
 		}
 		noteWallySetting(esn, "light_pack", v)
+	}
+	if ch.Quiet != nil {
+		if *ch.Quiet != "on" && *ch.Quiet != "off" {
+			return errors.New("quiet mode is on or off")
+		}
+		if err := SetQuietEnabled(esn, *ch.Quiet == "on"); err != nil {
+			return err
+		}
+	}
+	for _, sw := range []struct {
+		key, name string
+		value     *string
+		allowed   []string
+	}{{"deep_sleep", "Deep sleep", ch.DeepSleep, deepSleepModes}, {"mic", "the microphone switch", ch.Mic, []string{"off", "on"}}} {
+		if sw.value == nil {
+			continue
+		}
+		if !slices.Contains(sw.allowed, *sw.value) {
+			return errors.New(sw.key + " is one of: " + strings.Join(sw.allowed, ", "))
+		}
+		if !hasFeature(rep, sw.key) {
+			return errors.New("this robot doesn't have " + sw.name + " (needs WallyOS 1.4.5 or later)")
+		}
+		if err := pushWallySetting(esn, sw.key, *sw.value); err != nil {
+			return err
+		}
 	}
 	if ch.Habitat != nil {
 		v := *ch.Habitat
