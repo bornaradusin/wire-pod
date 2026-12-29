@@ -15,6 +15,7 @@ import (
 	"github.com/fforchino/vector-go-sdk/pkg/vector"
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
 	"google.golang.org/grpc"
+	"google.golang.org/protobuf/proto"
 )
 
 type fakeCamera struct {
@@ -136,5 +137,33 @@ func TestCameraStartupTimeoutCancelsBlockedFeed(t *testing.T) {
 		}
 	case <-ctx.Done():
 		t.Fatal("blocked camera feed survived the startup timeout")
+	}
+}
+
+func TestCameraEnableUsesFirmwareWireField(t *testing.T) {
+	for _, test := range []struct {
+		enable bool
+		wire   []byte
+	}{
+		{true, []byte{0x08, 0x01}},
+		{false, nil},
+	} {
+		got, err := proto.Marshal(cameraStreamingRequest(test.enable))
+		if err != nil || !bytes.Equal(got, test.wire) {
+			t.Errorf("enable=%v: wire bytes %x, want %x, error %v", test.enable, got, test.wire, err)
+		}
+	}
+}
+
+func TestCameraRePrimesBeforeInitialFrameDeadline(t *testing.T) {
+	client := &fakeCamera{opens: 1, enabled: true}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	robot := &Robot{Ctx: ctx, Vector: &vector.Vector{Conn: client}}
+	robot.pumpCamera(&camFeed{ctx: ctx}, 80*time.Millisecond, time.Second)
+	client.mu.Lock()
+	defer client.mu.Unlock()
+	if len(client.sets) == 0 || !client.sets[0] {
+		t.Fatal("camera was not re-primed when firmware reported enabled with no frames")
 	}
 }
