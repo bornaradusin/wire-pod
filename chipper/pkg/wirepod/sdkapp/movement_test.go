@@ -176,12 +176,6 @@ func TestTurnHeadLiftAndStopEndpoints(t *testing.T) {
 }
 
 func TestMoveWheelsMidMotionCliffAbortLockoutAndReverseEscape(t *testing.T) {
-	oldPoll := sdkStatePollInterval
-	sdkStatePollInterval = 10 * time.Millisecond
-	t.Cleanup(func() {
-		sdkStatePollInterval = oldPoll
-		clearSDKForwardLock("00ab0002")
-	})
 	client := &fakeSDKMotionClient{
 		state: &vectorpb.RobotState{Status: 0, ProxData: &vectorpb.ProxData{DistanceMm: 500}},
 	}
@@ -223,14 +217,12 @@ func TestMoveWheelsMidMotionCliffAbortLockoutAndReverseEscape(t *testing.T) {
 	client.state = &vectorpb.RobotState{Status: 0, ProxData: &vectorpb.ProxData{DistanceMm: 500}}
 	client.mu.Unlock()
 	time.Sleep(420 * time.Millisecond)
-	if why := sdkForwardLock("00ab0002"); why != "" {
+	if why := botconn.WheelForwardLock("00ab0002"); why != "" {
 		t.Fatalf("expected lockout cleared after clean >=30mm reverse, still %q", why)
 	}
 }
 
-func TestMotionHandlersPopulateValidIncrementingActionTag(t *testing.T) {
-	botconn.SetNextActionTag(botconn.LastActionTag)
-
+func TestMotionHandlersPopulateValidDistinctActionTags(t *testing.T) {
 	client := &fakeSDKMotionClient{
 		state: &vectorpb.RobotState{Status: 0, ProxData: &vectorpb.ProxData{DistanceMm: 500}},
 	}
@@ -243,17 +235,17 @@ func TestMotionHandlersPopulateValidIncrementingActionTag(t *testing.T) {
 	recLift := httptest.NewRecorder()
 	handleSetLiftHeightWithClient(recLift, httptest.NewRequest(http.MethodGet, "/api-sdk/set_lift_height?serial=00ab0001&height_pct=25", nil), context.Background(), client)
 
-	if len(client.driveCalls) != 1 || client.driveCalls[0].IdTag != botconn.LastActionTag {
-		t.Fatalf("expected DriveStraight IdTag=%d, got %+v", botconn.LastActionTag, client.driveCalls)
+	if len(client.driveCalls) != 1 || len(client.turnCalls) != 1 || len(client.headCalls) != 1 || len(client.liftCalls) != 1 {
+		t.Fatal("not every motion reached the firmware client")
 	}
-	if len(client.turnCalls) != 1 || client.turnCalls[0].IdTag != botconn.FirstActionTag {
-		t.Fatalf("expected TurnInPlace IdTag wrapped to %d, got %+v", botconn.FirstActionTag, client.turnCalls)
-	}
-	if len(client.headCalls) != 1 || client.headCalls[0].IdTag != botconn.FirstActionTag+1 {
-		t.Fatalf("expected SetHeadAngle IdTag=%d, got %+v", botconn.FirstActionTag+1, client.headCalls)
-	}
-	if len(client.liftCalls) != 1 || client.liftCalls[0].IdTag != botconn.FirstActionTag+2 {
-		t.Fatalf("expected SetLiftHeight IdTag=%d, got %+v", botconn.FirstActionTag+2, client.liftCalls)
+	tags := []int32{client.driveCalls[0].IdTag, client.turnCalls[0].IdTag, client.headCalls[0].IdTag, client.liftCalls[0].IdTag}
+	first, last := int32(vectorpb.ActionTagConstants_FIRST_SDK_TAG), int32(vectorpb.ActionTagConstants_LAST_SDK_TAG)
+	seen := make(map[int32]bool)
+	for _, tag := range tags {
+		if tag < first || tag > last || seen[tag] {
+			t.Fatalf("invalid or reused SDK action tag %d in %v", tag, tags)
+		}
+		seen[tag] = true
 	}
 }
 
@@ -270,5 +262,54 @@ func TestSDKMotionRejectsFirmwareActionFailure(t *testing.T) {
 	result := &vectorpb.ActionResult{Code: vectorpb.ActionResult_ACTION_RESULT_RUNNING}
 	if err := checkSDKMotionResponse(status, result, nil); err == nil {
 		t.Fatal("a non-success robot action was reported as complete")
+	}
+}
+
+type stalledSDKStateStream struct{ *fakeSDKMotionClient }
+
+func (s stalledSDKStateStream) OpenRobotStateStream(ctx context.Context) (func() (*vectorpb.RobotState, error), error) {
+	return func() (*vectorpb.RobotState, error) {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}, nil
+}
+
+func (s stalledSDKStateStream) DriveStraight(ctx context.Context, _ *vectorpb.DriveStraightRequest) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func TestStalledTelemetryStopsTimedWheelsAndStraightDrive(t *testing.T) {
+	for _, route := range []string{"drive_straight", "move_wheels"} {
+		t.Run(route, func(t *testing.T) {
+			client := stalledSDKStateStream{&fakeSDKMotionClient{
+				state: &vectorpb.RobotState{ProxData: &vectorpb.ProxData{DistanceMm: 500}},
+			}}
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			req := httptest.NewRequest(http.MethodGet, "/api-sdk/"+route+"?serial=00cc0042&dist_mm=100&lw=100&rw=100&duration_ms=3000", nil)
+			rec := httptest.NewRecorder()
+			if route == "drive_straight" {
+				handleDriveStraightWithClient(rec, req, ctx, client)
+				if !strings.Contains(rec.Body.String(), "robot_state_unavailable") {
+					t.Fatalf("drive continued without telemetry: %s", rec.Body)
+				}
+			} else {
+				handleMoveWheelsWithClient(rec, req, "00cc0042", ctx, client)
+				deadline := time.After(time.Second)
+				tick := time.NewTicker(10 * time.Millisecond)
+				defer tick.Stop()
+				for client.stops() == 0 {
+					select {
+					case <-deadline:
+						t.Fatal("timed wheels did not stop promptly after telemetry stalled")
+					case <-tick.C:
+					}
+				}
+			}
+			if client.stops() != 1 {
+				t.Fatalf("stop calls = %d", client.stops())
+			}
+		})
 	}
 }

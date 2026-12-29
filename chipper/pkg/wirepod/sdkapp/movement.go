@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
@@ -180,40 +179,6 @@ func (c liveSDKMotionClient) StopAllMotors(ctx context.Context) error {
 	return checkSDKMotionResponse(resp.GetStatus(), nil, err)
 }
 
-var (
-	wheelGenMu      sync.Mutex
-	sdkWheelLocks   sync.Map
-	wheelGenMap     = map[string]uint64{}
-	sdkCliffLockMu  sync.Mutex
-	sdkCliffLockMap = map[string]string{}
-)
-
-func sdkLockKey(esn string) string {
-	k := strings.TrimSpace(strings.ToLower(esn))
-	if k == "" {
-		return "default"
-	}
-	return k
-}
-
-func lockSDKForward(esn, reason string) {
-	sdkCliffLockMu.Lock()
-	defer sdkCliffLockMu.Unlock()
-	sdkCliffLockMap[sdkLockKey(esn)] = reason
-}
-
-func sdkForwardLock(esn string) string {
-	sdkCliffLockMu.Lock()
-	defer sdkCliffLockMu.Unlock()
-	return sdkCliffLockMap[sdkLockKey(esn)]
-}
-
-func clearSDKForwardLock(esn string) {
-	sdkCliffLockMu.Lock()
-	defer sdkCliffLockMu.Unlock()
-	delete(sdkCliffLockMap, sdkLockKey(esn))
-}
-
 func sdkHazardOf(st *vectorpb.RobotState) string {
 	if st == nil {
 		return ""
@@ -227,26 +192,6 @@ func sdkHazardOf(st *vectorpb.RobotState) string {
 		return "cliff_detected"
 	}
 	return ""
-}
-
-func bumpWheelGen(esn string) uint64 {
-	wheelGenMu.Lock()
-	defer wheelGenMu.Unlock()
-	wheelGenMap[sdkLockKey(esn)]++
-	return wheelGenMap[sdkLockKey(esn)]
-}
-
-func lockSDKWheelCommand(esn string) func() {
-	value, _ := sdkWheelLocks.LoadOrStore(sdkLockKey(esn), &sync.Mutex{})
-	mu := value.(*sync.Mutex)
-	mu.Lock()
-	return mu.Unlock
-}
-
-func currentWheelGen(esn string) uint64 {
-	wheelGenMu.Lock()
-	defer wheelGenMu.Unlock()
-	return wheelGenMap[sdkLockKey(esn)]
 }
 
 func clampSDKFloat(v, lo, hi float64) float64 {
@@ -334,56 +279,35 @@ func trimSDKToFDist(prox *vectorpb.ProxData, distMm float64) (float64, string) {
 	return distMm, ""
 }
 
-func watchSDKStateHazard(ctx context.Context, client SDKMotionClient, fromCliff bool, stopGenFn func() bool) string {
+func watchSDKStateHazard(ctx context.Context, client SDKMotionClient, fromCliff bool) string {
+	streamCtx, cancelReceive := context.WithCancel(ctx)
+	defer cancelReceive()
 	if streamer, ok := client.(sdkStateStreamer); ok {
-		if recv, err := streamer.OpenRobotStateStream(ctx); err == nil && recv != nil {
-			return watchSDKWithNext(ctx, recv, fromCliff, stopGenFn)
+		if recv, err := streamer.OpenRobotStateStream(streamCtx); err == nil && recv != nil {
+			return watchSDKWithNext(ctx, cancelReceive, recv, fromCliff)
 		}
 	}
 	pollNext := func() (*vectorpb.RobotState, error) {
 		t := time.NewTimer(sdkStatePollInterval)
 		defer t.Stop()
 		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
+		case <-streamCtx.Done():
+			return nil, streamCtx.Err()
 		case <-t.C:
-			return client.SampleRobotState(ctx)
+			return client.SampleRobotState(streamCtx)
 		}
 	}
-	return watchSDKWithNext(ctx, pollNext, fromCliff, stopGenFn)
+	return watchSDKWithNext(ctx, cancelReceive, pollNext, fromCliff)
 }
 
-// nextFresh is next with a limit, so a state stream that goes quiet counts as lost.
-func nextFresh(ctx context.Context, next func() (*vectorpb.RobotState, error)) (*vectorpb.RobotState, error) {
-	type result struct {
-		st  *vectorpb.RobotState
-		err error
-	}
-	got := make(chan result, 1)
-	go func() {
-		st, err := next()
-		got <- result{st, err}
-	}()
-	timer := time.NewTimer(sdkStateSampleTimeout)
-	defer timer.Stop()
-	select {
-	case r := <-got:
-		return r.st, r.err
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case <-timer.C:
-		return nil, fmt.Errorf("robot_state is late")
-	}
-}
-
-func watchSDKWithNext(ctx context.Context, next func() (*vectorpb.RobotState, error), fromCliff bool, stopGenFn func() bool) string {
-	for i := 0; i < sdkWatchMaxSteps; i++ {
-		if ctx.Err() != nil || (stopGenFn != nil && stopGenFn()) {
+func watchSDKWithNext(ctx context.Context, cancelReceive context.CancelFunc, next func() (*vectorpb.RobotState, error), fromCliff bool) string {
+	for range sdkWatchMaxSteps {
+		if ctx.Err() != nil {
 			return ""
 		}
-		st, err := nextFresh(ctx, next)
+		st, err := botconn.ReadFreshRobotState(cancelReceive, next)
 		if err != nil || st == nil {
-			if ctx.Err() != nil || (stopGenFn != nil && stopGenFn()) {
+			if ctx.Err() != nil {
 				return ""
 			}
 			return "robot_state_unavailable"
@@ -393,7 +317,7 @@ func watchSDKWithNext(ctx context.Context, next func() (*vectorpb.RobotState, er
 			if h == "cliff_detected" {
 				continue
 			}
-			if st != nil && h == "" {
+			if h == "" {
 				fromCliff = false
 			}
 		}
@@ -401,29 +325,21 @@ func watchSDKWithNext(ctx context.Context, next func() (*vectorpb.RobotState, er
 			return h
 		}
 	}
-	return ""
+	return "robot_state_unavailable"
 }
 
-func stopSDKMotorsSafe(client SDKMotionClient) {
-	sctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+func monitorMoveWheels(wheel *botconn.WheelCommand, esn string, d time.Duration, fromCliff, clearAfter bool, client SDKMotionClient) {
+	wctx, cancel := context.WithTimeout(wheel.Context(), d)
 	defer cancel()
-	_ = client.StopAllMotors(sctx)
-}
-
-func monitorMoveWheels(expectedGen uint64, esn string, d time.Duration, fromCliff, clearAfter bool, client SDKMotionClient) {
-	wctx, cancel := context.WithTimeout(context.Background(), d)
-	defer cancel()
-	staleFn := func() bool { return currentWheelGen(esn) != expectedGen }
-	hazard := watchSDKStateHazard(wctx, client, fromCliff, staleFn)
-	unlock := lockSDKWheelCommand(esn)
-	defer unlock()
-	if staleFn() {
+	hazard := watchSDKStateHazard(wctx, client, fromCliff)
+	if wheel.Context().Err() != nil {
 		return
 	}
-	stopSDKMotorsSafe(client)
 	if hazard != "" {
-		if hazard != "robot_state_unavailable" {
-			lockSDKForward(esn, hazard)
+		if hazard == "robot_state_unavailable" {
+			_ = wheel.Finish(true)
+		} else {
+			_ = wheel.StopForHazard(hazard)
 		}
 		logger.Println("move_wheels stopped for " + esn + ": " + hazard)
 		return
@@ -431,39 +347,43 @@ func monitorMoveWheels(expectedGen uint64, esn string, d time.Duration, fromClif
 	if clearAfter {
 		sample, stop := context.WithTimeout(context.Background(), sdkStateSampleTimeout)
 		defer stop()
-		if state, err := client.SampleRobotState(sample); err == nil && state != nil && sdkHazardOf(state) == "" {
-			clearSDKForwardLock(esn)
+		// Stop at the duration boundary before considering another motion.
+		if err := wheel.Finish(true); err != nil {
+			return
 		}
+		if state, err := client.SampleRobotState(sample); err == nil && state != nil && sdkHazardOf(state) == "" {
+			wheel.ClearForwardLock()
+		}
+		return
 	}
+	_ = wheel.Finish(true)
 }
 
-func runGuardedMotion(ctx context.Context, esn string, fromCliff bool, client SDKMotionClient, call func(context.Context) error) (string, error) {
-	unlock := lockSDKWheelCommand(esn)
-	gen := bumpWheelGen(esn) // timed wheel moves from before must not stop this one
-	unlock()
-	wctx, cancelWatch := context.WithCancel(context.Background())
-	mctx, cancelMove := context.WithCancel(ctx)
+func runGuardedMotion(ctx context.Context, esn string, forward, fromCliff, clears bool, client SDKMotionClient, call func(context.Context) error) (string, error) {
+	wheel, err := botconn.BeginWheelCommand(ctx, esn, forward, client.StopAllMotors)
+	if err != nil {
+		return "", err
+	}
+	wctx, cancelWatch := context.WithCancel(wheel.Context())
 	defer cancelWatch()
-	defer cancelMove()
 	hazardCh := make(chan string, 1)
 	go func() {
-		h := watchSDKStateHazard(wctx, client, fromCliff, nil)
-		if h != "" {
-			cancelMove()
-			stopSDKMotorsSafe(client)
+		h := watchSDKStateHazard(wctx, client, fromCliff)
+		if h == "robot_state_unavailable" {
+			_ = wheel.Finish(true)
+		} else if h != "" {
+			_ = wheel.StopForHazard(h)
 		}
 		hazardCh <- h
 	}()
-	err := call(mctx)
+	err = call(wheel.Context())
 	cancelWatch()
 	if h := <-hazardCh; h != "" {
-		if h != "robot_state_unavailable" {
-			lockSDKForward(esn, h)
-		}
 		return h, fmt.Errorf("%s", h)
 	}
-	if err != nil && currentWheelGen(esn) == gen {
-		stopSDKMotorsSafe(client)
+	_ = wheel.Finish(err != nil)
+	if err == nil && clears {
+		wheel.ClearForwardLock()
 	}
 	return "", err
 }
@@ -503,11 +423,8 @@ func handleMoveWheelsWithClient(w http.ResponseWriter, r *http.Request, esn stri
 		return
 	}
 	durMs := int(clampSDKFloat(durFloat, float64(sdkMinWheelDurMs), float64(sdkMaxWheelDurMs)))
-	unlock := lockSDKWheelCommand(esn)
-	defer unlock()
 	if lw == 0 && rw == 0 {
-		bumpWheelGen(esn)
-		if err := client.StopAllMotors(ctx); err != nil {
+		if err := botconn.StopWheelCommand(ctx, esn, client.StopAllMotors); err != nil {
 			fmt.Fprint(w, "error: "+err.Error())
 			return
 		}
@@ -517,7 +434,7 @@ func handleMoveWheelsWithClient(w http.ResponseWriter, r *http.Request, esn stri
 	isForward := lw > 0 || rw > 0
 	isPureReverse := lw <= 0 && rw <= 0 && (lw < 0 || rw < 0)
 	if isForward {
-		if why := sdkForwardLock(esn); why != "" {
+		if why := botconn.WheelForwardLock(esn); why != "" {
 			fmt.Fprint(w, "error: cliff_lockout ("+why+")")
 			return
 		}
@@ -531,21 +448,29 @@ func handleMoveWheelsWithClient(w http.ResponseWriter, r *http.Request, esn stri
 		fmt.Fprint(w, "error: "+reason)
 		return
 	}
-	gen := bumpWheelGen(esn)
-	if err := client.DriveWheels(ctx, &vectorpb.DriveWheelsRequest{
+	wheel, err := botconn.BeginWheelCommand(context.Background(), esn, isForward, client.StopAllMotors)
+	if err != nil {
+		fmt.Fprint(w, "error: "+err.Error())
+		return
+	}
+	dispatch, cancelDispatch := context.WithCancel(ctx)
+	defer cancelDispatch()
+	stopDispatch := context.AfterFunc(wheel.Context(), cancelDispatch)
+	defer stopDispatch()
+	revDistMm := -0.5 * (lw + rw) * float64(durMs) / 1000.0
+	clearAfter := isPureReverse && revDistMm >= sdkCliffClearBackMm
+	fromCliff := isPureReverse && (st.Status&sdkStatusCliffDetected != 0)
+	go monitorMoveWheels(wheel, esn, time.Duration(durMs)*time.Millisecond, fromCliff, clearAfter, client)
+	if err := client.DriveWheels(dispatch, &vectorpb.DriveWheelsRequest{
 		LeftWheelMmps:   float32(lw),
 		RightWheelMmps:  float32(rw),
 		LeftWheelMmps2:  float32(lw),
 		RightWheelMmps2: float32(rw),
 	}); err != nil {
-		stopSDKMotorsSafe(client)
+		_ = wheel.Finish(true)
 		fmt.Fprint(w, "error: "+err.Error())
 		return
 	}
-	revDistMm := -0.5 * (lw + rw) * float64(durMs) / 1000.0
-	clearAfter := isPureReverse && revDistMm >= sdkCliffClearBackMm
-	fromCliff := isPureReverse && (st.Status&sdkStatusCliffDetected != 0)
-	go monitorMoveWheels(gen, esn, time.Duration(durMs)*time.Millisecond, fromCliff, clearAfter, client)
 	writeSDKJSON(w, map[string]interface{}{"ok": true, "lw": lw, "rw": rw, "duration_ms": durMs})
 }
 
@@ -566,13 +491,13 @@ func handleDriveStraightWithClient(w http.ResponseWriter, r *http.Request, ctx c
 	}
 	reqDist, speed := clampSDKFloat(distRaw, sdkMinDistMm, sdkMaxDistMm), clampSDKFloat(spdRaw, sdkMinSpeedMmps, sdkMaxSpeedMmps)
 	esn := r.FormValue("serial")
+	allowOccluded := r.FormValue("allow_occluded_tof") == "true" || r.FormValue("allow_occluded_tof") == "1"
 	if reqDist > 0 {
-		if why := sdkForwardLock(esn); why != "" {
+		if why := botconn.WheelForwardLock(esn); why != "" {
 			fmt.Fprint(w, "error: cliff_lockout ("+why+")")
 			return
 		}
 	}
-	allowOccluded := r.FormValue("allow_occluded_tof") == "true" || r.FormValue("allow_occluded_tof") == "1"
 	st, err := client.SampleRobotState(ctx)
 	if err != nil {
 		fmt.Fprint(w, "error: robot_state unavailable: "+err.Error())
@@ -586,17 +511,16 @@ func handleDriveStraightWithClient(w http.ResponseWriter, r *http.Request, ctx c
 	fromCliff := reqDist < 0 && (st.Status&sdkStatusCliffDetected != 0)
 	dctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	_, err = runGuardedMotion(dctx, esn, fromCliff, client, func(mctx context.Context) error {
-		return client.DriveStraight(mctx, &vectorpb.DriveStraightRequest{
-			SpeedMmps: float32(speed), DistMm: float32(safeDist), ShouldPlayAnimation: false, IdTag: botconn.NextActionTag(),
+	_, err = runGuardedMotion(dctx, esn, reqDist > 0, fromCliff, safeDist <= -sdkCliffClearBackMm, client, func(mctx context.Context) error {
+		return botconn.WithSDKActionTag(func(tag int32) error {
+			return client.DriveStraight(mctx, &vectorpb.DriveStraightRequest{
+				SpeedMmps: float32(speed), DistMm: float32(safeDist), ShouldPlayAnimation: false, IdTag: tag,
+			})
 		})
 	})
 	if err != nil {
 		fmt.Fprint(w, "error: "+err.Error())
 		return
-	}
-	if safeDist <= -sdkCliffClearBackMm {
-		clearSDKForwardLock(esn)
 	}
 	writeSDKJSON(w, map[string]interface{}{
 		"ok": true, "dist_mm": safeDist, "speed_mmps": speed,
@@ -633,18 +557,17 @@ func handleTurnInPlaceWithClient(w http.ResponseWriter, r *http.Request, ctx con
 	}
 	tctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	_, err = runGuardedMotion(tctx, esn, false, client, func(mctx context.Context) error {
-		return client.TurnInPlace(mctx, &vectorpb.TurnInPlaceRequest{
-			AngleRad: float32(ang * math.Pi / 180.0), SpeedRadPerSec: float32(spd * math.Pi / 180.0),
-			AccelRadPerSec2: 10.0, TolRad: 0.035, IdTag: botconn.NextActionTag(),
+	_, err = runGuardedMotion(tctx, esn, false, false, math.Abs(ang) >= sdkCliffClearTurnDeg, client, func(mctx context.Context) error {
+		return botconn.WithSDKActionTag(func(tag int32) error {
+			return client.TurnInPlace(mctx, &vectorpb.TurnInPlaceRequest{
+				AngleRad: float32(ang * math.Pi / 180.0), SpeedRadPerSec: float32(spd * math.Pi / 180.0),
+				AccelRadPerSec2: 10.0, TolRad: 0.035, IdTag: tag,
+			})
 		})
 	})
 	if err != nil {
 		fmt.Fprint(w, "error: "+err.Error())
 		return
-	}
-	if math.Abs(ang) >= sdkCliffClearTurnDeg {
-		clearSDKForwardLock(esn)
 	}
 	writeSDKJSON(w, map[string]interface{}{
 		"ok": true, "angle_deg": ang, "speed_dps": spd,
@@ -674,12 +597,14 @@ func handleSetHeadAngleWithClient(w http.ResponseWriter, r *http.Request, ctx co
 	}
 	hctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if err := client.SetHeadAngle(hctx, &vectorpb.SetHeadAngleRequest{
-		AngleRad:          float32(ang * math.Pi / 180.0),
-		MaxSpeedRadPerSec: 10.0,
-		AccelRadPerSec2:   10.0,
-		DurationSec:       0.5,
-		IdTag:             botconn.NextActionTag(),
+	if err := botconn.WithSDKActionTag(func(tag int32) error {
+		return client.SetHeadAngle(hctx, &vectorpb.SetHeadAngleRequest{
+			AngleRad:          float32(ang * math.Pi / 180.0),
+			MaxSpeedRadPerSec: 10.0,
+			AccelRadPerSec2:   10.0,
+			DurationSec:       0.5,
+			IdTag:             tag,
+		})
 	}); err != nil {
 		fmt.Fprint(w, "error: "+err.Error())
 		return
@@ -710,12 +635,14 @@ func handleSetLiftHeightWithClient(w http.ResponseWriter, r *http.Request, ctx c
 	}
 	lctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if err := client.SetLiftHeight(lctx, &vectorpb.SetLiftHeightRequest{
-		HeightMm:          float32(mm),
-		MaxSpeedRadPerSec: 10.0,
-		AccelRadPerSec2:   10.0,
-		DurationSec:       0.5,
-		IdTag:             botconn.NextActionTag(),
+	if err := botconn.WithSDKActionTag(func(tag int32) error {
+		return client.SetLiftHeight(lctx, &vectorpb.SetLiftHeightRequest{
+			HeightMm:          float32(mm),
+			MaxSpeedRadPerSec: 10.0,
+			AccelRadPerSec2:   10.0,
+			DurationSec:       0.5,
+			IdTag:             tag,
+		})
 	}); err != nil {
 		fmt.Fprint(w, "error: "+err.Error())
 		return
@@ -728,12 +655,9 @@ func handleStopMotors(w http.ResponseWriter, r *http.Request, robotObj *Robot) {
 }
 
 func handleStopMotorsWithClient(w http.ResponseWriter, r *http.Request, esn string, ctx context.Context, client SDKMotionClient) {
-	unlock := lockSDKWheelCommand(esn)
-	defer unlock()
-	bumpWheelGen(esn)
 	sctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	if err := client.StopAllMotors(sctx); err != nil {
+	if err := botconn.StopWheelCommand(sctx, esn, client.StopAllMotors); err != nil {
 		fmt.Fprint(w, "error: "+err.Error())
 		return
 	}
