@@ -27,23 +27,34 @@ func touch(raw uint32, touched bool) *vectorpb.Event {
 }
 
 func TestTouchAndWakeWordEndTheRing(t *testing.T) {
+	const esn = "00ab0001"
 	wake := &vectorpb.Event{EventType: &vectorpb.Event_WakeWord{WakeWord: &vectorpb.WakeWord{}}}
-	long := []*vectorpb.Event{touch(600, false)}
-	for range touchSamples {
-		long = append(long, touch(700, false))
+	readings := func(raws ...uint32) (evs []*vectorpb.Event) {
+		for _, raw := range raws {
+			evs = append(evs, touch(raw, false))
+		}
+		return
 	}
 	for name, c := range map[string]struct {
+		rest uint32 // known from the beeps before
 		evs  []*vectorpb.Event
 		want error
 	}{
-		"touched":     {long, alarms.ErrTouched},
-		"one blip":    {[]*vectorpb.Event{touch(600, false), touch(900, false), touch(600, false)}, nil},
-		"wake word":   {[]*vectorpb.Event{touch(600, false), wake}, alarms.ErrWoken},
-		"stream gone": {nil, nil},
+		// values recorded on a robot
+		"beeping, not touched": {0, readings(4677, 4659, 4679, 4678, 4662, 4680, 4679, 4668), nil},
+		"light tap":            {0, readings(4668, 4671, 4712, 4726, 4690), alarms.ErrTouched},
+		"hand on his back":     {0, readings(4668, 4782, 4896), alarms.ErrTouched},
+		"hand already there":   {4662, readings(4883, 4890), alarms.ErrTouched},
+		"one blip":             {0, readings(4668, 4900, 4668), nil},
+		"no reading first":     {0, readings(0, 4668, 4670, 4669), nil},
+		"wake word":            {0, append(readings(4668), wake), alarms.ErrWoken},
+		"stream gone":          {0, nil, nil},
 	} {
-		var got error
-		watchHim(context.Background(), &fakeEvents{c.evs}, func(err error) { got = err })
-		if !errors.Is(got, c.want) {
+		var p Provider
+		if c.rest > 0 {
+			p.rest.set(esn, c.rest)
+		}
+		if got := p.watchHim(context.Background(), esn, &fakeEvents{c.evs}); !errors.Is(got, c.want) {
 			t.Errorf("%s: got %v, want %v", name, got, c.want)
 		}
 	}

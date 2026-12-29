@@ -473,11 +473,7 @@ func (e *Engine) ringLoop(s *session, start time.Time) (string, bool) {
 				played, failed = played+1, 0
 			case errors.Is(err, context.Canceled):
 			case errors.Is(err, ErrTouched):
-				sel := Selector{AlarmID: s.snap.AlarmID}
-				if s.alarm.IndependentDismiss {
-					sel.ESN = s.snap.Robot
-				}
-				e.Dismiss(sel)
+				e.touched(s)
 				continue
 			case errors.Is(err, ErrWoken):
 				wait = wokenPause
@@ -489,11 +485,48 @@ func (e *Engine) ringLoop(s *session, start time.Time) (string, bool) {
 				wait = ringRetry
 			}
 		}
-		wait = min(wait, max(end.Sub(e.clock.Now()), 0))
+		e.pause(s, wait, end)
+	}
+}
+
+// touched stops the alarm on him, and on the other robots it rings on unless each has to be stopped by itself.
+func (e *Engine) touched(s *session) {
+	sel := Selector{AlarmID: s.snap.AlarmID}
+	if s.alarm.IndependentDismiss {
+		sel.ESN = s.snap.Robot
+	}
+	e.Dismiss(sel)
+}
+
+// pause is the silence between two rings, at most until end. A touch stops the alarm then too, and his wake
+// word makes the silence long enough for the command.
+func (e *Engine) pause(s *session, wait time.Duration, end time.Time) {
+	left := func() time.Duration { return max(end.Sub(e.clock.Now()), 0) }
+	over := e.clock.After(min(wait, left()))
+	var noticed chan error
+	if w, ok := e.prov.(Watcher); ok && !e.handedOver(s) {
+		ctx, cancel := context.WithCancel(e.ctx)
+		defer cancel()
+		noticed = make(chan error, 1)
+		go func() { noticed <- w.Watch(ctx, s.snap.Robot) }()
+	}
+	for {
 		select {
 		case <-e.ctx.Done():
+			return
 		case <-s.sig:
-		case <-e.clock.After(wait):
+			return
+		case <-over:
+			return
+		case err := <-noticed:
+			noticed = nil
+			switch {
+			case errors.Is(err, ErrTouched):
+				e.touched(s)
+				return
+			case errors.Is(err, ErrWoken):
+				over = e.clock.After(min(wokenPause, left()))
+			}
 		}
 	}
 }

@@ -91,3 +91,9 @@ func ExpandMessageForRobot(tmpl string, a Alarm, at time.Time, loc *time.Locatio
 	}
 	return s
 }
+
+// Watcher is a Provider that can also notice a touch or his wake word between two rings. Watch returns
+// ErrTouched or ErrWoken, or nil when it can't watch (any longer) or ctx ends.
+type Watcher interface {
+	Watch(ctx context.Context, esn string) error
+}

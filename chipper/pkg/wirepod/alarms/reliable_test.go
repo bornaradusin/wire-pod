@@ -73,6 +73,42 @@ func TestTouchStopsAndWakeWordPauses(t *testing.T) {
 	}
 }
 
+// watchProvider notices things between two rings.
+type watchProvider struct {
+	*fakeProvider
+	notice chan error
+}
+
+func (w *watchProvider) Watch(ctx context.Context, _ string) error {
+	select {
+	case err := <-w.notice:
+		return err
+	case <-ctx.Done():
+		return nil
+	}
+}
+
+func TestTouchAndWakeWordBetweenTwoRings(t *testing.T) {
+	r := newRig(t, monMorning, bot)
+	w := &watchProvider{fakeProvider: r.prov, notice: make(chan error)}
+	r.eng = NewEngine(r.store, r.tones, w, r.clock)
+	r.start()
+	r.add(weekdayAlarm("Work", "06:45", bot))
+	r.settle(31*time.Second, time.Second)
+	waitFor(t, "first ring", func() bool { return r.prov.ringCount() > 0 })
+	w.notice <- ErrWoken
+	time.Sleep(20 * time.Millisecond)
+	n := r.prov.ringCount()
+	r.settle(10*time.Second, time.Second)
+	if r.prov.ringCount() != n {
+		t.Fatal("he must stay quiet for the command after his wake word")
+	}
+	r.settle(4*time.Second, time.Second)
+	waitFor(t, "rings again", func() bool { return r.prov.ringCount() > n })
+	w.notice <- ErrTouched
+	waitFor(t, "touch stops it", func() bool { return !r.eng.Active(bot) })
+}
+
 func TestCopyOnTheRobotMovesOnOnceTheRingStarted(t *testing.T) {
 	r, k := keepRig(t)
 	k.set(func() { k.hook = func(_ context.Context, p RingPlan) error { p.Started(); return nil } })

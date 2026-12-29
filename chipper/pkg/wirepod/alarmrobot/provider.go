@@ -36,6 +36,7 @@ type Provider struct {
 	volume  *volumeKeeper
 	names   map[string]string
 	namesAt time.Time
+	rest    touchRest
 }
 
 // New returns a provider. A volume left over from an alarm that was cut off by a restart is put back.
@@ -132,7 +133,15 @@ func (p *Provider) Ring(ctx context.Context, plan alarms.RingPlan) error {
 	if err != nil {
 		return err
 	}
-	return p.ringOn(ctx, robot, plan)
+	err = p.ringOn(ctx, robot, plan)
+	if errors.Is(err, alarms.ErrWoken) {
+		// He was held for the ring, so he could not start listening by himself. Only WallyOS 1.4.5 or later
+		// reports the wake word then, and it knows this setting.
+		if lerr := sendSetting(ctx, robot, "listen=now"); lerr != nil {
+			alarms.Logf("%s: could not make him listen: %v", plan.ESN, lerr)
+		}
+	}
+	return err
 }
 
 func (p *Provider) ringOn(ctx context.Context, robot *vector.Vector, plan alarms.RingPlan) error {
@@ -145,9 +154,12 @@ func (p *Provider) ringOn(ctx context.Context, robot *vector.Vector, plan alarms
 		return fmt.Errorf("could not take control of the robot: %w", err)
 	}
 	defer release()
-	if events, err := robot.Conn.EventStream(ringCtx, &vectorpb.EventRequest{ListType: &vectorpb.EventRequest_WhiteList{
-		WhiteList: &vectorpb.FilterList{List: []string{"robot_state", "wake_word"}}}}); err == nil {
-		go watchHim(ringCtx, events, stopRing)
+	if events, err := openEvents(ringCtx, robot); err == nil {
+		go func() {
+			if err := p.watchHim(ringCtx, plan.ESN, events); err != nil {
+				stopRing(err)
+			}
+		}()
 	}
 	// a ring at the wrong volume is better than none
 	if err = p.volume.ringAt(ringCtx, robot, plan.ESN, int32((plan.Volume+19)/20)); err != nil && ringCtx.Err() == nil {
@@ -180,6 +192,14 @@ func (p *Provider) ringOn(ctx context.Context, robot *vector.Vector, plan alarms
 		}
 	}
 	return soundErr
+}
+
+// sendSetting sets one of the WallyOS settings, or starts an action such as listen=now.
+func sendSetting(ctx context.Context, robot *vector.Vector, setting string) error {
+	ctx, cancel := context.WithTimeout(ctx, grantTimeout)
+	defer cancel()
+	_, err := robot.Conn.AppIntent(ctx, &vectorpb.AppIntentRequest{Intent: "intent_wally_setting", Param: setting})
+	return err
 }
 
 func refused(st *vectorpb.ResponseStatus) error {
