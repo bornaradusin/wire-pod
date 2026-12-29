@@ -40,15 +40,17 @@ func TestCutTextAtWord(t *testing.T) {
 }
 
 func TestParseStyles(t *testing.T) {
-	got, err := parseStyles([]string{"WallyOS", "wireos", "wireos"})
-	if err != nil || strings.Join(got, ",") != "wireos,wallyos" {
-		t.Fatalf("got %v %v", got, err)
+	// only Viccyware has a switch: the other two are always on
+	for in, want := range map[string]string{
+		"WallyOS,wireos,wireos": "wireos,wallyos",
+		"viccyware":             "wireos,viccyware,wallyos",
+		"wallyos":               "wireos,wallyos",
+	} {
+		if got, err := parseStyles(strings.Split(in, ",")); err != nil || strings.Join(got, ",") != want {
+			t.Fatalf("%s: got %v %v", in, got, err)
+		}
 	}
-	// WallyOS has no switch: it is always added, and turning both others off is allowed
-	if got, err := parseStyles([]string{"viccyware"}); err != nil || strings.Join(got, ",") != "viccyware,wallyos" {
-		t.Fatalf("got %v %v", got, err)
-	}
-	if got, err := parseStyles([]string{}); err != nil || strings.Join(got, ",") != "wallyos" {
+	if got, err := parseStyles([]string{}); err != nil || strings.Join(got, ",") != "wireos,wallyos" {
 		t.Fatalf("got %v %v", got, err)
 	}
 	for _, bad := range [][]string{{"vector"}, {"wireos", ""}} {
@@ -59,23 +61,8 @@ func TestParseStyles(t *testing.T) {
 	if s := stylesFromReport(""); len(s) != 3 {
 		t.Fatalf("not set should be all on, got %v", s)
 	}
-	if s := stylesFromReport("wireos,viccyware"); len(s) != 3 { // WallyOS was off before 1.4.5
+	if s := stylesFromReport("wireos,viccyware"); len(s) != 3 { // WallyOS could be off before 1.4.5
 		t.Fatalf("got %v", s)
-	}
-}
-
-func TestStyleSwitchesOfTheRobot(t *testing.T) {
-	ids := func(gs []styleGroup) (out []string) {
-		for _, g := range gs {
-			out = append(out, g.ID)
-		}
-		return
-	}
-	if got := ids(styleOptions(map[string]string{"features": "styles,listen,style_wireos"})); strings.Join(got, ",") != "wireos,viccyware" {
-		t.Fatalf("got %v", got)
-	}
-	if got := ids(styleOptions(map[string]string{"features": "styles"})); strings.Join(got, ",") != "viccyware" {
-		t.Fatalf("older robot: got %v", got)
 	}
 }
 

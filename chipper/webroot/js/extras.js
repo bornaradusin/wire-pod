@@ -22,7 +22,6 @@ tabEnter.test = () => { loadExtras(); loadTests(); };
 tabEnter.region = loadExtras;
 tabEnter.look = loadExtras;
 const styleHints = {
-  wireos: "Vector's original animations and sounds, and WireOS's own.",
   viccyware: "The animations and sounds Viccyware added or changed.",
 };
 
@@ -295,7 +294,7 @@ async function saveStyles() {
   const r = await extrasPost({ styles: on }).catch(() => "couldn't reach wire-pod");
   if (r === true) {
     fillStyles();
-    setStatus(st, on.length === boxes.length ? "Saved: all styles on." : "Saved.", "ok");
+    setStatus(st, "Saved.", "ok");
   } else {
     fillStyles();
     setStatus(st, "Couldn't save: " + r, "bad");

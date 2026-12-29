@@ -94,34 +94,23 @@ type styleGroup struct {
 	Name string `json:"name"`
 }
 
-// Wally's own style is always on and has no switch; only these two can be turned off
-var styleGroups = []styleGroup{{"wireos", "WireOS"}, {"viccyware", "Viccyware"}}
+// WireOS (with Vector's own) and WallyOS are always on and have no switch
+var styleGroups = []styleGroup{{"viccyware", "Viccyware"}}
 
-// styleOptions: the switches this robot has. Before WallyOS 1.4.5 the robot kept WireOS always on.
-func styleOptions(rep map[string]string) []styleGroup {
-	if hasFeature(rep, "style_wireos") {
-		return styleGroups
-	}
-	return styleGroups[1:]
-}
-
-// parseStyles checks a list of style groups (wallyos accepted and always added); returns them in the usual order
+// parseStyles checks a list of style groups (wireos and wallyos are accepted and always added); returns them in
+// the usual order
 func parseStyles(in []string) ([]string, error) {
-	on := map[string]bool{}
+	out := []string{"wireos", "wallyos"}
 	for _, v := range in {
-		v = strings.ToLower(strings.TrimSpace(v))
-		if v != "wallyos" && !slices.ContainsFunc(styleGroups, func(g styleGroup) bool { return g.ID == v }) {
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "wireos", "wallyos":
+		case "viccyware":
+			out = []string{"wireos", "viccyware", "wallyos"}
+		default:
 			return nil, errors.New("unknown style " + v)
 		}
-		on[v] = true
 	}
-	out := []string{}
-	for _, g := range styleGroups {
-		if on[g.ID] {
-			out = append(out, g.ID)
-		}
-	}
-	return append(out, "wallyos"), nil
+	return out, nil
 }
 
 // stylesFromReport: what the robot reported ("" = not set = all on)
@@ -405,7 +394,7 @@ func robotSettings(esn string) robotLightSettings {
 	s.Styles.Options = []styleGroup{}
 	s.Styles.Available = hasFeature(rep, "styles")
 	if s.Styles.Available {
-		s.Styles.Options = styleOptions(rep)
+		s.Styles.Options = styleGroups
 	}
 	s.SleepTimes.Bedtime, s.SleepTimes.Wakeup = sleepTimesFromReport(rep["sleep_times"])
 	s.SleepTimes.Available = hasFeature(rep, "sleep_times")
