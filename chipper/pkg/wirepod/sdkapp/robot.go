@@ -12,6 +12,7 @@ import (
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
 	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
+	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 )
 
 const robotIdleTimeout = 5 * time.Minute
@@ -135,6 +136,8 @@ func newRobot(esn string) (*Robot, error) {
 		cancel()
 		return nil, err
 	}
+	vars.MarkBotSeen(esn) // he answered: he is online
+
 	r := &Robot{
 		ESN:    esn,
 		GUID:   info.GUID,

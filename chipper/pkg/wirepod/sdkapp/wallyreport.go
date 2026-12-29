@@ -14,6 +14,7 @@ import (
 	"time"
 
 	wirepod_ttr "github.com/kercre123/wire-pod/chipper/pkg/wirepod/ttr"
+	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 )
 
 const wallyReportFile = "./wally-settings.json"
@@ -50,6 +51,9 @@ func wallyReportHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost || !wallySerialRe.MatchString(serial) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
+	}
+	if _, ok := haKnownRobot(serial); ok {
+		vars.MarkBotSeen(serial) // he just reported in himself: he is online
 	}
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 16384))
 	got := map[string]string{"updated": time.Now().UTC().Format(time.RFC3339)}

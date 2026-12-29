@@ -6,7 +6,10 @@ import (
 	"time"
 )
 
-const BotActiveWindow = 30 * time.Second
+// A robot counts as online if he was seen within this window. WallyOS robots send their report at least every
+// 5 minutes (wally_report), other robots only check the connection now and then, so 30 seconds made a robot
+// that works fine show as offline most of the time.
+const BotActiveWindow = 6 * time.Minute
 
 var (
 	seenMu   sync.Mutex

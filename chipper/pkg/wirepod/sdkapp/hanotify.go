@@ -108,6 +108,7 @@ func wallyEventHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown robot", http.StatusNotFound)
 		return
 	}
+	vars.MarkBotSeen(serial) // he just sent an event himself: he is online
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
 	w.Write([]byte("ok"))
 	for _, line := range strings.Split(string(body), "\n") {
