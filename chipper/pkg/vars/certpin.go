@@ -52,3 +52,32 @@ func BotKnownAtIP(esn, ip string) bool {
 	}
 	return false
 }
+
+// BotSendsSettingsCert reports whether this robot has shown his certificate for his settings before (jdocs).
+func BotSendsSettingsCert(esn string) bool {
+	botInfoMu.Lock()
+	defer botInfoMu.Unlock()
+	for _, bot := range botInfo.Robots {
+		if strings.EqualFold(bot.Esn, esn) {
+			return bot.SettingsCert
+		}
+	}
+	return false
+}
+
+// SetBotSendsSettingsCert records that this robot shows his certificate for his settings. It is a no-op if
+// the robot isn't in the store or it is already recorded.
+func SetBotSendsSettingsCert(esn string) error {
+	botInfoMu.Lock()
+	defer botInfoMu.Unlock()
+	for i := range botInfo.Robots {
+		if strings.EqualFold(botInfo.Robots[i].Esn, esn) {
+			if botInfo.Robots[i].SettingsCert {
+				return nil
+			}
+			botInfo.Robots[i].SettingsCert = true
+			return writeBotInfoLocked()
+		}
+	}
+	return nil
+}

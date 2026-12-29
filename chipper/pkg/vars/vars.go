@@ -98,6 +98,9 @@ type BotInfoRobot struct {
 	// connects. Later connections claiming to be this robot must present the same certificate, so
 	// another device on the network can't impersonate him. Empty for robots last seen before this.
 	CertFP string `json:"cert_fp,omitempty"`
+	// SettingsCert is set once the robot has shown his certificate when reading or saving his settings
+	// (WallyOS 1.4.6 and later). From then on his settings only go to, and only change for, that certificate.
+	SettingsCert bool `json:"settings_cert,omitempty"`
 }
 
 type RobotInfoStore struct {

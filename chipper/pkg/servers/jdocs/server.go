@@ -32,7 +32,23 @@ func authorizeThing(ctx context.Context, rawThing string) (string, string, error
 		return "", "", status.Error(codes.InvalidArgument, err.Error())
 	}
 	thing := tokenserver.Thingifier(rawThing)
-	if certThing, ok := tokenserver.PeerCertThing(ctx); ok && certThing != thing {
+	if tokenserver.HasPeerCert(ctx) {
+		// The caller showed a certificate: it has to be the one remembered for this robot (the same check
+		// as for his keys), and it has to be his own settings.
+		certThing, err := tokenserver.VerifiedThing(ctx)
+		if err != nil || certThing != thing {
+			return "", "", status.Error(codes.PermissionDenied, "not authorized")
+		}
+		if err := vars.SetBotSendsSettingsCert(esn); err != nil {
+			logger.Println("Could not record that " + esn + " shows his certificate for his settings: " + err.Error())
+		}
+		return thing, esn, nil
+	}
+	// No certificate. Robots on other software never show one for their settings, so they keep working as
+	// before; a robot that has shown his certificate for his settings (WallyOS 1.4.6 and later) always does,
+	// so a caller without one is someone else.
+	if vars.BotSendsSettingsCert(esn) {
+		logger.Println("Jdocs: refused a request without a certificate for " + thing)
 		return "", "", status.Error(codes.PermissionDenied, "not authorized")
 	}
 	return thing, esn, nil

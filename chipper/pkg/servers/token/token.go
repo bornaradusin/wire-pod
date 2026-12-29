@@ -120,6 +120,17 @@ func claimedThing(ctx context.Context) (string, error) {
 	return "", errors.New("no client certificate and bot isn't known by IP")
 }
 
+// VerifiedThing is verifiedThing for the other servers (jdocs): the robot the caller is, after checking his
+// certificate against the one remembered for him.
+func VerifiedThing(ctx context.Context) (string, error) {
+	return verifiedThing(ctx)
+}
+
+// HasPeerCert reports whether the caller presented a certificate.
+func HasPeerCert(ctx context.Context) bool {
+	return peerCertFP(ctx) != ""
+}
+
 // verifiedThing identifies the caller and makes sure it is really the robot it claims to be, so that
 // another device on the same network can't impersonate a robot and be handed a login token.
 //
