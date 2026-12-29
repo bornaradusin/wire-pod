@@ -53,6 +53,15 @@ type quietBotConn interface {
 
 type sharedQuietBotConn struct {
 	vectorpb.ExternalInterfaceClient
+	esn string
+}
+
+// UpdateSettings only carries the volume here; see SetRobotVolume for why it doesn't use the SDK's call.
+func (c sharedQuietBotConn) UpdateSettings(ctx context.Context, req *vectorpb.UpdateSettingsRequest, _ ...grpc.CallOption) (*vectorpb.UpdateSettingsResponse, error) {
+	if err := SetRobotVolume(ctx, c.esn, int32(req.GetSettings().GetMasterVolume())); err != nil {
+		return nil, err
+	}
+	return &vectorpb.UpdateSettingsResponse{}, nil
 }
 
 // Closing a Quiet worker must leave the shared SDK connection available to other callers.
@@ -66,7 +75,7 @@ func defaultQuietDialer(ctx context.Context, tgt quietTarget) (quietBotConn, err
 	if err != nil {
 		return nil, err
 	}
-	return sharedQuietBotConn{robot.Conn}, nil
+	return sharedQuietBotConn{robot.Conn, tgt.ESN}, nil
 }
 
 func quietControlRequest() *vectorpb.BehaviorControlRequest {

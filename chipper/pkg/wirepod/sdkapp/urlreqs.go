@@ -2,6 +2,7 @@ package sdkapp
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
@@ -9,6 +10,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 )
 
 var transCfg = &http.Transport{
@@ -27,7 +30,22 @@ func updateSettings(robot *Robot, settings map[string]interface{}) error {
 	return updateSettingsWithClient(sdkSettingsClient, "https://"+robot.Target, robot.GUID, settings)
 }
 
+// SetRobotVolume sets a robot's own volume (0-5). It goes over HTTP, by name: WireOS robots number their settings
+// differently from the SDK (custom_eye_color moved the later ones up), so its UpdateSettings call is answered with
+// "accepted" and does nothing.
+func SetRobotVolume(ctx context.Context, esn string, volume int32) error {
+	info, err := botconn.Lookup(esn)
+	if err != nil {
+		return err
+	}
+	return postSettings(ctx, sdkSettingsClient, "https://"+info.Target, info.GUID, map[string]interface{}{"master_volume": volume})
+}
+
 func updateSettingsWithClient(client *http.Client, baseURL, token string, settings map[string]interface{}) error {
+	return postSettings(context.Background(), client, baseURL, token, settings)
+}
+
+func postSettings(ctx context.Context, client *http.Client, baseURL, token string, settings map[string]interface{}) error {
 	body, err := json.Marshal(map[string]interface{}{
 		"update_settings": true,
 		"settings":        settings,
@@ -35,7 +53,7 @@ func updateSettingsWithClient(client *http.Client, baseURL, token string, settin
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequest(http.MethodPost, baseURL+"/v1/update_settings", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/v1/update_settings", bytes.NewReader(body))
 	if err != nil {
 		return err
 	}

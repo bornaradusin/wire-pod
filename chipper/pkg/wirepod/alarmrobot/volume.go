@@ -11,9 +11,9 @@ import (
 
 	"github.com/fforchino/vector-go-sdk/pkg/vector"
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
-	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/sdkapp"
 )
 
 // His own sound and his voice play at the robot's volume, so a ring sets that and puts it back after. The
@@ -64,7 +64,7 @@ func (k *volumeKeeper) ringAt(ctx context.Context, robot *vector.Vector, esn str
 			return err
 		}
 	}
-	if err := setVolume(ctx, robot, step); err != nil {
+	if err := setVolume(ctx, esn, step); err != nil {
 		return err
 	}
 	k.now[esn] = step
@@ -93,11 +93,7 @@ func (k *volumeKeeper) restoreOnce(esn string) (bool, error) {
 	if !ok {
 		return true, nil
 	}
-	robot, err := botconn.Get(esn)
-	if err != nil {
-		return false, err
-	}
-	if err = setVolume(context.Background(), robot, old); err != nil {
+	if err := setVolume(context.Background(), esn, old); err != nil {
 		return false, err
 	}
 	delete(k.saved, esn)
@@ -133,16 +129,8 @@ func readVolume(ctx context.Context, robot *vector.Vector) (int32, error) {
 	return 0, errors.New("could not read the robot's volume")
 }
 
-func setVolume(ctx context.Context, robot *vector.Vector, step int32) error {
+func setVolume(ctx context.Context, esn string, step int32) error {
 	ctx, cancel := context.WithTimeout(ctx, volumeRPC)
 	defer cancel()
-	resp, err := robot.Conn.UpdateSettings(ctx, &vectorpb.UpdateSettingsRequest{Settings: &vectorpb.RobotSettingsConfig{
-		OneofMasterVolume: &vectorpb.RobotSettingsConfig_MasterVolume{MasterVolume: vectorpb.Volume(step)}}})
-	if err != nil {
-		return err
-	}
-	if resp.GetStatus().GetCode() >= vectorpb.ResponseStatus_FORBIDDEN {
-		return errors.New("the robot did not take the volume")
-	}
-	return nil
+	return sdkapp.SetRobotVolume(ctx, esn, step)
 }
