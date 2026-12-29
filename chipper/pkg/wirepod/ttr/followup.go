@@ -2,6 +2,7 @@ package wirepod_ttr
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -118,6 +119,24 @@ func startFollowUpTurn(esn string, isKG bool) (followUpTurn, []openai.ChatComple
 		return followUpTurn{}, nil
 	}
 	return followUpReplies.start(esn, isKG, time.Now())
+}
+
+func pendingFollowUpMessages(esn string) []openai.ChatCompletionMessage {
+	if !followUpListeningEnabled() {
+		return nil
+	}
+	key := strings.ToLower(strings.TrimSpace(esn))
+	followUpReplies.mu.Lock()
+	defer followUpReplies.mu.Unlock()
+	entry := followUpReplies.entries[key]
+	if !time.Now().Before(entry.expires) {
+		return nil
+	}
+	return slices.Clone(entry.messages)
+}
+
+func suppressStockFollowUpIntent(intent string, pending bool) bool {
+	return pending && (intent == "intent_imperative_affirmative" || intent == "intent_imperative_negative")
 }
 
 func followUpAIReq(req openai.ChatCompletionRequest, previous []openai.ChatCompletionMessage) openai.ChatCompletionRequest {

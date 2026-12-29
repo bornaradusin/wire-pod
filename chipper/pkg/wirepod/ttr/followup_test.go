@@ -2,9 +2,11 @@ package wirepod_ttr
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
+	pb "github.com/digital-dream-labs/api/go/chipperpb"
 	"github.com/fforchino/vector-go-sdk/pkg/vector"
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
 	"github.com/sashabaranov/go-openai"
@@ -78,5 +80,73 @@ func TestFollowUpTriggersNativeKnowledgeRequestAfterRelease(t *testing.T) {
 	requestFollowUp(hold, robot, turn, "hello", "Would you like to chat?")
 	if len(client.calls) != 1 || client.calls[0] != "knowledge_question" {
 		t.Fatalf("unexpected app intents %v", client.calls)
+	}
+}
+
+type followUpSpeechClient struct {
+	vectorpb.ExternalInterfaceClient
+	explicit chan string
+}
+
+var errFailedNativeSpeech = errors.New("native speech failed")
+
+func (c followUpSpeechClient) SayText(context.Context, *vectorpb.SayTextRequest, ...grpc.CallOption) (*vectorpb.SayTextResponse, error) {
+	return nil, errFailedNativeSpeech
+}
+
+func (c followUpSpeechClient) AppIntent(_ context.Context, req *vectorpb.AppIntentRequest, _ ...grpc.CallOption) (*vectorpb.AppIntentResponse, error) {
+	c.explicit <- req.GetIntent()
+	return &vectorpb.AppIntentResponse{}, nil
+}
+
+func TestFailedNativeSpeechIsNotReportedAsSpoken(t *testing.T) {
+	robot := &vector.Vector{Conn: followUpSpeechClient{}}
+	robot.Cfg.SerialNo = "00ab00d1"
+	stop := make(chan bool)
+	defer close(stop)
+	said := false
+	performActions(nil, []RobotAction{{Action: ActionSayText, Parameter: "How are you?"}}, robot, stop, func(string) { said = true })
+	if said {
+		t.Fatal("native failure was recorded as a spoken question")
+	}
+}
+
+func TestExplicitFollowUpStillRunsWithAutomaticFollowUpEnabled(t *testing.T) {
+	t.Setenv("WIREPOD_FOLLOWUP_LISTEN", "1")
+	explicit := make(chan string, 1)
+	robot := &vector.Vector{Conn: followUpSpeechClient{explicit: explicit}}
+	robot.Cfg.SerialNo = "00ab00d2"
+	stop := make(chan bool)
+	defer close(stop)
+	if !performActions(nil, []RobotAction{{Action: ActionNewRequest}}, robot, stop, nil) {
+		t.Fatal("explicit request did not end the prior answer")
+	}
+	select {
+	case got := <-explicit:
+		if got != "knowledge_question" {
+			t.Fatalf("explicit request sent %q", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("explicit request did not reach the robot client")
+	}
+}
+
+func TestPendingFollowUpYieldsNativeYesButKeepsGameAnswer(t *testing.T) {
+	t.Setenv("WIREPOD_FOLLOWUP_LISTEN", "1")
+	t.Setenv("WIREPOD_VOICE_PIPELINE_URL", "")
+	t.Setenv("NEEDLE_URL", "")
+	intents := loadTestIntents(t, "en-US")
+	ordinary, ordinaryStream := intentReq(pb.RobotMode_VOICE_COMMAND)
+	game, gameStream := intentReq(pb.RobotMode_GAME)
+	turn, _ := startFollowUpTurn(ordinary.Device, false)
+	defer followUpReplies.forget(turn)
+	if !followUpReplies.arm(turn, "hello", "Would you like to talk?", time.Now()) {
+		t.Fatal("failed to open a follow-up conversation")
+	}
+	if ProcessTextAll(ordinary, "yes", intents, true) || len(ordinaryStream.sent) != 0 {
+		t.Fatal("a pending follow-up was consumed by the stock affirmative")
+	}
+	if !ProcessTextAll(game, "yes", intents, true) || len(gameStream.sent) != 1 {
+		t.Fatal("native game-mode answer was lost")
 	}
 }

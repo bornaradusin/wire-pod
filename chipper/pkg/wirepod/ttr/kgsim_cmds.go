@@ -891,9 +891,6 @@ func performActions(msgs []openai.ChatCompletionMessage, actions []RobotAction, 
 		case action.Action == ActionPlayAnimationWI:
 			DoPlayAnimationWI(action.Parameter, robot)
 		case action.Action == ActionNewRequest:
-			if followUpListeningEnabled() {
-				continue
-			}
 			go DoNewRequest(robot)
 			return true
 		case action.Action == ActionGetImage:
