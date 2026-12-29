@@ -263,11 +263,7 @@ func ReqToSpeechRequest(req interface{}) SpeechRequest {
 	if isOpus {
 		request.OpusStream = &opus.OggStream{}
 		decodedFirstReq, _ := request.OpusStream.Decode(request.FirstReq)
-		request.FirstReq = highPassFilter(decodedFirstReq)
-		request.FilteredMicData = append(request.FilteredMicData, request.FirstReq...)
-		request.DecodedMicData = append(request.DecodedMicData, decodedFirstReq...)
-		request.LastAudioChunk = request.FilteredMicData[request.PrevLen:]
-		request.PrevLen = len(request.DecodedMicData)
+		request.FirstReq = request.recordDecodedPCM(decodedFirstReq)
 		request.IsOpus = true
 	}
 	return request
@@ -289,7 +285,10 @@ func (req *SpeechRequest) ReachedListeningLimit(err error) bool {
 // same PCM for both the recognizer and the voice activity detector.
 func (req *SpeechRequest) recordPCM(packet []byte) []byte {
 	req.MicData = append(req.MicData, packet...)
-	decoded := req.OpusDecode(packet)
+	return req.recordDecodedPCM(req.OpusDecode(packet))
+}
+
+func (req *SpeechRequest) recordDecodedPCM(decoded []byte) []byte {
 	req.DecodedMicData = append(req.DecodedMicData, decoded...)
 	req.LastAudioChunk = highPassFilter(decoded)
 	req.FilteredMicData = append(req.FilteredMicData, req.LastAudioChunk...)
