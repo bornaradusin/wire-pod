@@ -9,10 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"sync"
-	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
+	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 )
 
@@ -22,35 +21,10 @@ const (
 	// and no LLM motion is allowed more than 8 s, so a watch reads at most
 	// about 240 states.
 	llmWatchMaxStates = 2000
-	llmStopTimeout    = 2 * time.Second
-	llmStateMaxAge    = time.Second
 )
 
 // RobotStateRecv returns the next robot state from a stream.
 type RobotStateRecv func() (*vectorpb.RobotState, error)
-
-var (
-	llmLockoutMu sync.Mutex
-	llmLockout   = map[string]string{}
-)
-
-func lockForward(key, reason string) {
-	llmLockoutMu.Lock()
-	defer llmLockoutMu.Unlock()
-	llmLockout[key] = reason
-}
-
-func forwardLock(key string) string {
-	llmLockoutMu.Lock()
-	defer llmLockoutMu.Unlock()
-	return llmLockout[key]
-}
-
-func clearForwardLock(key string) {
-	llmLockoutMu.Lock()
-	defer llmLockoutMu.Unlock()
-	delete(llmLockout, key)
-}
 
 // motionHazard names the state that makes wheel motion unsafe, or "".
 func motionHazard(st *vectorpb.RobotState) string {
@@ -95,16 +69,14 @@ func recvFresh(ctx context.Context, recv RobotStateRecv) (*vectorpb.RobotState, 
 // watchForHazard reads states until ctx ends. On a hazard, or if the stream
 // fails while the move is still running, it stops the motors once and says
 // why. fromCliff ignores the cliff report until it has cleared once.
-func watchForHazard(ctx context.Context, recv RobotStateRecv, stop func() error, fromCliff bool) string {
+func watchForHazard(ctx context.Context, cancelReceive context.CancelFunc, recv RobotStateRecv, fromCliff bool) string {
 	for i := 0; i < llmWatchMaxStates; i++ {
-		st, err := recvFresh(ctx, recv)
+		st, err := botconn.ReadFreshRobotState(cancelReceive, recv)
 		if err != nil || st == nil {
 			if ctx.Err() != nil {
 				return ""
 			}
-			reason := "robot_state_lost"
-			stopForHazard(stop, reason)
-			return reason
+			return "robot_state_lost"
 		}
 		h := motionHazard(st)
 		if fromCliff {
@@ -116,13 +88,10 @@ func watchForHazard(ctx context.Context, recv RobotStateRecv, stop func() error,
 			}
 		}
 		if h != "" {
-			stopForHazard(stop, h)
 			return h
 		}
 	}
-	reason := "watch_limit"
-	stopForHazard(stop, reason)
-	return reason
+	return "watch_limit"
 }
 
 func stopForHazard(stop func() error, reason string) {
@@ -138,48 +107,43 @@ func stopForHazard(stop func() error, reason string) {
 // finish lifts the lockout; fromCliff marks a back-up that starts on a cliff.
 func guardedWheelMove(backend MotionBackend, name string, forward, clears, fromCliff bool, move func(context.Context) error) error {
 	key := backend.RobotKey()
-	if forward {
-		if why := forwardLock(key); why != "" {
-			logger.Println(name + " refused: cliff_lockout after " + why)
-			return fmt.Errorf("%s refused: cliff_lockout after %s; turn at least %.0f degrees or back up first",
-				name, why, LLMCliffClearTurnDeg)
-		}
-	}
 	parent := motionParent(backend)
-	wctx, cancelWatch := context.WithCancel(parent)
-	defer cancelWatch()
-	recv, err := backend.WatchRobotState(wctx)
+	wheel, err := botconn.BeginWheelCommand(parent, key, forward, backend.StopAllMotors)
 	if err != nil {
+		return err
+	}
+	wctx, cancelWatch := context.WithCancel(wheel.Context())
+	defer cancelWatch()
+	streamCtx, cancelReceive := context.WithCancel(wctx)
+	defer cancelReceive()
+	recv, err := backend.WatchRobotState(streamCtx)
+	if err != nil {
+		_ = wheel.Finish(false)
 		logger.Println(name + " refused (cannot watch robot_state): " + err.Error())
 		return fmt.Errorf("%s refused: cannot watch robot_state: %w", name, err)
 	}
-	stop := func() error {
-		sctx, cancel := context.WithTimeout(context.Background(), llmStopTimeout)
-		defer cancel()
-		return backend.StopAllMotors(sctx)
-	}
-	mctx, cancelMove := context.WithCancel(parent)
-	defer cancelMove()
 	hazardCh := make(chan string, 1)
 	go func() {
-		h := watchForHazard(wctx, recv, stop, fromCliff)
+		h := watchForHazard(wctx, cancelReceive, recv, fromCliff)
 		if h != "" {
-			cancelMove()
+			stopForHazard(func() error { return wheel.StopForHazard(h) }, h)
 		}
 		hazardCh <- h
 	}()
-	moveErr := move(mctx)
+	moveErr := move(wheel.Context())
 	cancelWatch()
 	if hazard := <-hazardCh; hazard != "" {
-		lockForward(key, hazard)
 		return fmt.Errorf("%s stopped: %s", name, hazard)
 	}
 	if moveErr != nil {
-		_ = stop()
-	} else if clears {
-		clearForwardLock(key)
+		_ = wheel.Finish(true)
+		return moveErr
 	}
-	return moveErr
+	_ = wheel.Finish(false)
+	if clears {
+		wheel.ClearForwardLock()
+	}
+	return nil
 }
 
 func turnClearsLock(deg float64) bool {
