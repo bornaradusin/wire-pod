@@ -245,7 +245,7 @@ func answerVoicePipelineIntent(req interface{}, esn, text, reply string) bool {
 	if _, err := IntentPass(req, "intent_system_noaudio", "", nil, false); err != nil || robotActivityBlocked(esn) {
 		return true
 	}
-	turn, _ := startFollowUpTurn(esn, false)
+	turn, _ := startFollowUpTurn(esn, len(pendingFollowUpMessages(esn)) != 0)
 	robot, err := botconn.Get(esn)
 	if err == nil {
 		err = speakVoicePipelineReply(robot, reply, turn, text)

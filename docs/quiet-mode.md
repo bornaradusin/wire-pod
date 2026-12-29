@@ -9,3 +9,5 @@ Set `WIREPOD_QUIET_MODE=1` for the Wire-Pod process and restart it to enable the
 - `POST /api-sdk/quiet_mode?serial=<serial>&enable=false` turns Quiet mode off and requests volume restoration.
 
 An offline robot can show `enabled: true` before Quiet mode is active. Use `muted` and `holding_reserve` to see when both changes have taken effect. An unreadable volume or a failed save leaves the volume alone and sets `last_error`.
+
+The camera remains available in Quiet mode. Cryosleep blocks the camera.

@@ -220,7 +220,7 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 	if err != nil {
 		return "", err
 	}
-	turn, previous := startFollowUpTurn(esn, isKG)
+	turn, previous := startFollowUpTurn(esn, isKG || len(pendingFollowUpMessages(esn)) != 0)
 	if spoken := voicePipelineReply(req, esn, transcribedText, previous); spoken != "" {
 		if !isKG {
 			if _, err := IntentPass(req, "intent_system_noaudio", "", nil, false); err != nil {

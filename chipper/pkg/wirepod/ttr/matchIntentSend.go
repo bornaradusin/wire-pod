@@ -14,6 +14,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/scripting"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	"github.com/kercre123/wire-pod/chipper/pkg/vtt"
+	"github.com/sashabaranov/go-openai"
 )
 
 const customIntentExecTimeout = 30 * time.Second
@@ -288,6 +289,10 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 	voiceText = strings.Trim(strings.TrimSpace(voiceText), " .,!?")
 	// a game-mode answer (yes/no to the robot's own question) is only matched against the stock intents
 	gameMode := IsGameMode(req)
+	var followUpContext []openai.ChatCompletionMessage
+	if !gameMode {
+		followUpContext = pendingFollowUpMessages(botSerial)
+	}
 	phrase := strings.ToLower
 	if gameMode {
 		voiceText = normalizeAnswer(voiceText)
@@ -338,6 +343,9 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 		logger.Println("Not a custom intent")
 		// Look for a perfect match first
 		for _, b := range intents {
+			if suppressStockFollowUpIntent(b.Name, len(followUpContext) != 0) {
+				continue
+			}
 			for _, c := range b.Keyphrases {
 				if voiceText == phrase(c) {
 					logger.Println("Bot " + botSerial + " Perfect match for intent " + b.Name + " (" + strings.ToLower(c) + ")")
@@ -362,6 +370,9 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 			intentNum = 0
 			matched = 0
 			for _, b := range intents {
+				if suppressStockFollowUpIntent(b.Name, len(followUpContext) != 0) {
+					continue
+				}
 				for _, c := range b.Keyphrases {
 					if p := phrase(c); p != "" && strings.Contains(voiceText, p) && !b.RequireExactMatch && (gameMode || !partOfLongerRequest(voiceText, strings.ToLower(c))) {
 						logger.Println("Bot " + botSerial + " Partial match for intent " + b.Name + " (" + strings.ToLower(c) + ")")
@@ -402,7 +413,7 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 	if pipelineCtx != nil {
 		var reply string
 		if pipelineCanContinue {
-			reply, pipelineCanContinue = voicePipelineStage(pipelineCtx, pipelineCfg, "", voiceText, voicePipelineClient)
+			reply, pipelineCanContinue = voicePipelineStage(pipelineCtx, pipelineCfg, "", voiceText, voicePipelineClient, followUpContext...)
 		}
 		if !pipelineCanContinue && reply == "" && pipelineCfg.requireFallback && pipelineCfg.enableFallback {
 			reply = "The shared voice service is unavailable."

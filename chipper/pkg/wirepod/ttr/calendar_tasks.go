@@ -57,6 +57,8 @@ func normalizeCalendarTask(text string) (string, bool) {
 	switch s {
 	case "list my tasks", "list tasks", "what are my tasks", "list my open tasks":
 		return "list my tasks", true
+	case "add task", "add a task", "create task", "create a task":
+		return "", true
 	}
 	for _, prefix := range []string{"add a task to ", "add a task ", "add task ", "create a task to ", "create a task ", "create task "} {
 		if strings.HasPrefix(s, prefix) {
@@ -70,7 +72,7 @@ func normalizeCalendarTask(text string) (string, bool) {
 	return "", false
 }
 
-var calendarReminderTimeFirst = regexp.MustCompile(`(?i)^remind me in ([a-z0-9]+) (seconds?|minutes?|hours?) to (.+)$`)
+var calendarReminderTimeFirst = regexp.MustCompile(`(?i)^remind(?: me)? in ([a-z0-9]+) (seconds?|minutes?|hours?) to (.+)$`)
 
 func normalizeCalendarReminder(text string) (string, bool) {
 	original := strings.TrimSpace(strings.TrimRight(strings.TrimSpace(text), ".!?"))
@@ -81,8 +83,10 @@ func normalizeCalendarReminder(text string) (string, bool) {
 	switch lower {
 	case "list my reminders", "list reminders", "what are my reminders", "list my open reminders":
 		return "list my reminders", true
+	case "remind", "remind me":
+		return "", true
 	}
-	for _, prefix := range []string{"remind me to ", "remind me about "} {
+	for _, prefix := range []string{"remind me to ", "remind me about ", "remind to ", "remind about "} {
 		if strings.HasPrefix(lower, prefix) {
 			return "remind me to " + strings.TrimSpace(original[len(prefix):]), true
 		}
@@ -178,43 +182,75 @@ func calendarTaskReply(req interface{}, serial, utterance, reply string) {
 	}
 }
 
-func calendarTaskHandler(req interface{}, text, serial string) bool {
+// CalendarTasksConfigured reports whether a task service is configured.
+func CalendarTasksConfigured() bool {
+	_, enabled := loadCalendarTaskConfig()
+	return enabled
+}
+
+// CalendarTaskReply returns a direct answer for a recognized calendar command.
+// The caller can send that answer using the requesting robot's voice protocol.
+func CalendarTaskReply(text, serial string) (string, bool) {
 	utterance, matched := normalizeCalendarTask(text)
+	routeReminders := os.Getenv("VECTOR_TASK_ROUTE_REMINDERS") == "1"
 	isReminder := false
-	if !matched && os.Getenv("VECTOR_TASK_ROUTE_REMINDERS") == "1" {
+	if !matched && routeReminders {
 		utterance, isReminder = normalizeCalendarReminder(text)
 	}
+	unsupported := false
 	if !matched && !isReminder {
-		return false
+		if subject := calendarMutation.FindStringSubmatch(strings.ToLower(strings.TrimSpace(text))); subject != nil {
+			isReminder = subject[1] == "reminder"
+			unsupported = !isReminder || routeReminders
+		}
 	}
+	if !matched && !isReminder && !unsupported || isReminder && !routeReminders {
+		return "", false
+	}
+
 	cfg, enabled := loadCalendarTaskConfig()
 	if !enabled {
-		return false
-	}
-	if utterance == "" {
-		calendarTaskReply(req, serial, text, "What task should I add?")
-		return true
+		return "", false
 	}
 	target := cfg.Targets[serial]
 	if target == "" {
 		target = cfg.Targets[strings.TrimPrefix(strings.ToLower(strings.TrimSpace(serial)), "vic:")]
 	}
 	if target == "" && isReminder {
-		return false
+		return "", false
 	}
 	if target == "" {
-		calendarTaskReply(req, serial, text, "Calendar tasks aren't configured for this robot.")
-		return true
+		return "Calendar tasks aren't configured for this robot.", true
+	}
+	if unsupported {
+		return "Use your calendar to change existing tasks and reminders.", true
+	}
+	if utterance == "" {
+		if isReminder {
+			return "What should I remind you about?", true
+		}
+		return "What task should I add?", true
 	}
 	var id [16]byte
 	if _, err := rand.Read(id[:]); err != nil {
-		calendarTaskReply(req, serial, text, "I couldn't start that calendar task request.")
-		return true
+		return "I couldn't start that calendar request.", true
 	}
 	reply, err := queryCalendarTask(context.Background(), calendarTaskClient, cfg.Endpoint, cfg.Token, target, hex.EncodeToString(id[:]), utterance)
 	if err != nil {
-		reply = "I couldn't confirm the calendar task. Please check your task list before trying again."
+		if isReminder {
+			return "I couldn't confirm the calendar reminder. Please check your reminders before trying again.", true
+		}
+		return "I couldn't confirm the calendar task. Please check your task list before trying again.", true
 	}
-	calendarTaskReply(req, serial, text, reply)
-	return true
+	return reply, true
+}
+
+var calendarMutation = regexp.MustCompile(`^(?:mark|complete|finish|check off|done with) (?:my )?(task|reminder)(?:[ .!?]|$)`)
+
+func calendarTaskHandler(req interface{}, text, serial string) bool {
+	reply, matched := CalendarTaskReply(text, serial)
+	if matched {
+		calendarTaskReply(req, serial, text, reply)
+	}
+	return matched
 }

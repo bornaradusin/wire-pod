@@ -337,7 +337,6 @@ func (m *quietManager) enableQuiet(esn string) quietStatus {
 	rt.lastError = ""
 	m.mu.Unlock()
 
-	stopPodCamera(esn)
 	go m.runSupervisor(ctx, w, esn)
 	select {
 	case <-w.settled:

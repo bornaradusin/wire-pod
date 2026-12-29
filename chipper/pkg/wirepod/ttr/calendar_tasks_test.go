@@ -14,6 +14,7 @@ func TestNormalizeCalendarTask(t *testing.T) {
 		"Add a task to water plants.": "add task water plants",
 		"create task buy milk":        "add task buy milk",
 		"what are my tasks?":          "list my tasks",
+		"add task":                    "",
 	}
 	for input, want := range cases {
 		got, ok := normalizeCalendarTask(input)
@@ -68,6 +69,10 @@ func TestNormalizeCalendarReminder(t *testing.T) {
 		"remind me to Water the plants in ten minutes":  "remind me to Water the plants in ten minutes",
 		"Remind me in ten minutes to Water the plants.": "remind me to Water the plants in ten minutes",
 		"Remind me about Milk in two hours":             "remind me to Milk in two hours",
+		"remind to Take a break in an hour":             "remind me to Take a break in an hour",
+		"remind in two hours to Leave":                  "remind me to Leave in two hours",
+		"remind about Milk in an hour":                  "remind me to Milk in an hour",
+		"remind":                                        "",
 		"list my reminders":                             "list my reminders",
 	}
 	for phrase, want := range cases {
