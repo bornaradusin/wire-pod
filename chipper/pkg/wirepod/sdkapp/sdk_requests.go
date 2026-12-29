@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	sdkSayTimeout    = 15 * time.Second
+	sdkSayTimeout    = 90 * time.Second // he answers when he has finished talking; 600 letters take about a minute
 	sdkIntentTimeout = 10 * time.Second
 	sdkJdocTimeout   = 10 * time.Second
 )

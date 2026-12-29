@@ -7,10 +7,12 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
+	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 )
 
@@ -20,14 +22,13 @@ import (
 
 const (
 	driveHoldFor     = 1200 * time.Millisecond // the page repeats every 400 ms
-	driveStateMaxAge = 700 * time.Millisecond  // robot_state comes about 30 times a second
+	driveStateMaxAge = botconn.RobotStateFreshness
 	driveFirstState  = 1500 * time.Millisecond
 )
 
 type driveHold struct {
 	mu     sync.Mutex
-	run    int // the drive now going; a newer one makes older watchers stand down
-	active bool
+	wheel  *botconn.WheelCommand // nil: not driving. Its context ends when something else takes the wheels.
 	lw, rw float64
 	until  time.Time
 	status uint32
@@ -36,7 +37,7 @@ type driveHold struct {
 var driveHolds sync.Map // robot serial -> *driveHold
 
 func driveHoldOf(esn string) *driveHold {
-	d, _ := driveHolds.LoadOrStore(sdkLockKey(esn), &driveHold{})
+	d, _ := driveHolds.LoadOrStore(strings.ToLower(strings.TrimSpace(esn)), &driveHold{})
 	return d.(*driveHold)
 }
 
@@ -56,15 +57,14 @@ func driveBlocked(status uint32, lw, rw float64) string {
 func (d *driveHold) drive(ctx context.Context, client SDKMotionClient, esn string, lw, rw float64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	unlock := lockSDKWheelCommand(esn)
-	defer unlock()
-	bumpWheelGen(esn) // a timed move started before this one must not stop it
 	if lw == 0 && rw == 0 {
-		d.active = false
-		d.run++
-		return client.StopAllMotors(ctx)
+		if d.wheel != nil && d.wheel.Finish(true) == nil && driveBlocked(d.status, 1, 1) == "" {
+			d.wheel.ClearForwardLock() // someone drove him to a safe place
+		}
+		d.wheel = nil
+		return botconn.StopWheelCommand(ctx, esn, client.StopAllMotors)
 	}
-	if !d.active {
+	if d.wheel == nil || d.wheel.Context().Err() != nil {
 		streamer, ok := client.(sdkStateStreamer)
 		if !ok {
 			return errors.New("his sensors can't be read")
@@ -85,9 +85,13 @@ func (d *driveHold) drive(ctx context.Context, client SDKMotionClient, esn strin
 			cancel()
 			return errors.New(why)
 		}
-		d.active = true
-		d.run++
-		go d.watch(d.run, next, cancel, client, esn)
+		wheel, err := botconn.BeginWheelCommand(context.Background(), esn, false, client.StopAllMotors)
+		if err != nil {
+			cancel()
+			return err
+		}
+		d.wheel = wheel
+		go d.watch(wheel, next, cancel, esn)
 	} else if why := driveBlocked(d.status, lw, rw); why != "" {
 		return errors.New(why)
 	}
@@ -95,9 +99,8 @@ func (d *driveHold) drive(ctx context.Context, client SDKMotionClient, esn strin
 	d.lw, d.rw = lw, rw
 	if err := client.DriveWheels(ctx, &vectorpb.DriveWheelsRequest{LeftWheelMmps: float32(lw), RightWheelMmps: float32(rw),
 		LeftWheelMmps2: float32(lw), RightWheelMmps2: float32(rw)}); err != nil {
-		d.active = false
-		d.run++
-		stopSDKMotorsSafe(client)
+		d.wheel.Finish(true)
+		d.wheel = nil
 		return err
 	}
 	return nil
@@ -139,12 +142,12 @@ func openDriveStates(ctx context.Context, s sdkStateStreamer) (func(time.Duratio
 	}, nil
 }
 
-func (d *driveHold) watch(run int, next func(time.Duration) *vectorpb.RobotState, cancel func(), client SDKMotionClient, esn string) {
+func (d *driveHold) watch(wheel *botconn.WheelCommand, next func(time.Duration) *vectorpb.RobotState, cancel func(), esn string) {
 	defer cancel()
 	for {
 		st := next(driveStateMaxAge)
 		d.mu.Lock()
-		if d.run != run {
+		if d.wheel != wheel || wheel.Context().Err() != nil {
 			d.mu.Unlock()
 			return
 		}
@@ -159,9 +162,8 @@ func (d *driveHold) watch(run int, next func(time.Duration) *vectorpb.RobotState
 			why = driveBlocked(d.status, d.lw, d.rw)
 		}
 		if why != "" {
-			d.active = false
-			d.run++
-			stopSDKMotorsSafe(client)
+			wheel.Finish(true)
+			d.wheel = nil
 			d.mu.Unlock()
 			logger.Println("Driving " + esn + " stopped: " + why)
 			return

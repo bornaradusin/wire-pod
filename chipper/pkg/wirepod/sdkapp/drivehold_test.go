@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
+	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 )
 
 // driveBot sends his state 100 times a second until it is frozen.
@@ -102,5 +103,42 @@ func TestDriveStopsWhenHisSensorsGoQuiet(t *testing.T) {
 	b.set(func() { b.frozen, b.status = false, sdkStatusPickedUp })
 	if err := d.drive(context.Background(), b, "d3", 140, 140); err == nil {
 		t.Fatal("drove while picked up")
+	}
+}
+
+func TestDriveAndTimedMovesShareTheWheels(t *testing.T) {
+	t.Parallel()
+	b, d := &driveBot{}, &driveHold{}
+	if err := d.drive(context.Background(), b, "d4", 140, 140); err != nil {
+		t.Fatal(err)
+	}
+	other, err := botconn.BeginWheelCommand(context.Background(), "D4", false, b.StopAllMotors)
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(1500 * time.Millisecond) // the page's drive has run out by now
+	if _, stops := b.counts(); stops != 1 {
+		t.Fatalf("the old drive stopped the new move: %d stops", stops)
+	}
+	if err := d.drive(context.Background(), b, "d4", 140, 140); err != nil || other.Context().Err() == nil {
+		t.Fatalf("the person driving must get the wheels back: %v", err)
+	}
+	d.drive(context.Background(), b, "d4", 0, 0)
+}
+
+func TestDrivingHimAwayLiftsTheEdgeLock(t *testing.T) {
+	t.Parallel()
+	b, d := &driveBot{}, &driveHold{}
+	hazard, _ := botconn.BeginWheelCommand(context.Background(), "d5", true, b.StopAllMotors)
+	hazard.StopForHazard("cliff_detected")
+	if botconn.WheelForwardLock("d5") == "" {
+		t.Fatal("no lock after an edge")
+	}
+	if err := d.drive(context.Background(), b, "d5", 140, 140); err != nil {
+		t.Fatal(err)
+	}
+	d.drive(context.Background(), b, "d5", 0, 0)
+	if why := botconn.WheelForwardLock("d5"); why != "" {
+		t.Fatalf("still locked after someone drove him away: %s", why)
 	}
 }

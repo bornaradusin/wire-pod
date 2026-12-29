@@ -6,7 +6,6 @@ package wirepod_ttr
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"math"
 
@@ -40,30 +39,6 @@ func motionHazard(st *vectorpb.RobotState) string {
 		return "cliff_detected"
 	}
 	return ""
-}
-
-// recvFresh is recv with a limit: robot_state comes about 30 times a second, so a second without one means
-// nobody is watching the edge any more.
-func recvFresh(ctx context.Context, recv RobotStateRecv) (*vectorpb.RobotState, error) {
-	type result struct {
-		st  *vectorpb.RobotState
-		err error
-	}
-	got := make(chan result, 1)
-	go func() {
-		st, err := recv()
-		got <- result{st, err}
-	}()
-	timer := time.NewTimer(llmStateMaxAge)
-	defer timer.Stop()
-	select {
-	case r := <-got:
-		return r.st, r.err
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case <-timer.C:
-		return nil, errors.New("robot_state is late")
-	}
 }
 
 // watchForHazard reads states until ctx ends. On a hazard, or if the stream
@@ -126,7 +101,12 @@ func guardedWheelMove(backend MotionBackend, name string, forward, clears, fromC
 	go func() {
 		h := watchForHazard(wctx, cancelReceive, recv, fromCliff)
 		if h != "" {
-			stopForHazard(func() error { return wheel.StopForHazard(h) }, h)
+			stopForHazard(func() error {
+				if h == "robot_state_lost" || h == "watch_limit" {
+					return wheel.Finish(true) // nothing in his way: he may drive again once his state is back
+				}
+				return wheel.StopForHazard(h)
+			}, h)
 		}
 		hazardCh <- h
 	}()

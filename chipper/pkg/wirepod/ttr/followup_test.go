@@ -112,7 +112,7 @@ func TestFailedNativeSpeechIsNotReportedAsSpoken(t *testing.T) {
 }
 
 func TestExplicitFollowUpStillRunsWithAutomaticFollowUpEnabled(t *testing.T) {
-	t.Setenv("WIREPOD_FOLLOWUP_LISTEN", "1")
+	setTests(t, func(f *vars.TestFeatures) { f.FollowUp = true })
 	explicit := make(chan string, 1)
 	robot := &vector.Vector{Conn: followUpSpeechClient{explicit: explicit}}
 	robot.Cfg.SerialNo = "00ab00d2"
@@ -132,9 +132,7 @@ func TestExplicitFollowUpStillRunsWithAutomaticFollowUpEnabled(t *testing.T) {
 }
 
 func TestPendingFollowUpYieldsNativeYesButKeepsGameAnswer(t *testing.T) {
-	t.Setenv("WIREPOD_FOLLOWUP_LISTEN", "1")
-	t.Setenv("WIREPOD_VOICE_PIPELINE_URL", "")
-	t.Setenv("NEEDLE_URL", "")
+	setTests(t, func(f *vars.TestFeatures) { f.FollowUp = true })
 	intents := loadTestIntents(t, "en-US")
 	ordinary, ordinaryStream := intentReq(pb.RobotMode_VOICE_COMMAND)
 	game, gameStream := intentReq(pb.RobotMode_GAME)

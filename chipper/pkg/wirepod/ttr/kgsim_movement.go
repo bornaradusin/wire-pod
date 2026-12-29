@@ -157,25 +157,21 @@ func llmMotionResponse(status *vectorpb.ResponseStatus, result *vectorpb.ActionR
 }
 
 func (b sdkMotionBackend) DriveStraight(ctx context.Context, req *vectorpb.DriveStraightRequest) error {
-	req.IdTag = botconn.NextActionTag()
 	resp, err := b.robot.Conn.DriveStraight(ctx, req)
 	return llmMotionResponse(resp.GetStatus(), resp.GetResult(), err)
 }
 
 func (b sdkMotionBackend) TurnInPlace(ctx context.Context, req *vectorpb.TurnInPlaceRequest) error {
-	req.IdTag = botconn.NextActionTag()
 	resp, err := b.robot.Conn.TurnInPlace(ctx, req)
 	return llmMotionResponse(resp.GetStatus(), resp.GetResult(), err)
 }
 
 func (b sdkMotionBackend) SetHeadAngle(ctx context.Context, req *vectorpb.SetHeadAngleRequest) error {
-	req.IdTag = botconn.NextActionTag()
 	resp, err := b.robot.Conn.SetHeadAngle(ctx, req)
 	return llmMotionResponse(resp.GetStatus(), resp.GetResult(), err)
 }
 
 func (b sdkMotionBackend) SetLiftHeight(ctx context.Context, req *vectorpb.SetLiftHeightRequest) error {
-	req.IdTag = botconn.NextActionTag()
 	resp, err := b.robot.Conn.SetLiftHeight(ctx, req)
 	return llmMotionResponse(resp.GetStatus(), resp.GetResult(), err)
 }

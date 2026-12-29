@@ -14,9 +14,9 @@ const (
 	firstSDKTag = int32(vectorpb.ActionTagConstants_FIRST_SDK_TAG)
 	lastSDKTag  = int32(vectorpb.ActionTagConstants_LAST_SDK_TAG)
 
-	// A live Vector normally reports state at 30 Hz. Allow for network
-	// jitter, then stop motion if no fresh state has arrived.
-	robotStateFreshness = 350 * time.Millisecond
+	// RobotStateFreshness: a live Vector reports his state about 30 times a second. Allow for a Wi-Fi hiccup,
+	// then stop motion if nothing new has arrived.
+	RobotStateFreshness = 700 * time.Millisecond
 )
 
 var sdkTags = struct {
@@ -59,7 +59,7 @@ func WithSDKActionTag(call func(tag int32) error) error {
 // ReadFreshRobotState cancels a stalled stream receive. The stream must have
 // been opened with the context cancelled by cancelReceive.
 func ReadFreshRobotState(cancelReceive context.CancelFunc, recv func() (*vectorpb.RobotState, error)) (*vectorpb.RobotState, error) {
-	deadline := time.AfterFunc(robotStateFreshness, cancelReceive)
+	deadline := time.AfterFunc(RobotStateFreshness, cancelReceive)
 	state, err := recv()
 	if !deadline.Stop() {
 		return nil, context.DeadlineExceeded

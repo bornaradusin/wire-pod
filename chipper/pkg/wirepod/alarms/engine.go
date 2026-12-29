@@ -491,7 +491,7 @@ func (e *Engine) ringLoop(s *session, start time.Time) (string, bool) {
 		}
 		wait = min(wait, max(end.Sub(e.clock.Now()), 0))
 		select {
-		case <-window.Done():
+		case <-e.ctx.Done():
 		case <-s.sig:
 		case <-e.clock.After(wait):
 		}

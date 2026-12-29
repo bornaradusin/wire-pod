@@ -319,7 +319,7 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		motionCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
 		client := liveSDKMotionClient{robotObj: robotObj}
-		err := botconn.DriveManualWheels(motionCtx, robotObj.ESN, lw != 0 || rw != 0, lw > 0 || rw > 0, client.StopAllMotors, func(ctx context.Context) error {
+		err := botconn.DriveManualWheels(motionCtx, robotObj.ESN, lw != 0 || rw != 0, false, client.StopAllMotors, func(ctx context.Context) error {
 			return client.DriveWheels(ctx, &vectorpb.DriveWheelsRequest{
 				LeftWheelMmps:   float32(lw),
 				RightWheelMmps:  float32(rw),

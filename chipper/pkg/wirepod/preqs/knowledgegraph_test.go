@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	pb "github.com/digital-dream-labs/api/go/chipperpb"
+	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	"github.com/kercre123/wire-pod/chipper/pkg/vtt"
 	sr "github.com/kercre123/wire-pod/chipper/pkg/wirepod/speechrequest"
 )
@@ -69,10 +70,12 @@ func TestKnowledgeGraphRoutesReminderWithoutCallingAI(t *testing.T) {
 		_, _ = w.Write([]byte(`{"task":{"title":"get milk","due_at":"2026-12-29T12:00:00Z"},"notification_scheduled":true}`))
 	}))
 	defer calendar.Close()
-	t.Setenv("VECTOR_TASK_API_URL", calendar.URL)
-	t.Setenv("VECTOR_TASK_API_TOKEN", "test-token")
-	t.Setenv("VECTOR_TASK_TARGETS", `{"00000001":"robot-a"}`)
-	t.Setenv("VECTOR_TASK_ROUTE_REMINDERS", "1")
+	old := vars.Config().Tests
+	t.Cleanup(func() { vars.UpdateConfig(func(c *vars.APIConfig) { c.Tests = old }) })
+	vars.UpdateConfig(func(c *vars.APIConfig) {
+		k := &c.Tests.Tasks
+		k.Enable, k.URL, k.Token, k.Targets, k.Reminders = true, calendar.URL, "test-token", map[string]string{"00000001": "robot-a"}, true
+	})
 	previousSTT, previousFallback := sttHandler, streamKGFunc
 	t.Cleanup(func() { sttHandler, streamKGFunc = previousSTT, previousFallback })
 	sttHandler = func(sr.SpeechRequest) (string, error) { return "remind in ten minutes to get milk", nil }

@@ -30,9 +30,11 @@ const (
 
 // Provider implements alarms.Provider on the pod's enrolled robots.
 type Provider struct {
-	mu     sync.Mutex
-	locks  map[string]chan struct{}
-	volume *volumeKeeper
+	mu      sync.Mutex
+	locks   map[string]chan struct{}
+	volume  *volumeKeeper
+	names   map[string]string
+	namesAt time.Time
 }
 
 // New returns a provider. A volume left over from an alarm that was cut off by a restart is put back.
