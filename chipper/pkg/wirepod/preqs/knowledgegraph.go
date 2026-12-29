@@ -72,6 +72,10 @@ func houndifyKG(req sr.SpeechRequest) string {
 var streamKGFunc = ttr.StreamingKGSim
 
 func streamingKG(req *vtt.KnowledgeGraphRequest, speechReq sr.SpeechRequest) string {
+	return streamingKGWithFallback(req, speechReq, true)
+}
+
+func streamingKGWithFallback(req *vtt.KnowledgeGraphRequest, speechReq sr.SpeechRequest, allowFallback bool) string {
 	// have him start "thinking" right after the text is transcribed
 	transcribedText, err := sttHandler(speechReq)
 	if err != nil || strings.TrimSpace(transcribedText) == "" {
@@ -87,6 +91,17 @@ func streamingKG(req *vtt.KnowledgeGraphRequest, speechReq sr.SpeechRequest) str
 			SpokenText:  "",
 		}); sendErr != nil {
 			logger.Println("(KG) stream send error: " + sendErr.Error())
+		}
+		return ""
+	}
+	if reply, handled := ttr.CalendarTaskReply(transcribedText, req.Device); handled || !allowFallback {
+		if !handled {
+			reply = KgRequest(req, speechReq)
+		}
+		if err := req.Stream.Send(&pb.KnowledgeGraphResponse{
+			Session: req.Session, DeviceId: req.Device, CommandType: NoResult, SpokenText: reply,
+		}); err != nil {
+			logger.Println("(KG) local reply failed: " + err.Error())
 		}
 		return ""
 	}
@@ -123,6 +138,8 @@ func (s *Server) ProcessKnowledgeGraph(req *vtt.KnowledgeGraphRequest) (*vtt.Kno
 	speechReq := sr.ReqToSpeechRequest(req)
 	if vars.Config().Knowledge.Enable && vars.Config().Knowledge.Provider != "houndify" {
 		streamingKG(req, speechReq)
+	} else if !isSti && vars.Config().Knowledge.Provider != "houndify" && ttr.CalendarTasksConfigured() {
+		streamingKGWithFallback(req, speechReq, false)
 	} else {
 		apiResponse := KgRequest(req, speechReq)
 		kg := pb.KnowledgeGraphResponse{
