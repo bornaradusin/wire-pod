@@ -12,10 +12,13 @@ import (
 	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 const (
 	cameraStartupTimeout = 8 * time.Second
+	cameraStartupReprime = 1200 * time.Millisecond
+	cameraDrainDelay     = 350 * time.Millisecond
 	cameraIdleTimeout    = 6 * time.Second
 	cameraQueryTimeout   = 2 * time.Second
 	cameraMaxViewers     = 16
@@ -141,8 +144,17 @@ func (r *Robot) watchCameraSleep(f *camFeed) {
 func (r *Robot) setCameraStreaming(ctx context.Context, enabled bool) error {
 	ctx, cancel := context.WithTimeout(ctx, cameraQueryTimeout)
 	defer cancel()
-	_, err := r.Vector.Conn.EnableImageStreaming(ctx, &vectorpb.EnableImageStreamingRequest{Enable: enabled})
+	_, err := r.Vector.Conn.EnableImageStreaming(ctx, cameraStreamingRequest(enabled))
 	return err
+}
+
+func cameraStreamingRequest(enabled bool) *vectorpb.EnableImageStreamingRequest {
+	req := &vectorpb.EnableImageStreamingRequest{Enable: enabled}
+	// The pinned SDK maps two Go fields to tag 1. Assign the firmware's
+	// enable field by wire number so the generated descriptor sends it.
+	msg := req.ProtoReflect()
+	msg.Set(msg.Descriptor().Fields().ByNumber(1), protoreflect.ValueOfBool(enabled))
+	return req
 }
 
 func (r *Robot) startCameraStreaming(ctx context.Context, reprime bool) bool {
@@ -150,6 +162,10 @@ func (r *Robot) startCameraStreaming(ctx context.Context, reprime bool) bool {
 	defer cancel()
 	status, err := r.Vector.Conn.IsImageStreamingEnabled(queryCtx, &vectorpb.IsImageStreamingEnabledRequest{})
 	if err != nil || status == nil {
+		if reprime {
+			_ = r.setCameraStreaming(ctx, true)
+		}
+		// Without a usable prior state, leave existing streaming alone at cleanup.
 		return false
 	}
 	wasEnabled := status.GetIsImageStreamingEnabled()
@@ -160,10 +176,13 @@ func (r *Robot) startCameraStreaming(ctx context.Context, reprime bool) bool {
 }
 
 func (r *Robot) runCamFeed(f *camFeed) {
-	owned := false
+	owned, hadFrames := false, false
 	defer func() {
 		f.cancel()
 		if owned {
+			if hadFrames {
+				time.Sleep(cameraDrainDelay)
+			}
 			_ = r.setCameraStreaming(context.Background(), false)
 		}
 		r.camMu.Lock()
@@ -182,11 +201,13 @@ func (r *Robot) runCamFeed(f *camFeed) {
 		if r.startCameraStreaming(f.ctx, attempt > 0) {
 			owned = true
 		}
-		r.pumpCamera(f, cameraStartupTimeout, cameraIdleTimeout)
+		reprimed, received := r.pumpCamera(f, cameraStartupTimeout, cameraIdleTimeout)
+		owned = owned || reprimed
+		hadFrames = hadFrames || received
 	}
 }
 
-func (r *Robot) pumpCamera(f *camFeed, startupTimeout, idleTimeout time.Duration) {
+func (r *Robot) pumpCamera(f *camFeed, startupTimeout, idleTimeout time.Duration) (owned, received bool) {
 	ctx, cancel := context.WithCancel(f.ctx)
 	frames := make(chan []byte, 1)
 	ended := make(chan struct{})
@@ -200,18 +221,44 @@ func (r *Robot) pumpCamera(f *camFeed, startupTimeout, idleTimeout time.Duration
 	}()
 	timeout := time.NewTimer(startupTimeout)
 	defer timeout.Stop()
+	probeInterval := min(cameraStartupReprime, startupTimeout/4, idleTimeout/3)
+	reprime := time.NewTicker(probeInterval)
+	defer reprime.Stop()
+	deadline := time.Now().Add(startupTimeout)
+	var lastFrame time.Time
+	checkedSinceFrame := false
+	startupAttempts := 0
 
 	for {
 		select {
 		case <-ctx.Done():
-			return
+			return owned, received
 		case <-timeout.C:
-			return
+			return owned, received
+		case <-reprime.C:
+			if received {
+				if checkedSinceFrame || time.Since(lastFrame) < idleTimeout/3 {
+					continue
+				}
+				checkedSinceFrame = true
+			} else if startupAttempts < 3 {
+				startupAttempts++
+			} else {
+				continue
+			}
+			probeCtx, stop := context.WithDeadline(ctx, deadline)
+			claimed := r.startCameraStreaming(probeCtx, !received)
+			owned = owned || claimed
+			stop()
 		case frame, ok := <-frames:
 			if !ok || ctx.Err() != nil {
-				return
+				return owned, received
 			}
 			r.publishCameraFrame(f, frame)
+			received = true
+			lastFrame = time.Now()
+			checkedSinceFrame = false
+			deadline = lastFrame.Add(idleTimeout)
 			if !timeout.Stop() {
 				<-timeout.C
 			}
