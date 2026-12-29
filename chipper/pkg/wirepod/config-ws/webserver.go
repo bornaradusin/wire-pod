@@ -32,11 +32,6 @@ func alarmAPI(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if r.Method == http.MethodGet && r.URL.Path == "/api/alarms/enabled" {
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
 	engine.ServeAPI(w, r, strings.TrimPrefix(r.URL.Path, "/api/alarms/"))
 }
 
@@ -62,6 +57,8 @@ func apiHandler(w http.ResponseWriter, r *http.Request) {
 		handleSetTestFeatures(w, r)
 	case "get_test_features":
 		handleGetTestFeatures(w)
+	case "end_pause":
+		handleEndPause(w, r)
 	case "set_stt_info":
 		handleSetSTTInfo(w, r)
 	case "get_download_status":

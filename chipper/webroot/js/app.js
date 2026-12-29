@@ -1,4 +1,4 @@
-// wire-pod web UI: one page with a menu (Robots, Voice & AI, Custom commands, Log, Updates & look)
+// wire-pod web UI: one page with a menu (Robots, Voice & AI, Custom commands, Log, Settings)
 // and a page per robot. Robot setup is websetup.js (browser Bluetooth); wallyos.js, ble.js and ssh.js are the other ways.
 "use strict";
 
@@ -13,7 +13,7 @@ const intentsJson = ["intent_greeting_hello", "intent_names_ask", "intent_impera
 async function getText(url, opts) {
   const o = Object.assign({ cache: "no-store" }, opts || {});
   let r = await fetch(url, o);
-  // the page is locked with a password (Updates & look page): sign in once, then try again
+  // the page is locked with a password (Settings page): sign in once, then try again
   if (r.status === 401 && !url.startsWith("/api-auth/") && (await signIn())) r = await fetch(url, o);
   return (await r.text()).trim();
 }
@@ -51,7 +51,7 @@ async function signInDialog() {
       if (!st.on_device) {
         return setStatus(msg, "For safety, you can only turn the lock off on the device wire-pod runs on. Open http://localhost" + (location.port ? ":" + location.port : "") + " in a browser there and press this button again.");
       }
-      if (!(await confirmDialog("Turn the page lock off? You can set a new password under Updates & look. Your robots and Home Assistant keep working.", "Turn the lock off"))) return;
+      if (!(await confirmDialog("Turn the page lock off? You can set a new password under Settings. Your robots and Home Assistant keep working.", "Turn the lock off"))) return;
       try {
         const r = await fetch("/api-auth/forgot", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
         if (r.ok) return close(true);
@@ -297,7 +297,7 @@ function route() {
   document.querySelectorAll(".nav").forEach((n) => n.classList.toggle("on", n.dataset.page === page || (n.dataset.page === "robots" && (page === "robot" || page === "setup"))));
   if (page === "robot") {
     if (changed) openRobot(newEsn);
-    showTab(parts[2] || curTab || "look");
+    showTab(parts[2] || curTab || "drive");
   } else if (changed && pageEnter[page]) {
     pageEnter[page](parts.slice(1));
   } else if (page === "log") {
@@ -341,6 +341,7 @@ function wpStart() {
   initCmds();
   initLog();
   initUpd();
+  initAlarms();
   window.addEventListener("hashchange", route);
   window.addEventListener("pagehide", () => {
     if (pageLeave[curPage]) pageLeave[curPage]();
@@ -461,10 +462,9 @@ async function openRobot(serial) {
   setControl(false, true);
   loadRobotLine();
   // settings saved on the robot first, then what this page remembers
-  const [s, w, pause, logs] = await Promise.all([
+  const [s, w, logs] = await Promise.all([
     getJSON(sdkURL("get_sdk_settings")).catch((e) => ({ error: e.message })),
     getJSON("/api-sdk/wally_settings?serial=" + enc(esn)).catch(() => ({})),
-    getText(sdkURL("end_pause")).catch(() => ""),
     getJSON("/api-robotlog/list").catch(() => ({})),
   ]);
   if (serial !== esn) return;
@@ -474,7 +474,7 @@ async function openRobot(serial) {
   if (!robotSettings) {
     setStatus($("quickStatus"), "He isn't reachable right now, so his settings can't be read. " + ((s && s.error) || ""), "bad");
   }
-  fillRobot(pause);
+  fillRobot();
   loadExtras(); // WallyOS options on several tabs (extras.js), and whether the Test features tab shows
 }
 
@@ -522,7 +522,7 @@ function wallyValue(key, memoKey, def) {
   return m == null || m === "" ? def : m;
 }
 
-function fillRobot(pause) {
+function fillRobot() {
   const s = robotSettings || {};
   const reported = !!wallyReport.updated;
   const savedOn = (v) => (reported ? "Saved on " + robotName() + ": " + v : "He hasn't reported his settings (needs WallyOS 1.3.3 or later); this shows what was last set here.");
@@ -551,9 +551,6 @@ function fillRobot(pause) {
   const q = [];
   for (let i = 3; i <= 15; i++) q.push([i, i + " s"]);
   seg($("segQlen"), q, wallyValue("question_len", "wally-question_len", "8"), (v) => wallySet("question_len", v));
-  const pv = parseFloat(pause);
-  seg($("segPause"), ["0.2", "0.3", "0.4", "0.5", "0.6", "0.8", "1.0", "1.2", "1.5"].map((v) => [v, v + " s"]), isNaN(pv) ? null : pv.toFixed(1),
-    (v) => sdkSet("end_pause", "value=" + v));
   const sw = parseFloat(wallyValue("startle_wait", "wally-startle_wait", "1.2"));
   seg($("segStartle"), ["0", "0.5", "0.8", "1.0", "1.2", "1.5", "2.0", "3.0"].map((v) => [v, v === "0" ? "No wait" : v + " s"]),
     isNaN(sw) ? null : (sw === 0 ? "0" : sw.toFixed(1)), (v) => wallySet("startle_wait", v));
@@ -686,7 +683,7 @@ const tabEnter = {};
 const tabLeave = {};
 function showTab(tab) {
   if (tab === "listen") tab = "sound"; // the Listening cards moved into Sound & voice
-  if (!$("t-" + tab)) tab = "look";
+  if (!$("t-" + tab)) tab = "drive";
   if (curTab && curTab !== tab && tabLeave[curTab]) tabLeave[curTab]();
   const changed = curTab !== tab;
   curTab = tab;
@@ -856,7 +853,9 @@ function setControl(on, quiet) {
   }
 }
 
+let ctlAsk = 0; // a control request still under way when you leave is given back
 function releaseOnLeave() {
+  ctlAsk++;
   if (camOn) camStop();
   if (inControl) {
     if (mirrorOn) fetch(sdkURL("mirror_mode", "enable=false"), { method: "POST", keepalive: true }).catch(() => {});
@@ -880,11 +879,34 @@ function camStop() {
   $("segCam").set && $("segCam").set("off");
 }
 
+// wheels: the target is sent again every 400 ms while a button or key is held. He stops by himself when that ends.
+const pad = {};
+let wheelsWanted = "0,0";
+let wheelsBusy = false;
+let wheelsWake = null;
+async function sendWheels() {
+  if (wheelsBusy) return wheelsWake && wheelsWake();
+  wheelsBusy = true;
+  const serial = esn;
+  for (;;) {
+    const now = wheelsWanted;
+    const [l, r] = now.split(",");
+    const t = await getText("/api-sdk/drive?serial=" + enc(serial) + "&lw=" + l + "&rw=" + r, { method: "POST" }).catch(() => "error: couldn't reach wire-pod");
+    if (t.startsWith("error") && now !== "0,0") setStatus($("ctlStatus"), "He didn't move: " + t.replace(/^error:?\s*/, "") + ".", "bad");
+    if (now === "0,0" && wheelsWanted === "0,0") break;
+    if (now === wheelsWanted) await new Promise((done) => { wheelsWake = done; setTimeout(done, 400); });
+    wheelsWake = null;
+  }
+  wheelsBusy = false;
+}
+function wheels() {
+  const want = inControl ? wheelsForKeys().join(",") : "0,0";
+  if (want === wheelsWanted) return;
+  wheelsWanted = want;
+  sendWheels();
+}
+const wheelPads = { fwd: "w", back: "s", left: "a", right: "d" };
 const moves = {
-  fwd: ["move_wheels", "lw=140&rw=140", "lw=0&rw=0"],
-  back: ["move_wheels", "lw=-150&rw=-150", "lw=0&rw=0"],
-  left: ["move_wheels", "lw=-150&rw=150", "lw=0&rw=0"],
-  right: ["move_wheels", "lw=150&rw=-150", "lw=0&rw=0"],
   headup: ["move_head", "speed=2", "speed=0"],
   headdown: ["move_head", "speed=-2", "speed=0"],
   liftup: ["move_lift", "speed=2", "speed=0"],
@@ -893,24 +915,26 @@ const moves = {
 function moveStart(m) {
   if (!inControl || held[m]) return;
   held[m] = true;
+  if (wheelPads[m]) { pad[wheelPads[m]] = true; return wheels(); }
   sdkPost(moves[m][0], moves[m][1]).catch(() => {});
 }
 function moveStop(m) {
   if (!held[m]) return;
   held[m] = false;
+  if (wheelPads[m]) { pad[wheelPads[m]] = false; return wheels(); }
   sdkPost(moves[m][0], moves[m][2]).catch(() => {});
 }
 function stopAllMoves() {
   Object.keys(held).forEach(moveStop);
-  keyState.wheels = "0,0";
   Object.keys(keys).forEach((k) => (keys[k] = false));
+  keyControl();
 }
 
 // keyboard: W A S D wheels, T G head, R F lift
 const keys = {};
-const keyState = { wheels: "0,0", head: 0, lift: 0 };
+const keyState = { head: 0, lift: 0 };
 function wheelsForKeys() {
-  const w = keys.w, a = keys.a, s = keys.s, d = keys.d;
+  const w = keys.w || pad.w, a = keys.a || pad.a, s = keys.s || pad.s, d = keys.d || pad.d;
   if (w && a && !s && !d) return [100, 190];
   if (w && d && !s && !a) return [190, 100];
   if (w && !a && !s && !d) return [140, 140];
@@ -922,12 +946,7 @@ function wheelsForKeys() {
   return [0, 0];
 }
 function keyControl() {
-  const wh = wheelsForKeys().join(",");
-  if (wh !== keyState.wheels) {
-    keyState.wheels = wh;
-    const [l, r] = wh.split(",");
-    sdkPost("move_wheels", "lw=" + l + "&rw=" + r).catch(() => {});
-  }
+  wheels();
   const head = keys.t && !keys.g ? 2 : keys.g && !keys.t ? -2 : 0;
   if (head !== keyState.head) {
     keyState.head = head;
@@ -961,8 +980,13 @@ function initDrive() {
       return;
     }
     setStatus(st, "Taking control…");
+    const ask = ++ctlAsk, serial = esn;
     try {
       const t = await sdkPost("assume_behavior_control", "priority=default&wait=true");
+      if (ask !== ctlAsk) {
+        fetch("/api-sdk/release_behavior_control?serial=" + enc(serial), { method: "POST", keepalive: true }).catch(() => {});
+        return;
+      }
       if (t.includes("success")) {
         setControl(true);
         setStatus(st, "You're in control. Release him when you're done.", "ok");
@@ -1285,6 +1309,10 @@ function initAI() {
   };
 }
 async function loadAI() {
+  getText("/api/end_pause").then((v) => {
+    seg($("segPause"), ["0.2", "0.3", "0.4", "0.5", "0.6", "0.8", "1.0", "1.2", "1.5"].map((x) => [x, x + " s"]), isNaN(parseFloat(v)) ? null : parseFloat(v).toFixed(1),
+      async (x) => { const t = await postJSON("/api/end_pause", { value: parseFloat(x) }); return okText(t) ? true : t; });
+  }).catch(() => {});
   getJSON("/api/get_stt_info").then((s) => {
     const ok = s.provider === "vosk" || s.provider === "whisper.cpp";
     $("languageSelection").disabled = !ok;
@@ -1536,7 +1564,7 @@ async function openRobotLogs() {
   if (!sel.options.length) {
     $("logBox").textContent = "";
     $("rlNote").style.display = "";
-    $("rlNote").textContent = "No robot logs yet. Robots on WallyOS 1.3.3 or later send their log here when their Remote log setting (Robot & network) is wire-pod, the default. wire-pod keeps the last 7 days.";
+    $("rlNote").textContent = "No robot logs yet. Robots on WallyOS 1.3.3 or later send their log here when their Remote log setting (Status & updates) is wire-pod, the default. wire-pod keeps the last 7 days.";
     return;
   }
   if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
@@ -1570,7 +1598,7 @@ async function loadRobotLog() {
   if ($("rlFollow").checked) logTimer = setInterval(get, 3000);
 }
 
-/* ---------------- Updates & look ---------------- */
+/* ---------------- Settings ---------------- */
 
 const accents = [["#f2b33d", "Amber"], ["#00c8be", "Teal"], ["#ff7a2e", "Orange"], ["#f5d63d", "Yellow"], ["#9be05a", "Lime"], ["#4aa3ff", "Sapphire"], ["#b07cff", "Purple"], ["#3ddc84", "Green"]];
 function initUpd() {

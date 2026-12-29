@@ -22,7 +22,7 @@ func TestOnlySafeAddressesAreUsed(t *testing.T) {
 			t.Errorf("%q: want %v", address, want)
 		}
 	}
-	if _, on := loadCalendarTaskConfig(); on || needleURL() != "" || voicePipelineSettings().endpoint != "" || followUpListeningEnabled() || llmMotionEnabled() {
+	if _, on := loadCalendarTaskConfig(); on || needleURL() != "" || followUpListeningEnabled() || llmMotionEnabled() {
 		t.Fatal("test features must be off by default")
 	}
 }

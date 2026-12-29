@@ -1,7 +1,7 @@
 # Guarded AI motion commands
 
-Set `WIREPOD_LLM_MOTION=1` when using WallyOS's AI command feature to
-allow its model to choose bounded wheel, turn, head and lift motions
+Switch on **The AI can move him** (Robots → your robot → Test features;
+off by default, for every robot on this wire-pod) to allow its model to choose bounded wheel, turn, head and lift motions
 in response to a direct request to move. The commands run inside the
 existing AI behavior control session.
 

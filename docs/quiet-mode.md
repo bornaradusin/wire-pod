@@ -2,7 +2,7 @@
 
 Quiet mode mutes an enrolled Vector and requests reserve control. Wire-Pod persists your choice in `quietMode.json` alongside the robot enrollment data and reconnects when the robot becomes available. Turning Quiet mode off releases control and restores the exact original volume. If the robot is offline during restore, the status reports `pending_restore`.
 
-Set `WIREPOD_QUIET_MODE=1` for the Wire-Pod process and restart it to enable the endpoints. Use the robot's enrolled serial for `<serial>`.
+Switch it on the page: **Robots → your robot → Sleep & behaviour → Quiet mode**. Alarms still ring. Or use the API, with the robot's enrolled serial as `<serial>`:
 
 - `GET /api-sdk/quiet_mode?serial=<serial>` reads status without contacting Vector.
 - `POST /api-sdk/quiet_mode?serial=<serial>&enable=true` turns Quiet mode on.

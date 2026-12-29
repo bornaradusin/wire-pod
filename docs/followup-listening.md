@@ -1,6 +1,7 @@
 # Follow-up listening
 
-Set `WIREPOD_FOLLOWUP_LISTEN=1` to let Vector listen for a follow-up
+Switch on **Follow-up questions** (Robots → your robot → Test features;
+off by default, for every robot on this wire-pod) to let Vector listen for a follow-up
 after a successfully spoken AI answer ending in a question. Wire-pod
 releases behavior control before requesting the firmware's normal
 knowledge question flow. A statement, an interrupted answer, or an

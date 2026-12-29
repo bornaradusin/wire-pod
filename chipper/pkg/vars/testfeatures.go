@@ -16,13 +16,5 @@ type TestFeatures struct {
 		MinConfidence float64 `json:"min_confidence"` // 0 = the default
 	} `json:"guesser"`
 	FollowUp bool `json:"follow_up"`
-	Voice    struct {
-		Enable      bool   `json:"enable"`
-		URL         string `json:"url"`
-		Token       string `json:"token"`
-		Model       string `json:"model"`
-		FixedModels string `json:"fixed_models"`
-		Fallback    bool   `json:"fallback"`
-	} `json:"voice"`
-	Motion bool `json:"motion"`
+	Motion   bool `json:"motion"`
 }

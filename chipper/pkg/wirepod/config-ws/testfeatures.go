@@ -12,7 +12,7 @@ import (
 
 func handleGetTestFeatures(w http.ResponseWriter) {
 	t := vars.Config().Tests
-	t.Tasks.Token, t.Voice.Token = maskKey(t.Tasks.Token), maskKey(t.Voice.Token)
+	t.Tasks.Token = maskKey(t.Tasks.Token)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(t)
 }
@@ -32,7 +32,6 @@ func handleSetTestFeatures(w http.ResponseWriter, r *http.Request) {
 		t.Tasks.Targets = old.Tasks.Targets
 	}
 	t.Tasks.Token = unmaskKey(t.Tasks.Token, old.Tasks.Token)
-	t.Voice.Token = unmaskKey(t.Voice.Token, old.Voice.Token)
 	if err := ttr.CheckTestFeatures(t); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return

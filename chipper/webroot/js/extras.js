@@ -1,6 +1,6 @@
 // Robot page WallyOS options kept by wire-pod's /api-sdk/robot_extras: "Button & lights" (WallyOS 1.3.4 or later),
 // "Sleep & behaviour" (habitat mode, bedtime), scan lines and face overlay on "Screen & eyes", the WallyOS update,
-// power and the Test features switch on "Robot & network", the "Test features" tab (style switches), and the Home
+// power and the Test features switch on "Status & updates", the "Test features" tab (style switches), and the Home
 // Assistant page.
 "use strict";
 
@@ -18,7 +18,8 @@ let haActions = [];
 
 tabEnter.extras = loadExtras;
 tabEnter.behave = loadExtras;
-tabEnter.test = loadExtras;
+tabEnter.test = () => { loadExtras(); loadTests(); };
+tabEnter.region = loadExtras;
 tabEnter.look = loadExtras;
 const styleHints = {
   viccyware: "The animations and sounds Viccyware added or changed.",
@@ -76,6 +77,16 @@ function fillExtras() {
   showActionPicker(s.home_assistant && (s.back_button.value === "home_assistant" || !!s.back_button.action));
   fillButtonHint();
 
+  // quiet mode, deep sleep, microphone
+  const rest = s.rest || {};
+  const onOff = (id, key, d, options) => {
+    seg($(id), options || [["off", "Off"], ["on", "On"]], d ? d.value : null, (v) => extrasPost({ [key]: v }));
+    $(id).querySelectorAll("button").forEach((b) => (b.disabled = !d || !d.available));
+  };
+  onOff("segQuiet", "quiet", rest.quiet);
+  onOff("segDeep", "deep_sleep", rest.deep_sleep, [["off", "Off"], ["sleep", "When he sleeps"], ["on", "Always"]]);
+  onOff("segMic", "mic", rest.mic);
+
   // habitat mode
   const hab = s.habitat || { value: "off", available: false };
   seg($("segHabitat"), [["off", "Off"], ["on", "On"]], hab.value, (v) => extrasPost({ habitat: v }));
@@ -113,7 +124,7 @@ function fillExtras() {
   fillFace();
 }
 
-/* WallyOS update (Robot & network) */
+/* WallyOS update (Status & updates) */
 const blockedText = {
   devtools: "He has a developer install (/anki-devtools on the robot), which stops updates.",
   user: "Updates are turned off on him (/data/data/user-do-not-auto-update on the robot).",
@@ -291,7 +302,44 @@ async function saveStyles() {
   }
 }
 
-/* power and the Test features switch (Robot & network) */
+/* test features for every robot on this wire-pod */
+let tests = null;
+async function loadTests() {
+  try {
+    tests = await getJSON("/api/get_test_features");
+  } catch (e) {
+    return;
+  }
+  const t = tests, sw = (id, on, change) => seg($(id), [["off", "Off"], ["on", "On"]], on ? "on" : "off", (v) => saveTests(change(v === "on")));
+  sw("segFollow", t.follow_up, (on) => ({ follow_up: on }));
+  sw("segMotion", t.motion, (on) => ({ motion: on }));
+  sw("segTasks", t.tasks.enable, (on) => ({ tasks: Object.assign(tasksForm(), { enable: on }) }));
+  sw("segGuess", t.guesser.enable, (on) => ({ guesser: Object.assign(guessForm(), { enable: on }) }));
+  $("tkUrl").value = t.tasks.url; $("tkKey").value = t.tasks.token; $("tkList").value = (t.tasks.targets || {})[esn] || ""; $("tkRem").checked = t.tasks.reminders;
+  $("gsUrl").value = t.guesser.url; $("gsConf").value = String(t.guesser.min_confidence || 0.7);
+}
+const guessForm = () => ({ enable: tests.guesser.enable, url: $("gsUrl").value.trim(), min_confidence: parseFloat($("gsConf").value) || 0 });
+function tasksForm() {
+  const targets = Object.assign({}, tests.tasks.targets);
+  const list = $("tkList").value.trim();
+  if (list) targets[esn] = list;
+  else delete targets[esn];
+  return { enable: tests.tasks.enable, url: $("tkUrl").value.trim(), token: $("tkKey").value.trim(), targets, reminders: $("tkRem").checked };
+}
+async function saveTests(change) {
+  const t = await postJSON("/api/set_test_features", change);
+  if (!/success/.test(t)) return t;
+  Object.assign(tests, change);
+  return true;
+}
+async function saveTestCard(id, change) {
+  const st = statusOf($(id));
+  setStatus(st, "Saving…");
+  const r = await saveTests(change).catch(() => "couldn't reach wire-pod");
+  setStatus(st, r === true ? "Saved." : "Couldn't save: " + r, r === true ? "ok" : "bad");
+}
+
+/* power and the Test features switch (Status & updates) */
 function fillPowerAndTest() {
   const p = extras.power || { available: false };
   $("restartBot").disabled = !p.available;
@@ -413,6 +461,8 @@ async function saveCustom() {
 }
 
 function initExtras() {
+  $("tkSave").onclick = () => saveTestCard("tkSave", { tasks: tasksForm() });
+  $("gsSave").onclick = () => saveTestCard("gsSave", { guesser: guessForm() });
   $("haActionSave").onclick = async () => {
     const st = statusOf($("haAction"));
     const v = $("haAction").value;
@@ -566,7 +616,7 @@ function initHAPage() {
   };
 }
 
-/* page password (Updates & look) */
+/* page password (Settings) */
 function showPwForm(on) {
   $("pwForm").style.display = on ? "" : "none";
   $("pwButtons").style.display = on ? "none" : "";

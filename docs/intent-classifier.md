@@ -1,7 +1,9 @@
 # Optional HTTP intent classifier
 
-Set `NEEDLE_URL` to a trusted classifier endpoint, for example
-`http://127.0.0.1:8085/parse`. Wire-pod uses it for English voice commands
+Switch on **Command guesser** (Robots → your robot → Test features → For
+your own servers; off by default) and enter the address of a classifier you
+run, for example `http://127.0.0.1:8085/parse`. The address has to be https,
+or http on the same computer. Wire-pod uses it for English voice commands
 that match neither a built-in phrase nor a configured custom intent or
 plugin. Requests send the transcribed phrase to the configured endpoint.
 
@@ -42,7 +44,7 @@ Return HTTP 200 and a JSON object containing one call and its confidence.
 }
 ```
 
-Set `NEEDLE_MIN_CONFIDENCE` to adjust the default threshold of 0.7. An
+**How sure it must be** sets the threshold, normally 0.7. An
 empty call list or a call to `not_a_robot_command` lets wire-pod continue
 its normal fallback. The same happens for timeouts, invalid arguments,
 unknown commands and replies below the threshold. Wire-pod checks its

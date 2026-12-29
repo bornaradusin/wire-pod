@@ -28,15 +28,13 @@ func CheckTestFeatures(t vars.TestFeatures) error {
 	case t.Tasks.Enable && !localOrHTTPS(t.Tasks.URL):
 		return errors.New("the task service" + needSafeAddress)
 	case t.Tasks.Enable && strings.TrimSpace(t.Tasks.Token) == "":
-		return errors.New("the task service needs its access token")
+		return errors.New("the task service needs its API key")
 	case t.Tasks.Enable && len(t.Tasks.Targets) == 0:
-		return errors.New("choose which list each robot uses")
+		return errors.New("type the list or calendar for this robot")
 	case t.Guesser.Enable && !localOrHTTPS(t.Guesser.URL):
 		return errors.New("the command guesser" + needSafeAddress)
 	case t.Guesser.MinConfidence < 0 || t.Guesser.MinConfidence > 1:
 		return errors.New("how sure he must be goes from 0 to 1")
-	case t.Voice.Enable && !localOrHTTPS(t.Voice.URL):
-		return errors.New("the voice service" + needSafeAddress)
 	}
 	return nil
 }

@@ -32,12 +32,12 @@
     </button>
     <div class="navlinks" id="navLinks">
     <a class="nav" href="#robots" data-page="robots">Robots</a>
+    <a class="nav" href="#alarms" data-page="alarms">Alarms</a>
     <a class="nav" href="#ai" data-page="ai">Voice &amp; AI</a>
     <a class="nav" href="#cmds" data-page="cmds">Custom commands</a>
-    <a class="nav" href="#alarms" data-page="alarms" id="alarmNav" hidden>Alarms</a>
     <a class="nav" href="#ha" data-page="ha">Home Assistant</a>
     <a class="nav" href="#log" data-page="log">Log</a>
-    <a class="nav" href="#upd" data-page="upd">Updates &amp; look</a>
+    <a class="nav" href="#upd" data-page="upd">Settings</a>
     <a class="nav" href="https://discord.gg/z4WhFkU2ms" target="_blank" rel="noopener">Discord ↗</a>
     </div>
   </nav>
@@ -46,41 +46,21 @@
 
     <!-- Robots -->
     <section class="page" id="p-alarms">
-      <div><h1>Alarms</h1><p class="hint" id="alarmTz"></p></div>
-      <p id="alarmStatus" class="alarm-status" role="status"></p>
-      <div id="alarmControls" hidden>
-        <p id="alarmLoadErr" class="alarm-bad" style="display: none"></p>
-        <p id="alarmPaused" class="alarm-warn" style="display: none">All alarms are paused.</p>
-        <div id="alarmBanner"></div>
-        <div class="row alarm-toolbar">
-          <button type="button" class="btn primary" id="alarmNewBtn">New alarm</button>
-          <button type="button" class="btn" id="alarmPauseBtn">Pause all alarms</button>
-          <button type="button" class="btn" id="alarmDismissBtn">Dismiss all</button>
+      <div class="headrow"><div><h1>Alarms</h1><p class="hint">Your robot wakes you up. Set alarms here, or just ask him.</p></div><button class="btn primary" id="alAdd">New alarm</button></div>
+      <p class="status" id="alStatus" role="status"></p>
+      <div class="flow stretch" id="alRing"></div>
+      <div class="card" id="alNext"></div>
+      <div id="alEditor"></div>
+      <div class="alarms" id="alList"></div>
+      <div class="card"><div class="h">Or say it</div><p class="hint">Say “Hey Wally” first.</p><div class="say"><span>“Wake me up at 6:45 tomorrow”</span><span>“Set an alarm for 7 every weekday”</span><span>“What alarms do I have?”</span><span>“Skip my next alarm”</span><span>“Cancel my 7 o’clock alarm”</span><span>“Snooze” or “Stop” while it rings</span></div></div>
+      <details class="adv card" id="alOptions">
+        <summary><b>More alarm options</b></summary>
+        <div class="grid" style="margin-top: 12px">
+          <div class="card"><div class="h">Pause all alarms</div><p class="hint">For holidays: nothing rings until you switch this off. Your alarms are kept.</p><div class="seg" id="segAlPause"></div><p class="status"></p></div>
+          <div class="card"><div class="h">Time zone</div><p class="hint">The alarm times above are in this time zone.</p><div class="row"><select class="field grow" id="alTz" aria-label="Alarm time zone"></select><button class="btn primary" id="alTzSave">Save</button></div><p class="status"></p></div>
+          <div class="card"><div class="h">Your own sounds</div><p class="hint">Add a WAV file of up to 20 seconds, then pick it in an alarm under Sound.</p><div class="list" id="alTones"></div><div class="row"><input class="field grow" id="alToneName" placeholder="Name" aria-label="Sound name" maxlength="40"><input type="file" id="alToneFile" accept=".wav,audio/wav" aria-label="WAV file"><button class="btn" id="alToneAdd">Add</button></div><p class="status"></p></div>
         </div>
-        <div id="alarmRobots" class="alarm-robots"></div>
-        <div id="alarmList"></div>
-        <div id="alarmEditor"></div>
-        <div class="card alarm-settings">
-          <h2>Tones</h2>
-          <div id="alarmTones"></div>
-          <div class="row">
-            <input type="text" id="alarmToneName" class="field" placeholder="Tone name" aria-label="Tone name">
-            <input type="file" id="alarmToneFile" accept=".wav,audio/wav,audio/x-wav" aria-label="WAV tone">
-            <button type="button" class="btn" id="alarmUploadBtn">Add WAV tone</button>
-          </div>
-          <p class="hint">Upload a WAV file up to 20 seconds.</p>
-        </div>
-        <div class="card alarm-settings">
-          <h2>Settings</h2>
-          <div class="row">
-            <label>Time zone <input type="text" id="alarmSetTz" class="field" placeholder="Pod default"></label>
-            <label>Late grace <input type="number" id="alarmSetGrace" class="field" min="1" max="3600"> seconds</label>
-            <button type="button" class="btn" id="alarmSettingsBtn">Save settings</button>
-          </div>
-          <p class="hint">Grace is how long a missed alarm can still ring after Wire-Pod comes back online.</p>
-        </div>
-        <div class="card alarm-settings"><h2>Recent activity</h2><div id="alarmEvents"></div></div>
-      </div>
+      </details>
     </section>
 
     <section class="page" id="p-robots">
@@ -133,22 +113,23 @@
           <button class="btn primary" id="wakeBtn">Hey Wally</button>
         </div>
       </div>
+      <p class="hint">These buttons do the same as asking him out loud.</p>
       <p class="status" id="quickStatus"></p>
       <div class="tabs" role="tablist" id="rTabs">
+        <button class="tab" data-tab="drive">Drive &amp; camera</button>
+        <button class="tab" data-tab="behave">Sleep &amp; behaviour</button>
         <button class="tab" data-tab="look">Screen &amp; eyes</button>
         <button class="tab" data-tab="sound">Sound &amp; voice</button>
         <button class="tab" data-tab="extras">Button &amp; lights</button>
-        <button class="tab" data-tab="behave">Sleep &amp; behaviour</button>
         <button class="tab" data-tab="faces">Faces</button>
-        <button class="tab" data-tab="drive">Drive &amp; camera</button>
-        <button class="tab" data-tab="region">Time &amp; region</button>
-        <button class="tab" data-tab="net">Robot &amp; network</button>
+        <button class="tab" data-tab="region">Name &amp; region</button>
+        <button class="tab" data-tab="net">Status &amp; updates</button>
         <button class="tab" data-tab="test" id="testTab" hidden>Test features</button>
       </div>
 
       <div class="panel grid" id="t-look">
         <div class="card"><div class="h">Screen brightness</div><p class="hint">Auto dims his screen when the room is dark.</p><div class="seg" id="segBright"></div><p class="status"></p></div>
-        <div class="card"><div class="h">Eye size</div><p class="hint">Normal is Vector's usual size. Applies to every animation.</p><div class="seg" id="segEyes"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Eye size</div><p class="hint">How big his eyes are on his screen, in everything he does. Normal is the usual size.</p><div class="seg" id="segEyes"></div><p class="status"></p></div>
         <div class="card"><div class="h">Scan lines</div><p class="hint">The thin dark lines across his eyes and pictures. Normal is his usual look. Needs WallyOS 1.3.7 or later.</p><div class="seg" id="segScan"></div><p class="status"></p></div>
         <div class="card">
           <div class="h">Face overlay</div>
@@ -159,17 +140,17 @@
           <div class="row"><input type="file" id="overlayFile" accept=".jpg,.jpeg,image/jpeg" aria-label="Your overlay picture"><button class="btn" id="overlayUpload" disabled>Upload</button></div>
           <p class="status"></p>
         </div>
-        <div class="card"><div class="h">Smoother animations</div><p class="hint">60 fps. Uses a little more power and gets warmer. Applies after he restarts.</p><div class="seg" id="segFps"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Smoother animations</div><p class="hint">Draws his face 60 times a second instead of 30. Uses a little more battery and he gets a bit warmer. Works after he restarts.</p><div class="seg" id="segFps"></div><p class="status"></p></div>
         <div class="card wide">
           <div class="h">Eye colour</div>
           <div class="eyes">
-            <div style="flex: 1 1 260px"><p class="hint">Presets</p><div class="dots" id="eyeDots"></div></div>
+            <div style="flex: 1 1 260px"><p class="hint">Pick a colour, or Rainbow, which moves through all of them.</p><div class="dots" id="eyeDots"></div></div>
             <div style="flex: 1 1 300px">
               <p class="hint">Mix your own</p>
               <label class="slider">R<input type="range" min="0" max="255" id="eyeR" aria-label="Red"><span id="eyeRv"></span></label>
               <label class="slider">G<input type="range" min="0" max="255" id="eyeG" aria-label="Green"><span id="eyeGv"></span></label>
               <label class="slider">B<input type="range" min="0" max="255" id="eyeB" aria-label="Blue"><span id="eyeBv"></span></label>
-              <p class="hint">He shows the brightest version of the colour you mix.</p>
+              <p class="hint">He shows the brightest version of the colour you mix. Press Use this colour to send it.</p>
             </div>
             <div style="align-items: center">
               <div class="face big" id="eyePreview"><span></span><span></span></div>
@@ -183,9 +164,9 @@
       <div class="panel grid" id="t-sound">
         <div class="card"><div class="h">Sounds volume</div><p class="hint">Beeps, music and animation sounds.</p><div class="seg" id="segVol"></div><p class="status"></p></div>
         <div class="card"><div class="h">Speaking volume</div><p class="hint">His voice only. You can also say “speak louder”. Needs WallyOS 1.1.0 or later.</p><div class="seg" id="segSpeak"></div><p class="status"></p></div>
-        <div class="card"><div class="h">Longest question</div><p class="hint">How long he listens after the wake word. Needs WallyOS 1.3.2 or later.</p><div class="seg" id="segQlen"></div><p class="status"></p></div>
-        <div class="card"><div class="h">Pause that ends a question</div><p class="hint">Longer lets you stop and think; shorter answers sooner. For every robot on this wire-pod.</p><div class="seg" id="segPause"></div><p class="status"></p></div>
-        <div class="card"><div class="h">Wait before startling</div><p class="hint">After a sudden sound he waits this long before he jumps and turns to it, in case it was “Hey Wally”. A loud bang still startles him at once. Needs WallyOS 1.3.8 or later.</p><div class="seg" id="segStartle"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Longest question</div><p class="hint">The longest he keeps listening after “Hey Wally”. Choose more if he cuts off long questions. Needs WallyOS 1.3.2 or later.</p><div class="seg" id="segQlen"></div><p class="status"></p></div>
+        
+        
       </div>
 
       <div class="panel grid" id="t-faces">
@@ -202,14 +183,14 @@
           <p class="status" id="ctlStatus"></p>
         </div>
         <div class="card">
-          <div class="h">Camera</div>
+          <div class="h">Camera</div><p class="hint">See what he sees, live. It also works while he sleeps. Take a photo saves a picture on him.</p>
           <div class="cam" id="camBox">Camera is off</div>
           <div class="row"><div class="seg" id="segCam"></div><button class="btn" id="photoTake">Take a photo</button></div>
           <p class="status" id="camStatus"></p>
         </div>
         <div class="card" id="driveCard">
           <div class="h">Drive</div>
-          <p class="hint">Hold a button to move. Keyboard: W A S D to drive, T and G for the head, R and F for the lift.</p>
+          <p class="hint">Hold a button to move, let go to stop. He also stops at an edge, when you pick him up, or when the connection drops. Walls don’t stop him. Keyboard: W A S D to drive, T and G for the head, R and F for the lift.</p>
           <div class="pad">
             <span></span><button class="btn mv" data-move="fwd" aria-label="Forward">↑</button><span></span>
             <button class="btn mv" data-move="left" aria-label="Turn left">←</button><button class="btn mv" data-move="back" aria-label="Back">↓</button><button class="btn mv" data-move="right" aria-label="Turn right">→</button>
@@ -219,10 +200,10 @@
             <button class="btn mv" data-move="liftup">Lift up</button><button class="btn mv" data-move="liftdown">Lift down</button>
           </div>
           <label class="check"><input type="checkbox" id="keysOn">Use the keyboard</label>
-          <div><p class="hint">Mirror mode (his screen shows the camera)</p><div class="seg" id="segMirror"></div></div>
+          <div><p class="hint">Mirror mode: his screen shows what his camera sees.</p><div class="seg" id="segMirror"></div></div>
         </div>
         <div class="card">
-          <div class="h">Make him say something</div>
+          <div class="h">Make him say something</div><p class="hint">He says what you type, in his own voice. Take control first.</p>
           <div class="row"><input class="field grow" id="sayText" placeholder="Hello there!" aria-label="Text to say" maxlength="599"><button class="btn primary" id="sayBtn">Say it</button></div>
           <p class="status" id="sayStatus"></p>
           <div class="h">Play a sound</div>
@@ -234,16 +215,16 @@
         </div>
         <div class="card wide">
           <div class="headrow"><div class="h">Photos</div><button class="btn small" id="photoRefresh">Refresh</button></div>
-          <div class="photos" id="photoList"></div>
+          <p class="hint">The pictures he took. They are kept on him until you delete them.</p><div class="photos" id="photoList"></div>
           <p class="status" id="photoStatus"></p>
         </div>
       </div>
 
       <div class="panel grid" id="t-net">
-        <div class="card"><div class="h">Name in wire-pod</div><p class="hint">How he is shown on this page. Doesn't rename the robot.</p><div class="row"><input class="field grow" id="dispName" maxlength="32" placeholder="Display name" aria-label="Display name"><button class="btn primary" id="dispSave">Save</button><button class="btn" id="dispReset">Reset</button></div><p class="status"></p></div>
-        <div class="card"><div class="h">Name on your network</div><p class="hint">He also answers to this name besides Vector-XXXX.local. Letters, digits and dashes.</p><div class="row"><input class="field grow" id="netName" maxlength="32" placeholder="Wally" aria-label="Network name"><span class="hint">.local</span><button class="btn primary" id="netSave">Save</button></div><p class="hint" id="netSaved"></p><p class="status"></p></div>
+        
+        
         <div class="card"><div class="h">Remote log</div><p class="hint">Where he sends his log, with a vitals line a minute (CPU, memory, temperatures, battery). Needs WallyOS 1.3.2 or later.</p><div class="seg" id="segLog"></div><div class="row" id="logHostRow"><input class="field grow" id="logHost" maxlength="64" placeholder="192.168.1.10:514" aria-label="Log server address and port"><button class="btn primary" id="logSave">Save</button></div><p class="hint" id="logSaved"></p><p class="status"></p></div>
-        <div class="card"><div class="headrow"><div class="h">Stats</div><button class="btn small" id="statsRefresh">Refresh</button></div><div class="stats" id="statsList"></div></div>
+        <div class="card"><div class="headrow"><div class="h">Stats</div><button class="btn small" id="statsRefresh">Refresh</button></div><p class="hint">His battery and what he has done so far. Refresh reads it again.</p><div class="stats" id="statsList"></div></div>
         <div class="card"><div class="h">Stimulation</div><p class="hint">How excited he is, live while this tab is open.</p><canvas class="chart" id="stimChart" width="600" height="160"></canvas></div>
         <div class="card">
           <div class="h">WallyOS update</div>
@@ -288,9 +269,12 @@
       </div>
 
       <div class="panel grid" id="t-behave">
+        <div class="card"><div class="h">Quiet mode</div><p class="hint">He stays awake but makes no sound and stays where he is. Good for meetings. Alarms still ring. Works on every Vector.</p><div class="seg" id="segQuiet"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Deep sleep</div><p class="hint">When he sleeps: he goes to bed as usual, but noise, light and touching him don’t wake him. “Hey Wally” does. Always: he goes to sleep now and stays asleep until you switch it off here. Alarms ring in both. Needs WallyOS 1.4.5 or later.</p><div class="seg" id="segDeep"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Microphone</div><p class="hint">Off: he hears nothing at all, not even “Hey Wally”. It stays off after a restart. Needs WallyOS 1.4.5 or later.</p><div class="seg" id="segMic"></div><p class="status"></p></div>
         <div class="card">
           <div class="h">Bedtime</div>
-          <p class="hint">He goes to sleep at bedtime and doesn't wake up by himself before the wake-up time: sounds and light don't wake him. “Hey Wally” and touching him still do. In his time zone (Time &amp; region). No times: he sleeps when he likes, as before. Needs WallyOS 1.3.6 or later.</p>
+          <p class="hint">He goes to sleep at bedtime and doesn't wake up by himself before the wake-up time: sounds and light don't wake him. “Hey Wally” and touching him still do. In his time zone (Name &amp; region). No times: he sleeps when he likes, as before. Needs WallyOS 1.3.6 or later.</p>
           <div class="row">
             <label class="bs-field" style="max-width: 180px">Bedtime<input type="time" class="field" id="bedTime"></label>
             <label class="bs-field" style="max-width: 180px">Wake-up time<input type="time" class="field" id="wakeTime"></label>
@@ -299,29 +283,46 @@
           <p class="hint" id="sleepSaved"></p>
           <p class="status"></p>
         </div>
+        
+      <div class="card"><div class="h">Wait before startling</div><p class="hint">After a sudden sound he waits this long before he jumps and turns to it, in case it was “Hey Wally”. A loud bang still startles him at once. Needs WallyOS 1.3.8 or later.</p><div class="seg" id="segStartle"></div><p class="status"></p></div>
+      </div>
+
+      <div class="panel grid" id="t-region">
+        <div class="card"><div class="h">Name in wire-pod</div><p class="hint">How he is shown on this page. Doesn't rename the robot.</p><div class="row"><input class="field grow" id="dispName" maxlength="32" placeholder="Display name" aria-label="Display name"><button class="btn primary" id="dispSave">Save</button><button class="btn" id="dispReset">Reset</button></div><p class="status"></p></div>
+        <div class="card"><div class="h">Name on your network</div><p class="hint">He also answers to this name besides Vector-XXXX.local. Letters, digits and dashes.</p><div class="row"><input class="field grow" id="netName" maxlength="32" placeholder="Wally" aria-label="Network name"><span class="hint">.local</span><button class="btn primary" id="netSave">Save</button></div><p class="hint" id="netSaved"></p><p class="status"></p></div>
+        <div class="card"><div class="h">Time zone</div><p class="hint">Used for his clock, bedtime and good-morning.</p><div class="row"><select class="field grow" id="tzInput" aria-label="Time zone"></select><button class="btn primary" id="tzSave">Save</button></div><p class="status"></p></div>
+        <div class="card"><div class="h">Clock</div><p class="hint">How he shows the time when you ask him.</p><div class="seg" id="segClock"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Temperature</div><p class="hint">Used when he tells you the weather.</p><div class="seg" id="segTemp"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Language</div><p class="hint">The accent he speaks with and the language he answers in. What he understands is set under Voice &amp; AI.</p><div class="seg" id="segLocale"></div><p class="status"></p></div>
+        <div class="card"><div class="h">Where he is</div><p class="hint">For the weather, e.g. San Francisco, California.</p><div class="row"><input class="field grow" id="locInput" placeholder="City, Country" aria-label="Location" maxlength="128"><button class="btn primary" id="locSave">Save</button></div><p class="status"></p></div>
+      
+      </div>
+
+      <div class="panel grid" id="t-test">
+        <div class="card wide"><p class="hint">These are still being tried out. They can change or go away, and everything new here is off until you switch it on.</p></div>
+        <h2 class="sub">Only for this robot</h2>
         <div class="card">
           <div class="h">Habitat mode</div>
           <p class="hint">On: white lines on the floor or desk are his edge. He stays as playful as anywhere else and backs off when he reaches a line, except on the way to his charger. Off: lines mean nothing. Needs WallyOS 1.3.5 or later.</p>
           <div class="seg" id="segHabitat"></div>
           <p class="status"></p>
         </div>
-      </div>
-
-      <div class="panel grid" id="t-region">
-        <div class="card"><div class="h">Time zone</div><div class="row"><select class="field grow" id="tzInput" aria-label="Time zone"></select><button class="btn primary" id="tzSave">Save</button></div><p class="status"></p></div>
-        <div class="card"><div class="h">Clock</div><div class="seg" id="segClock"></div><p class="status"></p></div>
-        <div class="card"><div class="h">Temperature</div><div class="seg" id="segTemp"></div><p class="status"></p></div>
-        <div class="card"><div class="h">Language</div><div class="seg" id="segLocale"></div><p class="status"></p></div>
-        <div class="card"><div class="h">Where he is</div><p class="hint">For the weather, e.g. San Francisco, California.</p><div class="row"><input class="field grow" id="locInput" placeholder="City, Country" aria-label="Location" maxlength="128"><button class="btn primary" id="locSave">Save</button></div><p class="status"></p></div>
-      </div>
-
-      <div class="panel grid" id="t-test">
         <div class="card wide">
           <div class="h">Animation styles</div>
           <p class="hint">Which animations and sounds he picks from, by where they came from. Vector's own animations and sounds are always on. All on is how he has always been. When a style is off he picks from the rest; a moment that only has animations of styles that are off plays as before. Changes show within a second. Needs WallyOS 1.3.6 or later.</p>
           <div class="flow" id="styleList"></div>
           <p class="status"></p>
         </div>
+        <h2 class="sub">For every robot on this wire-pod</h2>
+        <div class="card"><div class="h">Follow-up questions</div><p class="hint">When the AI asks you something, he listens for your answer by himself. No need to say “Hey Wally” again. Needs an AI under Voice &amp; AI.</p><div class="seg" id="segFollow"></div><p class="status"></p></div>
+        <div class="card"><div class="h">The AI can move him</div><p class="hint">“Drive forward a bit” or “turn around” to the AI makes him really do it, in small steps. Only when you ask. He stops at walls and edges. Needs an AI under Voice &amp; AI.</p><div class="seg" id="segMotion"></div><p class="status"></p></div>
+        <details class="adv wide" id="ownServers">
+          <summary><b>For your own servers</b> <span class="hint">Most people don’t need these. They only do something if you run a server yourself.</span></summary>
+          <div class="grid">
+        <div class="card"><div class="h">Tasks by voice</div><p class="hint">“Please add a task to buy milk” and “what are my tasks” go to a task service you run, which can put them in your calendar.</p><div class="seg" id="segTasks"></div><div class="form"><label>Address<input class="field" id="tkUrl" type="text" placeholder="https://…/v1/intents" autocomplete="off"></label><label>API key<input class="field" id="tkKey" type="text" placeholder="" autocomplete="off"></label><label>List or calendar for this robot<input class="field" id="tkList" type="text" placeholder="family" autocomplete="off"></label></div><label class="check"><input type="checkbox" id="tkRem">Send “remind me to…” there too, instead of wire-pod’s own reminders</label><div class="row"><button class="btn primary" id="tkSave">Save</button></div><p class="status"></p></div>
+        <div class="card"><div class="h">Command guesser</div><p class="hint">When you say a command in unusual words, a small program you run guesses which command you meant. English only. If it isn’t sure enough, the AI gets the question.</p><div class="seg" id="segGuess"></div><div class="form"><label>Address<input class="field" id="gsUrl" type="text" placeholder="http://localhost:8080/…" autocomplete="off"></label><label>How sure it must be<select class="field" id="gsConf"><option value="0.5">50%, guesses more</option><option value="0.7">70%, normal</option><option value="0.9">90%, only when certain</option></select></label></div><div class="row"><button class="btn primary" id="gsSave">Save</button></div><p class="status"></p></div>
+          </div>
+        </details>
       </div>
     </section>
 
@@ -330,7 +331,7 @@
       <div><h1>Voice &amp; AI</h1><p class="hint">For every robot on this wire-pod.</p></div>
       <div class="grid">
         <div class="card">
-          <div class="h">Speech recognition language</div>
+          <div class="h">Speech recognition language</div><p class="hint">The language you speak to him in.</p>
           <div class="row" id="sttRow">
             <select class="field grow" id="languageSelection" aria-label="Speech recognition language">
               <option value="en-US">English (US)</option><option value="it-IT">Italian</option><option value="es-ES">Spanish</option>
@@ -344,14 +345,15 @@
           <p class="status" id="sttStatus"></p>
         </div>
         <div class="card">
-          <div class="h">Weather</div>
+          <div class="h">Weather</div><p class="hint">Where he gets the weather from. Most need a free key from their website. Environment Canada needs none, but only covers Canada.</p>
           <div class="seg" id="segWeather"></div>
           <div class="row" id="weatherKeyRow"><input class="field grow" id="weatherKey" placeholder="API key" aria-label="Weather API key" autocomplete="off"><button class="btn primary" id="weatherSave">Save</button></div>
           <p class="status" id="weatherStatus"></p>
         </div>
+        <div class="card"><div class="h">Pause that ends a question</div><p class="hint">Longer lets you stop and think; shorter answers sooner.</p><div class="seg" id="segPause"></div><p class="status"></p></div>
         <div class="card wide">
           <div class="h">Answers to questions</div>
-          <p class="hint">Which AI answers when he hears a question or something he doesn't know as a command.</p>
+          <p class="hint">Which AI answers when you ask him something he has no command for. Off: he only does the commands he knows. OpenAI, Together and Houndify need a key from their website; Own server is any AI you run yourself.</p>
           <div class="seg" id="segKG"></div>
           <div class="form" id="kgFields">
             <p class="hint full" data-for="houndify" style="grid-column: 1 / -1">Create an account at <a href="https://www.houndify.com/signup" target="_blank" rel="noopener">houndify.com</a>, make a free client and enter its ID and key.</p>
@@ -377,12 +379,7 @@
           <div class="row"><button class="btn primary" id="kgSave">Save</button><button class="btn" id="chatsDelete" data-for="openai together custom">Delete saved chats</button></div>
           <p class="status" id="kgStatus"></p>
         </div>
-        <div class="card">
-          <div class="h">Voice service</div>
-          <p class="hint">Restarts the part of wire-pod that listens to the robots. Takes a few seconds.</p>
-          <div class="row"><button class="btn" id="restartBtn">Restart voice service</button></div>
-          <p class="status" id="restartStatus"></p>
-        </div>
+        
       </div>
     </section>
 
@@ -392,11 +389,11 @@
       <div class="card" id="cmdForm" style="display: none">
         <div class="h" id="cmdFormTitle">New command</div>
         <div class="form">
-          <label>Name<input class="field" id="cName"></label>
-          <label>Description<input class="field" id="cDesc"></label>
+          <label>Name, only for you<input class="field" id="cName"></label>
+          <label>Description, only for you<input class="field" id="cDesc"></label>
           <label class="full">Phrases that trigger it (separated by commas)<input class="field" id="cUtt" placeholder="turn on the lights, lights on"></label>
           <label>What he does afterwards<select class="field" id="cIntent"></select></label>
-          <label>Parameter name (optional)<input class="field" id="cPName"></label>
+          <label>Parameter name (optional, for what he does)<input class="field" id="cPName"></label>
           <label>Parameter value (optional)<input class="field" id="cPValue"></label>
           <label>Program to run (optional)<input class="field" id="cExec" placeholder="/path/to/script.sh"></label>
           <label>Program arguments (separated by commas, optional)<input class="field" id="cArgs"></label>
@@ -435,7 +432,7 @@
     <!-- Log -->
     <section class="page" id="p-log">
       <div class="headrow">
-        <h1>Log</h1>
+        <div><h1>Log</h1><p class="hint">What wire-pod and your robots are doing, line by line. Useful when something goes wrong.</p></div>
         <div class="row" id="logToolsWp">
           <label class="check" style="align-items: center"><input type="checkbox" id="logDebug">Show everything</label>
           <label class="check" style="align-items: center"><input type="checkbox" id="logFollow" checked>Follow new lines</label>
@@ -455,7 +452,7 @@
 
     <!-- Updates & look -->
     <section class="page" id="p-upd">
-      <h1>Updates &amp; look</h1>
+      <div><h1>Settings</h1><p class="hint">wire-pod itself and this website. Your robot’s settings are under Robots.</p></div>
       <div class="grid">
         <div class="card">
           <div class="h" id="verTitle">wire-pod</div>
@@ -466,9 +463,9 @@
           <p class="hint">wire-pod also updates itself every week. Robots on WallyOS update themselves.</p>
         </div>
         <div class="card">
-          <div class="h">Page colour</div>
+          <div class="h">Page colour</div><p class="hint">How this website looks in this browser. It doesn’t change your robot.</p>
           <div class="seg" id="segTheme"></div>
-          <div class="h">Accent</div>
+          <div class="h">Accent</div><p class="hint">The colour of buttons and links on this website.</p>
           <div class="seg" id="segAccent"></div>
         </div>
         <div class="card">
@@ -482,6 +479,12 @@
           </form>
           <div class="row" id="pwButtons" style="display: none"><button class="btn primary" id="pwSet">Set a password</button><button class="btn danger" id="pwOff">Turn off</button></div>
           <p class="status" id="pwStatus"></p>
+        </div>
+        <div class="card">
+          <div class="h">Restart the listening part</div>
+          <p class="hint">Restarts the part of wire-pod that listens to your robots. Try this when they stop answering. Takes a few seconds.</p>
+          <div class="row"><button class="btn" id="restartBtn">Restart voice service</button></div>
+          <p class="status" id="restartStatus"></p>
         </div>
       </div>
     </section>

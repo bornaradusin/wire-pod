@@ -1,20 +1,19 @@
-# Pod alarm system
+# Alarms
 
-Wire-Pod can schedule alarms for its enrolled Vector robots. Set `WIREPOD_ALARMS=1` in the environment
-where Wire-Pod runs and restart it. Open **Alarms** in the dashboard to set up rules, pick robots,
-and try a test ring. The feature is off by default.
+wire-pod rings alarms on your robots. Set them on the **Alarms** page or by voice. They ring on time, also in
+Quiet mode and Deep sleep. Robots on WallyOS 1.4.5 or later keep a copy of their next alarm and ring by
+themselves, about 20 seconds late, if wire-pod or the network is down.
 
 ## What it does
 
 - **Alarms with rules.** One alarm holds one or more rules. A rule repeats weekly on chosen days or
   fires once on a date, at a local time, and may override the alarm's tone, spoken message and volume.
   "Work mornings": weekdays 06:45 chime "Time for work"; weekends 09:30 gentle "Take it easy".
-- **Tones.** Seven built in (classic beeps, rising chime, bell, gentle arpeggio, urgent siren, sunrise
-  sweep, none), plus WAV upload (converted to 16 kHz mono, kept in `alarm-tones/`).
-- **Messages.** Spoken after the tone at the robot's own volume. Tags: `{time}` `{name}` `{day}`
-  `{date}` `{snoozes}`.
-- **Ring until dismissed.** Repeats every `repeat_sec` (default 30), gives up after `max_sec` (300),
-  optionally gets louder each cycle.
+- **Sounds.** The robot's own alarm sound, just his voice, or your own WAV file (converted to 16 kHz mono,
+  kept in `alarm-tones/`).
+- **Messages.** Spoken after the sound. Tags: `{time}` `{name}` `{day}` `{date}` `{snoozes}`.
+- **Ring until stopped.** At the alarm's own volume, louder each time if you want. Touch his back, say "Hey
+  Vector", or press Stop on the page.
 - **Snooze.** `minutes` (default 9), `max` times (default 3), or off. Voice: "snooze", "snooze for ten
   minutes", "five more minutes". UI and API too.
 - **Skip next**, pause everything, per-alarm time zone, per-robot targeting (none ticked = every robot).
@@ -56,8 +55,8 @@ Keep all three when moving an existing installation. Robot assignments refer to 
 
 ## Behaviour you should know
 
-- **Per-robot pause.** Pause any robot's alarms from the dashboard or by voice. The WallyOS adapter
-  uses the robot's normal behaviour control priority and ends a ring cycle if a reflex takes control.
+- **Per-robot pause.** Pause any robot's alarms by voice. A ring takes full behaviour control, so his own
+  behaviours don't interrupt it.
 - **At most once.** A fire is recorded before it rings; a restart never rings the same alarm twice.
   A missed alarm rings late only within the grace window (default 10 minutes), otherwise it is
   recorded as missed. Editing an alarm never makes an earlier time today ring retroactively.
@@ -65,11 +64,10 @@ Keep all three when moving an existing installation. Robot assignments refer to 
   moment after the gap, not an hour early. Fall back fires once.
 - **Restart-safe.** Ringing and snoozed sessions are saved and resumed after a restart if their window
   has not passed.
-- **Dismissal.** The UI and API can dismiss throughout a ring. The alarm releases robot control
-  between cycles. Tests with a simulated Vector check orderly release and audio cancellation.
-  Wake-word dismissal during playback needs physical Vector validation.
+- **Stopping.** The page and the API can stop a ring at any moment. Tests with a simulated Vector check that
+  control and sound are released cleanly.
 
 ## Tests
 
 `go test -race ./pkg/wirepod/alarms ./pkg/wirepod/alarmrobot`. The fake clock and fake robot are in
-`testutil_test.go`. Fault injection (delta #27) is `mutate_alarms.py` in the report directory.
+`testutil_test.go`.

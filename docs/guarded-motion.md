@@ -1,6 +1,6 @@
 # Guarded SDK movement
 
-Set `WIREPOD_SAFE_MOTION=1` to enable the SDK motion endpoints. Send a
+For scripts and other programs. Send a
 POST with the robot's enrolled `serial` and the listed parameters in
 the query string or form body. Use a wire-pod Bearer access key or a
 signed-in session. Movement uses the robot's existing SDK behavior

@@ -231,3 +231,11 @@ details.adv summary { cursor: pointer; color: var(--text2); min-height: 32px; }
   .lightrow { grid-template-columns: 1fr 52px 52px; }
   .lightrow select { grid-column: 1 / -1; grid-row: 2; }
 }
+
+.sub, .wide { grid-column: 1 / -1; }
+h2.sub { margin-top: 6px; }
+.flow.stretch { align-items: stretch; }
+.flow.stretch:empty { display: none; }
+details.adv > summary .hint { font-weight: 400; margin-left: 6px; }
+#ownServers > .grid { margin-top: 12px; }
+label.check b { margin-right: 6px; }
