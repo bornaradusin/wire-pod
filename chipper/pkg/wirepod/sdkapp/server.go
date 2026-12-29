@@ -104,14 +104,9 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "success")
 		return
 	case r.URL.Path == "/api-sdk/cloud_intent":
-		intent := r.FormValue("intent")
-		robot.Conn.AppIntent(ctx,
-			&vectorpb.AppIntentRequest{
-				Intent: intent,
-			},
-		)
-		fmt.Fprintf(w, "done")
+		sendSDKIntent(w, r, robotObj)
 		return
+
 	case r.URL.Path == "/api-sdk/eye_color":
 		eye_color := r.FormValue("color")
 		if err := setPresetEyeColor(robotObj, eye_color); err != nil {
@@ -162,45 +157,8 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "done")
 		return
 	case r.URL.Path == "/api-sdk/get_sdk_settings":
-		i := 0
-		for {
-			resp, err := robot.Conn.PullJdocs(ctx, &vectorpb.PullJdocsRequest{
-				JdocTypes: []vectorpb.JdocType{vectorpb.JdocType_ROBOT_SETTINGS},
-			})
-			if err != nil {
-				w.Write([]byte(err.Error()))
-				return
-			}
-			if len(resp.NamedJdocs) == 0 || resp.NamedJdocs[0].Doc == nil {
-				w.Write([]byte("error: bot returned no jdocs"))
-				return
-			}
-			if strings.Contains(resp.NamedJdocs[0].Doc.JsonDoc, "BStat.ReactedToTriggerWord") {
-				time.Sleep(time.Second / 2)
-				if i > 3 {
-					logger.Println("Bot refuses to return RobotSettings jdoc...")
-					logger.Println("Returned Jdoc: ", resp.NamedJdocs[0].Doc.JsonDoc)
-					w.Write([]byte("error: bot refuses to return robotsettings"))
-					return
-				}
-				i = i + 1
-				continue
-			}
-			json := resp.NamedJdocs[0].Doc.JsonDoc
-			var ajdoc vars.AJdoc
-			ajdoc.DocVersion = resp.NamedJdocs[0].Doc.DocVersion
-			ajdoc.FmtVersion = resp.NamedJdocs[0].Doc.FmtVersion
-			ajdoc.JsonDoc = resp.NamedJdocs[0].Doc.JsonDoc
-			thing := "vic:" + robotObj.ESN
-			if old, ok := vars.GetJdoc(thing, "vic.RobotSettings"); !ok || old.DocVersion != ajdoc.DocVersion || old.JsonDoc != ajdoc.JsonDoc {
-				vars.AddJdoc(thing, "vic.RobotSettings", ajdoc)
-				logger.Println("Updating vic.RobotSettings (source: sdkapp)")
-			}
-			w.WriteHeader(http.StatusOK)
-			w.Header().Set("Content-Type", "application/octet-stream")
-			w.Write([]byte(json))
-			return
-		}
+		writeSDKJdoc(w, r, robotObj, vectorpb.JdocType_ROBOT_SETTINGS)
+		return
 
 	case r.URL.Path == "/api-sdk/play_sound":
 		file, _, err := r.FormFile("sound")
@@ -312,20 +270,11 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "success")
 		return
 	case r.URL.Path == "/api-sdk/say_text":
-		if len([]rune(r.FormValue("text"))) >= 600 {
-			fmt.Fprint(w, "error: text is too long")
-			return
-		}
-		robot.Conn.SayText(
-			ctx,
-			&vectorpb.SayTextRequest{
-				DurationScalar: 1,
-				UseVectorVoice: true,
-				Text:           r.FormValue("text"),
-			},
-		)
-		fmt.Fprintf(w, "success")
+		writeSDKSpeech(w, r, ctx, func(callCtx context.Context, req *vectorpb.SayTextRequest) (*vectorpb.SayTextResponse, error) {
+			return robot.Conn.SayText(callCtx, req)
+		})
 		return
+
 	case r.URL.Path == "/api-sdk/move_wheels":
 		lw, _ := strconv.Atoi(r.FormValue("lw"))
 		rw, _ := strconv.Atoi(r.FormValue("rw"))
@@ -671,21 +620,9 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "done")
 		return
 	case r.URL.Path == "/api-sdk/get_robot_stats":
-		resp, err := robot.Conn.PullJdocs(ctx,
-			&vectorpb.PullJdocsRequest{
-				JdocTypes: []vectorpb.JdocType{vectorpb.JdocType_ROBOT_LIFETIME_STATS},
-			})
-		if err != nil {
-			fmt.Fprint(w, "error: "+err.Error())
-			return
-		}
-		jdocs := resp.GetNamedJdocs()
-		if len(jdocs) == 0 {
-			fmt.Fprint(w, "error: bot returned no jdocs")
-			return
-		}
-		w.Write([]byte(jdocs[0].GetDoc().GetJsonDoc()))
+		writeSDKJdoc(w, r, robotObj, vectorpb.JdocType_ROBOT_LIFETIME_STATS)
 		return
+
 	case r.URL.Path == "/api-sdk/print_robot_info":
 		fmt.Fprint(w, robot)
 		return
