@@ -94,26 +94,34 @@ type styleGroup struct {
 	Name string `json:"name"`
 }
 
-// WireOS (Vector's own) is always on and has no switch; only these two can be turned off
-var styleGroups = []styleGroup{{"viccyware", "Viccyware"}, {"wallyos", "WallyOS"}}
+// Wally's own style is always on and has no switch; only these two can be turned off
+var styleGroups = []styleGroup{{"wireos", "WireOS"}, {"viccyware", "Viccyware"}}
 
-// parseStyles checks a list of style groups (wireos accepted and always added); returns them in the usual order
+// styleOptions: the switches this robot has. Before WallyOS 1.4.5 the robot kept WireOS always on.
+func styleOptions(rep map[string]string) []styleGroup {
+	if hasFeature(rep, "style_wireos") {
+		return styleGroups
+	}
+	return styleGroups[1:]
+}
+
+// parseStyles checks a list of style groups (wallyos accepted and always added); returns them in the usual order
 func parseStyles(in []string) ([]string, error) {
 	on := map[string]bool{}
 	for _, v := range in {
 		v = strings.ToLower(strings.TrimSpace(v))
-		if v != "wireos" && !slices.ContainsFunc(styleGroups, func(g styleGroup) bool { return g.ID == v }) {
+		if v != "wallyos" && !slices.ContainsFunc(styleGroups, func(g styleGroup) bool { return g.ID == v }) {
 			return nil, errors.New("unknown style " + v)
 		}
 		on[v] = true
 	}
-	out := []string{"wireos"}
+	out := []string{}
 	for _, g := range styleGroups {
 		if on[g.ID] {
 			out = append(out, g.ID)
 		}
 	}
-	return out, nil
+	return append(out, "wallyos"), nil
 }
 
 // stylesFromReport: what the robot reported ("" = not set = all on)
@@ -397,7 +405,7 @@ func robotSettings(esn string) robotLightSettings {
 	s.Styles.Options = []styleGroup{}
 	s.Styles.Available = hasFeature(rep, "styles")
 	if s.Styles.Available {
-		s.Styles.Options = styleGroups
+		s.Styles.Options = styleOptions(rep)
 	}
 	s.SleepTimes.Bedtime, s.SleepTimes.Wakeup = sleepTimesFromReport(rep["sleep_times"])
 	s.SleepTimes.Available = hasFeature(rep, "sleep_times")

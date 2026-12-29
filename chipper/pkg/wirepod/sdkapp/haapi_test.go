@@ -44,11 +44,11 @@ func TestParseStyles(t *testing.T) {
 	if err != nil || strings.Join(got, ",") != "wireos,wallyos" {
 		t.Fatalf("got %v %v", got, err)
 	}
-	// WireOS has no switch: it is always added, and turning both others off is allowed
-	if got, err := parseStyles([]string{"viccyware"}); err != nil || strings.Join(got, ",") != "wireos,viccyware" {
+	// WallyOS has no switch: it is always added, and turning both others off is allowed
+	if got, err := parseStyles([]string{"viccyware"}); err != nil || strings.Join(got, ",") != "viccyware,wallyos" {
 		t.Fatalf("got %v %v", got, err)
 	}
-	if got, err := parseStyles([]string{}); err != nil || strings.Join(got, ",") != "wireos" {
+	if got, err := parseStyles([]string{}); err != nil || strings.Join(got, ",") != "wallyos" {
 		t.Fatalf("got %v %v", got, err)
 	}
 	for _, bad := range [][]string{{"vector"}, {"wireos", ""}} {
@@ -59,8 +59,23 @@ func TestParseStyles(t *testing.T) {
 	if s := stylesFromReport(""); len(s) != 3 {
 		t.Fatalf("not set should be all on, got %v", s)
 	}
-	if s := stylesFromReport("viccyware"); strings.Join(s, ",") != "wireos,viccyware" {
+	if s := stylesFromReport("wireos,viccyware"); len(s) != 3 { // WallyOS was off before 1.4.5
 		t.Fatalf("got %v", s)
+	}
+}
+
+func TestStyleSwitchesOfTheRobot(t *testing.T) {
+	ids := func(gs []styleGroup) (out []string) {
+		for _, g := range gs {
+			out = append(out, g.ID)
+		}
+		return
+	}
+	if got := ids(styleOptions(map[string]string{"features": "styles,listen,style_wireos"})); strings.Join(got, ",") != "wireos,viccyware" {
+		t.Fatalf("got %v", got)
+	}
+	if got := ids(styleOptions(map[string]string{"features": "styles"})); strings.Join(got, ",") != "viccyware" {
+		t.Fatalf("older robot: got %v", got)
 	}
 }
 

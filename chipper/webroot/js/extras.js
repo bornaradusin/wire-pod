@@ -22,8 +22,8 @@ tabEnter.test = () => { loadExtras(); loadTests(); };
 tabEnter.region = loadExtras;
 tabEnter.look = loadExtras;
 const styleHints = {
+  wireos: "Vector's original animations and sounds, and WireOS's own.",
   viccyware: "The animations and sounds Viccyware added or changed.",
-  wallyos: "Wally's own animations, sounds and screen effects.",
 };
 
 async function extrasPost(change) {
@@ -277,7 +277,7 @@ function fillStyles() {
   const s = extras.styles || { value: [], options: [], available: false };
   const box = $("styleList");
   box.innerHTML = "";
-  const groups = s.options.length ? s.options : [{ id: "viccyware", name: "Viccyware" }, { id: "wallyos", name: "WallyOS" }];
+  const groups = s.options.length ? s.options : [{ id: "viccyware", name: "Viccyware" }];
   const on = new Set(s.value && s.value.length ? s.value : groups.map((g) => g.id));
   groups.forEach((g) => {
     const cb = el("input", { type: "checkbox", checked: on.has(g.id), disabled: !s.available });
