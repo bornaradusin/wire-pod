@@ -143,11 +143,7 @@ func (p *Provider) Ring(ctx context.Context, plan alarms.RingPlan) error {
 	if err != nil {
 		return err
 	}
-	err = p.ringOn(ctx, robot, plan)
-	if errors.Is(err, alarms.ErrWoken) {
-		listenNow(ctx, robot, plan.ESN)
-	}
-	return err
+	return p.ringOn(ctx, robot, plan)
 }
 
 func (p *Provider) ringOn(ctx context.Context, robot *vector.Vector, plan alarms.RingPlan) (err error) {
@@ -211,22 +207,6 @@ func (p *Provider) ringOn(ctx context.Context, robot *vector.Vector, plan alarms
 		}
 	}
 	return soundErr
-}
-
-// listenNow: he was held, so he could not start listening by himself. Only WallyOS 1.4.5 or later reports the
-// wake word then, and it knows this setting.
-func listenNow(ctx context.Context, robot *vector.Vector, esn string) {
-	if err := sendSetting(ctx, robot, "listen=now"); err != nil {
-		alarms.Logf("%s: could not make him listen: %v", esn, err)
-	}
-}
-
-// sendSetting sets one of the WallyOS settings, or starts an action such as listen=now.
-func sendSetting(ctx context.Context, robot *vector.Vector, setting string) error {
-	ctx, cancel := context.WithTimeout(ctx, grantTimeout)
-	defer cancel()
-	_, err := robot.Conn.AppIntent(ctx, &vectorpb.AppIntentRequest{Intent: "intent_wally_setting", Param: setting})
-	return err
 }
 
 func refused(st *vectorpb.ResponseStatus) error {

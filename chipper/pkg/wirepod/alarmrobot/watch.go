@@ -68,8 +68,8 @@ func (p *Provider) Watch(ctx context.Context, esn string) error {
 		return nil
 	}
 	err = p.watchHim(ctx, esn, events)
-	if errors.Is(err, alarms.ErrWoken) && p.letGo(esn) {
-		listenNow(ctx, robot, esn)
+	if errors.Is(err, alarms.ErrWoken) {
+		p.letGo(esn) // he is listening already; free of the hold he shows it and carries out the command
 	}
 	return err
 }
