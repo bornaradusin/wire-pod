@@ -32,6 +32,6 @@ The free server your Vector talks to. It understands what you say, answers your 
 
 ## Credits & license
 
-By [bornaradusin](https://github.com/bornaradusin), built on [kercre123's wire-pod](https://github.com/kercre123/wire-pod), with features by [KuriGohan-Kamehameha](https://github.com/KuriGohan-Kamehameha) and thanks to Digital Dream Labs and all contributors. [Full credits](https://github.com/bornaradusin/wire-pod/wiki#credits) · [License](LICENSE)
+By [bornaradusin](https://github.com/bornaradusin), built on [kercre123's wire-pod](https://github.com/kercre123/wire-pod), with features by [KuriGohan-Kamehameha](https://github.com/KuriGohan-Kamehameha), a security report by [pmp174](https://github.com/pmp174) and thanks to Digital Dream Labs and all contributors. [Full credits](https://github.com/bornaradusin/wire-pod/wiki#credits) · [License](LICENSE)
 
 AI is used in its development.
