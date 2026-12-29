@@ -94,6 +94,10 @@ type BotInfoRobot struct {
 	GUID      string `json:"guid"`
 	Activated bool   `json:"activated"`
 	Name      string `json:"name,omitempty"`
+	// CertFP is the sha256 (hex) of the robot's TLS certificate, remembered the first time he
+	// connects. Later connections claiming to be this robot must present the same certificate, so
+	// another device on the network can't impersonate him. Empty for robots last seen before this.
+	CertFP string `json:"cert_fp,omitempty"`
 }
 
 type RobotInfoStore struct {

@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -85,7 +87,24 @@ func PeerCertThing(ctx context.Context) (string, bool) {
 	return Thingifier(tlsInfo.State.PeerCertificates[0].Subject.CommonName), true
 }
 
-func thingFromPeer(ctx context.Context) (string, error) {
+// peerCertFP returns the sha256 (hex) of the certificate the caller presented, or "" if none.
+func peerCertFP(ctx context.Context) string {
+	p, ok := peer.FromContext(ctx)
+	if !ok || p.AuthInfo == nil {
+		return ""
+	}
+	tlsInfo, ok := p.AuthInfo.(credentials.TLSInfo)
+	if !ok || len(tlsInfo.State.PeerCertificates) == 0 {
+		return ""
+	}
+	sum := sha256.Sum256(tlsInfo.State.PeerCertificates[0].Raw)
+	return hex.EncodeToString(sum[:])
+}
+
+// claimedThing works out which robot the caller says it is: from its certificate's CommonName, or, if
+// it presents no certificate, from a robot known at its IP address. It does NOT prove the claim; use
+// verifiedThing for anything that hands out access.
+func claimedThing(ctx context.Context) (string, error) {
 	if thing, ok := PeerCertThing(ctx); ok {
 		if _, err := vars.ESNFromThing(thing); err != nil {
 			return "", err
@@ -99,6 +118,48 @@ func thingFromPeer(ctx context.Context) (string, error) {
 		}
 	}
 	return "", errors.New("no client certificate and bot isn't known by IP")
+}
+
+// verifiedThing identifies the caller and makes sure it is really the robot it claims to be, so that
+// another device on the same network can't impersonate a robot and be handed a login token.
+//
+// The first time a robot connects, his certificate is remembered (trust on first use) and he is let
+// in — so adding a robot stays automatic. After that:
+//   - the same certificate: fine;
+//   - a different certificate, but from the robot's own address: taken as the same robot after a
+//     reset, and remembered in its place (auto re-trust);
+//   - a different certificate from anywhere else, or no certificate at all: refused.
+func verifiedThing(ctx context.Context) (string, error) {
+	thing, err := claimedThing(ctx)
+	if err != nil {
+		return "", err
+	}
+	esn := strings.TrimPrefix(thing, "vic:")
+	fp := peerCertFP(ctx)
+	pinned := vars.GetBotCertFP(esn)
+	switch {
+	case pinned == "":
+		// First time we can tie a certificate to this robot: remember it.
+		if fp != "" {
+			if err := vars.SetBotCertFP(esn, fp); err != nil {
+				logger.Println("Could not remember certificate for " + esn + ": " + err.Error())
+			} else {
+				logger.LogUI("Remembered " + esn + "'s identity on its first connection")
+			}
+		}
+	case fp == pinned:
+		// Known robot, same certificate.
+	case fp != "" && vars.BotKnownAtIP(esn, peerIP(ctx)):
+		// A new certificate from the robot's usual address: treat as the same robot after a reset.
+		if err := vars.SetBotCertFP(esn, fp); err != nil {
+			return "", status.Error(codes.Internal, err.Error())
+		}
+		logger.LogUI("Re-trusted " + esn + " with a new certificate from its usual address")
+	default:
+		return "", status.Error(codes.Unauthenticated,
+			"certificate does not match the one remembered for robot "+esn)
+	}
+	return thing, nil
 }
 
 func metadataValue(ctx context.Context, key string) string {
@@ -258,7 +319,9 @@ func ChangeGUIDInIni(esn string) {
 
 func (s *TokenServer) AssociatePrimaryUser(ctx context.Context, req *tokenpb.AssociatePrimaryUserRequest) (*tokenpb.AssociatePrimaryUserResponse, error) {
 	logger.Println("Token: Incoming Associate Primary User request")
-	thing, err := thingFromPeer(ctx)
+	// Pairing hands out a token too, so it gets the same check as a refresh. A robot's factory
+	// certificate never changes, so pairing again after a reset passes it.
+	thing, err := verifiedThing(ctx)
 	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, err.Error())
 	}
@@ -282,11 +345,18 @@ func (s *TokenServer) AssociatePrimaryUser(ctx context.Context, req *tokenpb.Ass
 	saveSessionCert(name, esn, req.SessionCertificate)
 	WriteToIniPrimary(name, esn, bundle.ClientToken, ip)
 	vars.AddToRInfo(esn, name, ip)
+	// Pairing is a deliberate act by the owner, so (re)remember whatever certificate the robot
+	// presents now as his identity for later connections.
+	if fp := peerCertFP(ctx); fp != "" {
+		if err := vars.SetBotCertFP(esn, fp); err != nil {
+			logger.Println("Could not remember certificate for " + esn + ": " + err.Error())
+		}
+	}
 	return &tokenpb.AssociatePrimaryUserResponse{Data: bundle}, nil
 }
 
 func (s *TokenServer) refresh(ctx context.Context, checkSession bool, session string) (*tokenpb.TokenBundle, error) {
-	thing, err := thingFromPeer(ctx)
+	thing, err := verifiedThing(ctx)
 	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, err.Error())
 	}

@@ -12,6 +12,8 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+const appTokensDoc = "vic.AppTokens"
+
 type JdocServer struct {
 	jdocspb.UnimplementedJdocsServer
 }
@@ -43,6 +45,12 @@ func (s *JdocServer) WriteDoc(ctx context.Context, req *jdocspb.WriteDocReq) (*j
 	}
 	if req.Doc == nil {
 		return nil, status.Error(codes.InvalidArgument, "missing doc")
+	}
+	// The list of keys a robot accepts is kept by wire-pod only; robots read it but never write it.
+	// Writing it over the network would let anyone add a key of their own and control the robot.
+	if req.DocName == appTokensDoc {
+		logger.Println("Jdocs: refused a network write to " + appTokensDoc + " for " + thing)
+		return nil, status.Error(codes.PermissionDenied, appTokensDoc+" can't be written")
 	}
 	logger.Println("Jdocs: Incoming WriteDoc request, Item to write: " + req.DocName + ", Robot ID: " + thing)
 	vars.AddJdoc(thing, req.DocName, vars.AJdoc{
