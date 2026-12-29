@@ -265,6 +265,9 @@ func (e *Engine) HandleVoice(esn, text string) (reply string, handled bool) {
 	if in.kind == vkNone {
 		return "", false
 	}
+	if target.ambiguous {
+		return "More than one robot has that name. Please use the robot's unique name or serial.", true
+	}
 	if in.kind == vkCancel && active && e.cancelMeansStopTarget(esn, target, in) {
 		in.kind = vkStop
 	}

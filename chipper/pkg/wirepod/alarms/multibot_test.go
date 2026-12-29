@@ -249,3 +249,55 @@ func TestToneLibraryCacheLifecycle(t *testing.T) {
 		t.Fatalf("delete cache miss: %v", err)
 	}
 }
+
+func TestVoiceBulkAlarmActionsRespectExplicitRobotScope(t *testing.T) {
+	names := map[string]string{"00ab0001": "Amber", "00ab0004": "Cedar", "00ab0005": "Maple"}
+	r, _ := newRichRig(t, monNight, names, "00ab0001", "00ab0004", "00ab0005")
+	for esn, name := range names {
+		r.add(weekdayAlarm(name, "07:30", esn))
+	}
+	for _, c := range []struct {
+		phrase              string
+		amber, cedar, maple bool
+	}{
+		{"cancel all alarms on Cedar and Maple", true, false, false},
+		{"turn on all alarms on all robots", true, true, true},
+		{"cancel all alarms on all robots", false, false, false},
+	} {
+		if reply, ok := r.eng.HandleVoice("00ab0001", c.phrase); !ok {
+			t.Fatalf("%q was unhandled: %s", c.phrase, reply)
+		}
+		want := map[string]bool{"Amber": c.amber, "Cedar": c.cedar, "Maple": c.maple}
+		for _, a := range r.store.Alarms() {
+			if a.Enabled != want[a.Name] {
+				t.Fatalf("%q changed %s to %v, want %v", c.phrase, a.Name, a.Enabled, want[a.Name])
+			}
+		}
+	}
+}
+
+func TestVoiceDuplicateRobotAliasDoesNotSelectEitherRobot(t *testing.T) {
+	r, _ := newRichRig(t, monNight, map[string]string{"00ab0001": "Cedar", "00ab0004": "Cedar"}, "00ab0001", "00ab0004")
+	reply, ok := r.eng.HandleVoice("00ab0001", "set an alarm for seven on Cedar")
+	if !ok || !strings.Contains(reply, "More than one robot") || len(r.store.Alarms()) != 0 {
+		t.Fatalf("ambiguous target accepted: %q", reply)
+	}
+	reply, ok = r.eng.HandleVoice("00ab0001", "set an alarm for seven on 00ab0004")
+	if !ok || len(r.store.Alarms()) != 1 || !slices.Equal(r.store.Alarms()[0].Robots, []string{"00ab0004"}) {
+		t.Fatalf("unique serial was not resolved: %q", reply)
+	}
+}
+
+func TestVoiceSkipKeepsLaterDatedRule(t *testing.T) {
+	r := newRig(t, monNight, "00ab0001")
+	now := r.clock.Now().In(r.loc)
+	tomorrow, later := now.AddDate(0, 0, 1).Format(dateLayout), now.AddDate(0, 0, 2).Format(dateLayout)
+	a := r.add(Alarm{Name: "Two appointments", Enabled: true, Robots: []string{"00ab0001"},
+		Rules: []Rule{{Date: tomorrow, Time: "07:00"}, {Date: later, Time: "07:00"}}})
+	reply, ok := r.eng.HandleVoice("00ab0001", "skip tomorrow's alarm")
+	updated, exists := r.store.Get(a.ID)
+	next, scheduled := updated.NextFire(now, r.loc)
+	if !ok || !exists || !updated.Enabled || !scheduled || next.Date != later {
+		t.Fatalf("skip failed to preserve the later alarm: %q, alarm=%+v, next=%+v", reply, updated, next)
+	}
+}

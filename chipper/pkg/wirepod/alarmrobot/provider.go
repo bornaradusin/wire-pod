@@ -63,6 +63,9 @@ func (p *Provider) Name(esn string) string {
 			return strings.TrimSpace(r.Name)
 		}
 	}
+	if name := p.discoveredName(esn); name != "" {
+		return name
+	}
 	return vars.RobotNameForESN(esn)
 }
 

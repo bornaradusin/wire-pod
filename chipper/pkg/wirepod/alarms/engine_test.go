@@ -349,3 +349,24 @@ func TestWeeklyAlarmRingsOnEachDayNotJustTheFirst(t *testing.T) {
 		t.Fatalf("fired events across Monday and Tuesday = %d, want 2", got)
 	}
 }
+func TestRingExpiryCancelsPlaybackInProgress(t *testing.T) {
+	r := newRig(t, monMorning, "00ab0001")
+	started := make(chan struct{}, 1)
+	r.prov.hook = func(ctx context.Context, _ RingPlan) error {
+		started <- struct{}{}
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	a := weekdayAlarm("Long playback", "06:45", "00ab0001")
+	a.Ring = RingPolicy{RepeatSec: 30, MaxSec: 60}
+	r.add(a)
+	r.start()
+	r.settle(31*time.Second, time.Second)
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("playback did not start")
+	}
+	r.clock.Advance(time.Minute)
+	waitFor(t, "cancelled ring at deadline", func() bool { return !r.eng.Active("00ab0001") })
+}

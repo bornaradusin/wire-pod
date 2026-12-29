@@ -11,6 +11,7 @@ import (
 type voiceTarget struct {
 	allRobots bool
 	explicit  bool
+	ambiguous bool
 	esns      []string
 }
 
@@ -174,13 +175,17 @@ func matchRobotClauses(s string, aliases []botAlias) (string, voiceTarget) {
 	picked := map[string]bool{}
 	cur := s
 	for range 4 {
-		next, found := stripOneTargetClause(cur, aliases, picked)
+		next, found := stripOneTargetClause(cur, aliases)
 		if len(found) == 0 {
 			break
 		}
 		cur = next
 		t.explicit = true
 		for _, esn := range found {
+			if esn == "" {
+				t.ambiguous = true
+				continue
+			}
 			if !picked[esn] {
 				picked[esn] = true
 				t.esns = append(t.esns, esn)
@@ -191,7 +196,7 @@ func matchRobotClauses(s string, aliases []botAlias) (string, voiceTarget) {
 	return cur, t
 }
 
-func stripOneTargetClause(s string, aliases []botAlias, _ map[string]bool) (string, []string) {
+func stripOneTargetClause(s string, aliases []botAlias) (string, []string) {
 	padded := " " + s + " "
 	for _, prep := range []string{" on ", " for "} {
 		idx := strings.Index(padded, prep)
@@ -236,9 +241,6 @@ func rewindTrailingJoin(rest string, pos int, matched []string) (int, []string) 
 	if len(matched) == 0 {
 		return 0, nil
 	}
-	for _, a := range matched {
-		_ = a
-	}
 	if strings.HasSuffix(rest[:pos], " and ") {
 		pos -= len(" and ")
 	}
@@ -254,16 +256,24 @@ func skipPrefixTokens(s string, pos int) int {
 	return pos
 }
 
+// An empty serial with a nonzero match length means the longest alias is ambiguous.
 func matchAliasAt(s string, aliases []botAlias) (string, int) {
+	var esn string
+	var length int
 	for _, a := range aliases {
-		if strings.HasPrefix(s, a.alias) {
-			end := len(a.alias)
-			if end == len(s) || s[end] == ' ' {
-				return a.esn, end
-			}
+		end := len(a.alias)
+		if length > end {
+			break
 		}
+		if !strings.HasPrefix(s, a.alias) || (end < len(s) && s[end] != ' ') {
+			continue
+		}
+		if length != 0 && esn != a.esn {
+			return "", length
+		}
+		esn, length = a.esn, end
 	}
-	return "", 0
+	return esn, length
 }
 
 func (e *Engine) anyActive(esns []string) bool {

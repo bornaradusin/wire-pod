@@ -174,15 +174,6 @@ func (a Alarm) nextDateOnlyFire(t time.Time, loc *time.Location) (Fire, bool) {
 	return best, found
 }
 
-func hasDateRule(a Alarm) bool {
-	for _, r := range a.Rules {
-		if r.Date != "" {
-			return true
-		}
-	}
-	return false
-}
-
 // Due lists the occurrences that should ring now: at or before now, no older than grace, not
 // skipped, and not older than the alarm's last edit (editing a time must never retroactively fire).
 func (a Alarm) Due(now time.Time, grace time.Duration, def *time.Location) []Fire {
