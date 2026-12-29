@@ -1,6 +1,6 @@
 # Guarded AI motion commands
 
-Switch on **The AI can move him** (Robots → your robot → Test features;
+Switch on **The AI can move him** (Voice & AI;
 off by default, for every robot on this wire-pod) to allow its model to choose bounded wheel, turn, head and lift motions
 in response to a direct request to move. The commands run inside the
 existing AI behavior control session.

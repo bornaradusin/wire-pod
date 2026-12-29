@@ -1309,6 +1309,7 @@ function initAI() {
   };
 }
 async function loadAI() {
+  loadTests(); // "The AI can move him" (extras.js)
   getText("/api/end_pause").then((v) => {
     seg($("segPause"), ["0.2", "0.3", "0.4", "0.5", "0.6", "0.8", "1.0", "1.2", "1.5"].map((x) => [x, x + " s"]), isNaN(parseFloat(v)) ? null : parseFloat(v).toFixed(1),
       async (x) => { const t = await postJSON("/api/end_pause", { value: parseFloat(x) }); return okText(t) ? true : t; });

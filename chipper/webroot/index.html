@@ -315,7 +315,6 @@
         </div>
         <h2 class="sub">For every robot on this wire-pod</h2>
         <div class="card"><div class="h">Follow-up questions</div><p class="hint">When the AI asks you something, he listens for your answer by himself. No need to say “Hey Wally” again. Needs an AI under Voice &amp; AI.</p><div class="seg" id="segFollow"></div><p class="status"></p></div>
-        <div class="card"><div class="h">The AI can move him</div><p class="hint">“Drive forward a bit” or “turn around” to the AI makes him really do it, in small steps. Only when you ask. He stops at walls and edges. Needs an AI under Voice &amp; AI.</p><div class="seg" id="segMotion"></div><p class="status"></p></div>
         <details class="adv wide" id="ownServers">
           <summary><b>For your own servers</b> <span class="hint">Most people don’t need these. They only do something if you run a server yourself.</span></summary>
           <div class="grid">
@@ -379,7 +378,7 @@
           <div class="row"><button class="btn primary" id="kgSave">Save</button><button class="btn" id="chatsDelete" data-for="openai together custom">Delete saved chats</button></div>
           <p class="status" id="kgStatus"></p>
         </div>
-        
+        <div class="card" data-for="openai together custom"><div class="h">The AI can move him</div><p class="hint">“Drive forward a bit” or “turn around” to the AI makes him really do it, in small steps. Only when you ask. He stops at walls and edges. “He can act on what he says” must be ticked too.</p><div class="seg" id="segMotion"></div><p class="status"></p></div>
       </div>
     </section>
 
