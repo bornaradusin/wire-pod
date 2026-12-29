@@ -29,6 +29,8 @@ const (
 	ownAlarmTime  = 8500 * time.Millisecond
 )
 
+var hearsWakeWordHeld = sdkapp.HearsWakeWordHeld // replaced in tests
+
 // Provider implements alarms.Provider on the pod's enrolled robots.
 type Provider struct {
 	mu      sync.Mutex
@@ -37,13 +39,14 @@ type Provider struct {
 	names   map[string]string
 	namesAt time.Time
 	rest    touchRest
+	held    map[string]*control // robots kept awake between two rings
 }
 
 // New returns a provider. A volume left over from an alarm that was cut off by a restart is put back.
 func New() *Provider {
 	p := &Provider{locks: map[string]chan struct{}{}, volume: newVolumeKeeper(volumePath())}
 	for _, esn := range p.volume.pending() {
-		p.RestoreVolume(esn)
+		p.RingOver(esn)
 	}
 	return p
 }
@@ -101,7 +104,13 @@ func (p *Provider) Prepare(esn string) {
 	_, _ = robot.Conn.BatteryState(ctx, &vectorpb.BatteryStateRequest{})
 }
 
-func (p *Provider) RestoreVolume(esn string) { go p.volume.restore(esn) }
+// RingOver lets go of him and puts his volume back: the alarm was stopped or snoozed.
+func (p *Provider) RingOver(esn string) {
+	go func() {
+		p.letGo(esn)
+		p.volume.restore(esn)
+	}()
+}
 
 // lock serialises ring cycles per robot so two alarms never fight for behaviour control.
 func (p *Provider) lock(ctx context.Context, esn string) (func(), error) {
@@ -122,7 +131,8 @@ func (p *Provider) lock(ctx context.Context, esn string) (func(), error) {
 	}
 }
 
-// Ring plays one cycle: take control, stream the tone, speak the message, give control back.
+// Ring plays one cycle: take control, stream the tone, speak the message. After a normal ring a robot that
+// tells wire-pod about his wake word stays held until the next one or RingOver; else control is given back.
 func (p *Provider) Ring(ctx context.Context, plan alarms.RingPlan) error {
 	unlock, err := p.lock(ctx, plan.ESN)
 	if err != nil {
@@ -135,25 +145,34 @@ func (p *Provider) Ring(ctx context.Context, plan alarms.RingPlan) error {
 	}
 	err = p.ringOn(ctx, robot, plan)
 	if errors.Is(err, alarms.ErrWoken) {
-		// He was held for the ring, so he could not start listening by himself. Only WallyOS 1.4.5 or later
-		// reports the wake word then, and it knows this setting.
-		if lerr := sendSetting(ctx, robot, "listen=now"); lerr != nil {
-			alarms.Logf("%s: could not make him listen: %v", plan.ESN, lerr)
-		}
+		listenNow(ctx, robot, plan.ESN)
 	}
 	return err
 }
 
-func (p *Provider) ringOn(ctx context.Context, robot *vector.Vector, plan alarms.RingPlan) error {
+func (p *Provider) ringOn(ctx context.Context, robot *vector.Vector, plan alarms.RingPlan) (err error) {
 	ringCtx, stopRing := context.WithCancelCause(ctx)
 	defer stopRing(nil)
-	release, err := acquireControl(ringCtx, func(c context.Context) (bcStream, error) {
-		return robot.Conn.BehaviorControl(c)
-	}, grantTimeout, stopRing)
-	if err != nil {
-		return fmt.Errorf("could not take control of the robot: %w", err)
+	held := p.takeHeld(plan.ESN)
+	if held != nil && !held.use(stopRing) { // he took control back since the last ring
+		held.release()
+		held = nil
 	}
-	defer release()
+	if held == nil {
+		if held, err = holdHim(ringCtx, func(c context.Context) (bcStream, error) {
+			return robot.Conn.BehaviorControl(c)
+		}, grantTimeout); err != nil {
+			return fmt.Errorf("could not take control of the robot: %w", err)
+		}
+		held.use(stopRing)
+	}
+	defer func() {
+		if err == nil && !plan.Test && hearsWakeWordHeld(plan.ESN) {
+			p.keep(plan.ESN, held)
+		} else {
+			held.release()
+		}
+	}()
 	if events, err := openEvents(ringCtx, robot); err == nil {
 		go func() {
 			if err := p.watchHim(ringCtx, plan.ESN, events); err != nil {
@@ -192,6 +211,14 @@ func (p *Provider) ringOn(ctx context.Context, robot *vector.Vector, plan alarms
 		}
 	}
 	return soundErr
+}
+
+// listenNow: he was held, so he could not start listening by himself. Only WallyOS 1.4.5 or later reports the
+// wake word then, and it knows this setting.
+func listenNow(ctx context.Context, robot *vector.Vector, esn string) {
+	if err := sendSetting(ctx, robot, "listen=now"); err != nil {
+		alarms.Logf("%s: could not make him listen: %v", esn, err)
+	}
 }
 
 // sendSetting sets one of the WallyOS settings, or starts an action such as listen=now.

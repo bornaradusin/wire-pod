@@ -42,8 +42,9 @@ type BackupKeeper interface {
 // Preparer is an optional Provider capability: connect to the robot shortly before an alarm.
 type Preparer interface{ Prepare(esn string) }
 
-// VolumeRestorer is an optional Provider capability: put the robot's own volume back after a ring.
-type VolumeRestorer interface{ RestoreVolume(esn string) }
+// RingEnder is an optional Provider capability: the alarm was stopped or snoozed, so give
+// control back and restore his own volume.
+type RingEnder interface{ RingOver(esn string) }
 
 var (
 	// ErrTouched and ErrWoken end a ring cycle: his back was touched, or he heard his wake word.

@@ -16,8 +16,9 @@ type bcStream interface {
 }
 
 const (
-	// controlMaxHold bounds how long a control stream can live if release is somehow never called.
-	controlMaxHold = 2 * time.Minute
+	// controlMaxHold bounds how long a control stream can live if release is somehow never called. An alarm
+	// rings for an hour at most, and he is held all that time.
+	controlMaxHold = 65 * time.Minute
 	// releaseFlush is how long release waits for the robot to end the stream after ControlRelease.
 	releaseFlush = 500 * time.Millisecond
 )
@@ -72,6 +73,68 @@ func acquireControl(ctx context.Context, open bcOpener, timeout time.Duration, i
 			cancel()
 		})
 	}, nil
+}
+
+// control is behaviour control that can stay held from one ring to the next.
+type control struct {
+	release func()
+	mu      sync.Mutex
+	lost    bool
+	onLost  func(error)
+}
+
+func holdHim(ctx context.Context, open bcOpener, timeout time.Duration) (*control, error) {
+	c := &control{}
+	release, err := acquireControl(ctx, open, timeout, func(err error) {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.lost = true
+		if c.onLost != nil {
+			c.onLost(err)
+		}
+	})
+	c.release = release
+	return c, err
+}
+
+// use says who hears about it when the robot takes control back; false when it already has.
+func (c *control) use(onLost func(error)) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.onLost = onLost
+	return !c.lost
+}
+
+// keep holds him until the next ring, so he does not fall asleep between two of them.
+func (p *Provider) keep(esn string, c *control) {
+	c.use(nil)
+	p.mu.Lock()
+	old := p.held[esn]
+	if p.held == nil {
+		p.held = map[string]*control{}
+	}
+	p.held[esn] = c
+	p.mu.Unlock()
+	if old != nil {
+		old.release()
+	}
+}
+
+func (p *Provider) takeHeld(esn string) *control {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	c := p.held[esn]
+	delete(p.held, esn)
+	return c
+}
+
+// letGo ends the hold between two rings and reports whether there was one.
+func (p *Provider) letGo(esn string) bool {
+	c := p.takeHeld(esn)
+	if c != nil {
+		c.release()
+	}
+	return c != nil
 }
 
 // pumpControl reads grant messages until the stream ends. P10 RELAXATIONS: this pump has no iteration

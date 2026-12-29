@@ -107,3 +107,7 @@ func saveWallyReports() {
 		os.WriteFile(wallyReportFile, b, 0644)
 	}
 }
+
+// HearsWakeWordHeld reports whether he tells wire-pod about his wake word while it has control of him
+// (WallyOS 1.4.5 or later). Other robots just ignore it then.
+func HearsWakeWordHeld(serial string) bool { return hasFeature(wallyReport(serial), "listen") }

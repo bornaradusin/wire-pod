@@ -2,6 +2,7 @@ package alarmrobot
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -66,7 +67,11 @@ func (p *Provider) Watch(ctx context.Context, esn string) error {
 	if err != nil {
 		return nil
 	}
-	return p.watchHim(ctx, esn, events)
+	err = p.watchHim(ctx, esn, events)
+	if errors.Is(err, alarms.ErrWoken) && p.letGo(esn) {
+		listenNow(ctx, robot, esn)
+	}
+	return err
 }
 
 // watchHim returns ErrTouched or ErrWoken when his back is touched or he hears his wake word, and nil when

@@ -200,3 +200,45 @@ func TestAlarmSoundOnASleepingRobotIsNotCutOff(t *testing.T) {
 		t.Fatalf("let go of him after %v, his alarm sound had only just started", d)
 	}
 }
+
+func TestStaysAwakeBetweenTwoRings(t *testing.T) {
+	defer func(f func(string) bool) { hearsWakeWordHeld = f }(hearsWakeWordHeld)
+	tone := alarms.RingPlan{ESN: "x", PCM: make([]byte, 3200), Volume: 50}
+	for name, hears := range map[string]bool{"held": true, "older robot": false} {
+		hearsWakeWordHeld = func(string) bool { return hears }
+		rs, robot := serveRobot(t)
+		p := testProvider(t)
+		for range 2 {
+			if err := p.ringOn(context.Background(), robot, tone); err != nil {
+				t.Fatal(name, err)
+			}
+		}
+		_, bc, _ := rs.snapshot()
+		if hears && !slices.Equal(bc, []string{"request"}) {
+			t.Fatalf("%s: he must be held from the first ring to the second: %v", name, bc)
+		}
+		p.RingOver("x")
+		waitSeen(t, name+": released", func() bool {
+			_, bc, _ := rs.snapshot()
+			return len(bc) > 0 && bc[len(bc)-1] == "release"
+		})
+	}
+
+	// stopped in the middle of the second ring
+	hearsWakeWordHeld = func(string) bool { return true }
+	rs, robot := serveRobot(t)
+	p := testProvider(t)
+	if err := p.ringOn(context.Background(), robot, tone); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	tone.PCM = make([]byte, 16000*2*5)
+	if err := p.ringOn(ctx, robot, tone); err == nil {
+		t.Fatal("a stopped ring must say so")
+	}
+	waitSeen(t, "released at once", func() bool {
+		_, bc, _ := rs.snapshot()
+		return slices.Equal(bc, []string{"request", "release"})
+	})
+}

@@ -41,7 +41,8 @@ type Provider interface {
 	// Enrolled lists the serials the pod can reach.
 	Enrolled() []string
 	// Ring plays one cycle and returns when it has finished or ctx is cancelled. It must release
-	// everything it holds (behaviour control, audio stream) before returning, including on cancel.
+	// everything it holds (behaviour control, audio stream) before returning, including on cancel; only after a
+	// normal cycle a RingEnder may keep control, so he stays awake for the next one, until RingOver.
 	// It returns ErrTouched or ErrWoken when the robot ended the cycle that way.
 	Ring(ctx context.Context, plan RingPlan) error
 	// Quiet reports whether quiet mode is on for esn; SetQuiet turns it on or off.

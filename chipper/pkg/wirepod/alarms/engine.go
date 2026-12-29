@@ -638,7 +638,7 @@ func firstNonEmpty(vals ...string) string {
 
 // waitSnooze holds a snoozed session until its time, a dismissal, or shutdown. "" means ring again.
 func (e *Engine) waitSnooze(s *session) string {
-	e.restoreVolume(s)
+	e.ringOver(s)
 	e.restoreQuiet(s)
 	e.persist()
 	for range maxSnoozeLoops {
@@ -670,14 +670,14 @@ func (e *Engine) waitSnooze(s *session) string {
 	return ""
 }
 
-func (e *Engine) restoreVolume(s *session) {
-	if v, ok := e.prov.(VolumeRestorer); ok {
-		v.RestoreVolume(s.snap.Robot)
+func (e *Engine) ringOver(s *session) {
+	if v, ok := e.prov.(RingEnder); ok {
+		v.RingOver(s.snap.Robot)
 	}
 }
 
 func (e *Engine) finish(s *session, reason string) {
-	e.restoreVolume(s)
+	e.ringOver(s)
 	e.restoreQuiet(s)
 	e.mu.Lock()
 	delete(e.sessions, s.key)
