@@ -1371,6 +1371,43 @@ function initAI() {
     setStatus($("kgStatus"), "Saved chats deleted.", "ok");
   };
   $("sttSave").onclick = setSTTLanguage;
+  $("backupBtn").onclick = async () => {
+    setStatus($("backupStatus"), "Making the backup…");
+    try {
+      let r = await fetch("/api/backup", { cache: "no-store" });
+      if (r.status === 401 && (await signIn())) r = await fetch("/api/backup", { cache: "no-store" });
+      if (!r.ok) throw new Error(await r.text());
+      const name = (/filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "") || [])[1] || "wire-pod-backup.zip";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(await r.blob());
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      setStatus($("backupStatus"), "Saved " + name + ".", "ok");
+    } catch (e) {
+      setStatus($("backupStatus"), "Couldn't make the backup.", "bad");
+    }
+  };
+  $("restoreBtn").onclick = () => $("restoreFile").click();
+  $("restoreFile").onchange = async () => {
+    const f = $("restoreFile").files[0];
+    $("restoreFile").value = "";
+    if (!f) return;
+    if (!(await confirmDialog("Restore " + f.name + "? It replaces this wire-pod's settings, robots, alarms and reminders, then wire-pod restarts.", "Restore"))) return;
+    setStatus($("backupStatus"), "Restoring…");
+    const t = await getText("/api/restore", { method: "POST", headers: { "Content-Type": "application/zip" }, body: f }).catch(() => "error: couldn't reach wire-pod");
+    let j = null;
+    try { j = JSON.parse(t); } catch (e) {}
+    if (!j || !j.ok) return setStatus($("backupStatus"), "Couldn't restore: " + t.replace(/^error:?\s*/, ""), "bad");
+    if (j.restart === "app") return setStatus($("backupStatus"), "Restored. Close and reopen the WirePod app to finish.", "ok");
+    setStatus($("backupStatus"), "Restored. wire-pod is restarting…");
+    await new Promise((res) => setTimeout(res, 3000));
+    for (let i = 0; i < 60; i++) {
+      if (await fetch("/api-auth/status", { cache: "no-store" }).then((r) => r.ok).catch(() => false)) return location.reload();
+      await new Promise((res) => setTimeout(res, 2000));
+    }
+    setStatus($("backupStatus"), "Restored, but wire-pod hasn't come back yet. Reload this page in a minute.", "bad");
+  };
   $("restartBtn").onclick = async () => {
     if (!(await confirmDialog("Restart the voice service? Robots can't be heard for a few seconds.", "Restart"))) return;
     setStatus($("restartStatus"), "Restarting…");

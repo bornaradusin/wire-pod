@@ -37,6 +37,10 @@ func alarmAPI(w http.ResponseWriter, r *http.Request) {
 
 func apiHandler(w http.ResponseWriter, r *http.Request) {
 	switch strings.TrimPrefix(r.URL.Path, "/api/") {
+	case "backup":
+		handleBackup(w, r)
+	case "restore":
+		handleRestore(w, r)
 	case "add_custom_intent":
 		handleAddCustomIntent(w, r)
 	case "edit_custom_intent":

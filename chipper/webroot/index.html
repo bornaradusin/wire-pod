@@ -481,6 +481,12 @@
           <p class="status" id="pwStatus"></p>
         </div>
         <div class="card">
+          <div class="h">Backup</div>
+          <p class="hint">One file with wire-pod's settings, your robots and their keys, robot settings, alarms, reminders, custom voice commands and the AI setup. Faces stay on the robot. The file has your keys in it: keep it private.</p>
+          <div class="row"><button class="btn" id="backupBtn">Download backup</button><button class="btn" id="restoreBtn">Restore…</button><input type="file" id="restoreFile" accept=".zip,application/zip" hidden></div>
+          <p class="status" id="backupStatus"></p>
+        </div>
+        <div class="card">
           <div class="h">Restart the listening part</div>
           <p class="hint">Restarts the part of wire-pod that listens to your robots. Try this when they stop answering. Takes a few seconds.</p>
           <div class="row"><button class="btn" id="restartBtn">Restart voice service</button></div>
