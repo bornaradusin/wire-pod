@@ -23,6 +23,7 @@ type haRobotState struct {
 	BatteryPercent  *int     `json:"battery_percent"` // nil while the battery is full
 	BatteryVolts    *float64 `json:"battery_volts"`   // last real battery reading (not taken while full)
 	BatteryFull     *bool    `json:"battery_full"`
+	BatteryLow      *bool    `json:"battery_low"`
 	Charging        *bool    `json:"charging"`
 	OnCharger       *bool    `json:"on_charger"`
 	Asleep          *bool    `json:"asleep"`
@@ -271,6 +272,7 @@ func haPollRobots() {
 			s.Online = true
 			full := vars.BatteryIsFull(int32(resp.BatteryLevel))
 			s.BatteryFull = ptr(full)
+			s.BatteryLow = ptr(resp.BatteryLevel == vectorpb.BatteryLevel_BATTERY_LEVEL_LOW)
 			if full {
 				// the battery is switched off on the charger: the voltage is the charger's supply
 				s.BatteryPercent = nil
