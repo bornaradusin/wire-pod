@@ -225,6 +225,7 @@
         
         <div class="card"><div class="h">Remote log</div><p class="hint">Where he sends his log, with a vitals line a minute (CPU, memory, temperatures, battery). Needs WallyOS 1.3.2 or later.</p><div class="seg" id="segLog"></div><div class="row" id="logHostRow"><input class="field grow" id="logHost" maxlength="64" placeholder="192.168.1.10:514" aria-label="Log server address and port"><button class="btn primary" id="logSave">Save</button></div><p class="hint" id="logSaved"></p><p class="status"></p></div>
         <div class="card"><div class="headrow"><div class="h">Stats</div><button class="btn small" id="statsRefresh">Refresh</button></div><p class="hint">His battery and what he has done so far. Refresh reads it again.</p><div class="stats" id="statsList"></div></div>
+        <div class="card"><div class="h">Battery</div><div class="stats" id="battList"></div><svg class="battchart" id="battChart" viewBox="0 0 600 160" width="100%" role="img" aria-label="Minutes per full charge, last 30 days" hidden></svg><p class="hint">Minutes per full charge, last 30 days. <a href="https://support.anki.bot/article/117-how-to-charge-vector" target="_blank" rel="noopener">Anki's figures</a></p><p class="hint" id="battFlicker" hidden></p></div>
         <div class="card"><div class="h">Stimulation</div><p class="hint">How excited he is, live while this tab is open.</p><canvas class="chart" id="stimChart" width="600" height="160"></canvas></div>
         <div class="card">
           <div class="h">WallyOS update</div>

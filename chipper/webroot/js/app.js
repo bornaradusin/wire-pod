@@ -1154,9 +1154,9 @@ async function loadPhotosNow() {
 let stimTimer = null;
 let stimData = [];
 function initNet() {
-  tabEnter.net = () => { loadStats(); startStim(); loadExtras(); };
+  tabEnter.net = () => { loadStats(); loadBattery(); startStim(); loadExtras(); };
   tabLeave.net = stopStim;
-  $("statsRefresh").onclick = loadStats;
+  $("statsRefresh").onclick = () => { loadStats(); loadBattery(); };
   $("dispSave").onclick = () => saveDisplayName($("dispName").value.trim());
   $("dispReset").onclick = () => saveDisplayName("");
   $("dispName").addEventListener("keydown", (e) => { if (e.key === "Enter") $("dispSave").click(); });
@@ -1211,6 +1211,65 @@ async function saveDisplayName(name) {
   } catch (e) {
     setStatus(st, "Couldn't reach wire-pod.", "bad");
   }
+}
+// Battery card: full runs off the charger and full charges, next to Anki's figures (wire-pod's battery history)
+async function loadBattery() {
+  const list = $("battList"), chart = $("battChart"), flick = $("battFlicker");
+  let h;
+  try {
+    h = await getJSON(sdkURL("battery_history"));
+  } catch (e) {
+    list.textContent = "";
+    return;
+  }
+  const row = (label, mins, anki) => {
+    const a = document.createElement("span"), b = document.createElement("span");
+    a.textContent = label;
+    b.textContent = mins == null ? "not measured yet" : mins + " min";
+    const d = document.createElement("span");
+    d.className = "dim";
+    d.textContent = " (Anki: about " + anki + ")";
+    b.appendChild(d);
+    return [a, b];
+  };
+  list.replaceChildren(...row("A full charge lasts", h.run_minutes, h.anki_run_minutes),
+    ...row("Charging to full", h.charge_minutes, h.anki_charge_minutes));
+  flick.hidden = !h.flicker_note;
+  flick.textContent = h.flicker_note ? "Lost charger contact " + h.flickers_today + " times today while sitting still. Cleaning the contacts usually fixes it." : "";
+  const days = h.days || [];
+  chart.hidden = !days.length;
+  if (!days.length) return;
+  const ns = "http://www.w3.org/2000/svg", el = (t, a, txt) => {
+    const n = document.createElementNS(ns, t);
+    for (const k in a) n.setAttribute(k, a[k]);
+    if (txt) n.textContent = txt;
+    return n;
+  };
+  const byDay = {};
+  days.forEach((d) => (byDay[d.date] = d.minutes));
+  const top = Math.max(30, Math.ceil(Math.max(...days.map((d) => d.minutes)) / 10) * 10);
+  const y = (m) => 130 - (m / top) * 110, w = 550 / 30;
+  const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const label = (d) => d.getDate() + " " + d.toLocaleString("en", { month: "short" });
+  const kids = [el("line", { x1: 40, y1: 130, x2: 590, y2: 130, stroke: "var(--line2)" }),
+    el("text", { x: 32, y: y(top) + 4, "text-anchor": "end", fill: "var(--muted)" }, String(top)),
+    el("text", { x: 32, y: 134, "text-anchor": "end", fill: "var(--muted)" }, "0")];
+  const first = new Date();
+  first.setDate(first.getDate() - 29);
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(first);
+    d.setDate(first.getDate() + i);
+    const m = byDay[iso(d)];
+    if (m == null) continue;
+    const bar = el("rect", { x: 40 + i * w + 2, y: y(m), width: w - 4, height: 130 - y(m), rx: 2, fill: "var(--accent)" });
+    bar.appendChild(el("title", {}, label(d) + ": " + Math.round(m) + " min"));
+    kids.push(bar);
+  }
+  kids.push(el("line", { x1: 40, y1: y(h.anki_run_minutes), x2: 590, y2: y(h.anki_run_minutes), stroke: "var(--ok)", "stroke-dasharray": "5 5" }),
+    el("text", { x: 588, y: y(h.anki_run_minutes) - 5, "text-anchor": "end", fill: "var(--ok)" }, "Anki"),
+    el("text", { x: 40, y: 152, fill: "var(--muted)" }, label(first)),
+    el("text", { x: 590, y: 152, "text-anchor": "end", fill: "var(--muted)" }, label(new Date())));
+  chart.replaceChildren(...kids);
 }
 async function loadStats() {
   const box = $("statsList");

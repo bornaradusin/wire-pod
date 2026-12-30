@@ -1,7 +1,7 @@
 package sdkapp
 
-// Sensor state per robot for Home Assistant. Battery comes from the robot's SDK (polled while
-// Home Assistant is connected); WallyOS robots also report their state themselves (see haapi.go).
+// Sensor state per robot for Home Assistant and the robot page. Battery comes from the robot's SDK (checked
+// once a minute); WallyOS robots also report their state themselves (see haapi.go).
 // Touched / picked up / charging / on charger: WallyOS 1.3.5+ robots push them when they change (wally_event,
 // features "state_push"); for other robots wire-pod reads the SDK's robot_state stream (~48 messages a second).
 
@@ -78,6 +78,7 @@ func haUpdateState(esn string, fn func(s *haRobotState)) {
 	if changed {
 		haPublish("state", map[string]any{"serial": esn, "state": cp})
 	}
+	bhNote(esn, cp, time.Now())
 }
 
 func haGetStates() map[string]haRobotState {
@@ -97,15 +98,15 @@ func haGetStates() map[string]haRobotState {
 	return out
 }
 
-// haStateStart starts the battery poll and the live state streams (once). They only talk to robots
-// while Home Assistant is connected.
+// haStateStart starts the battery check and the live state streams (once). The battery check runs once a
+// minute for the robot page's Battery card; the state streams only while Home Assistant is connected.
 func haStateStart() {
 	haStateOnce.Do(func() {
 		go func() {
 			var lastPoll time.Time
 			for {
 				haManageStreams()
-				if haConnected() && time.Since(lastPoll) >= haBatteryPoll {
+				if time.Since(lastPoll) >= haBatteryPoll {
 					lastPoll = time.Now()
 					haPollRobots()
 				}
@@ -122,6 +123,7 @@ const (
 	statusOnCharger = 0x1000
 	statusCharging  = 0x2000
 	statusHeld      = 0x10000
+	statusWheels    = 0x8000 // ARE_WHEELS_MOVING
 )
 
 var (
@@ -216,6 +218,9 @@ func haStateStream(ctx context.Context, robot *Robot) {
 	var touchedUntil, pickedUntil time.Time
 	type flags struct{ touched, picked, charging, onCharger bool }
 	var last *flags
+	// charger contact drops while he sits still and charging (not driving off, not picked up): the contact
+	// comes back by itself within a minute; a flapping contact counts once a minute
+	var stillCharging, lostAt, lastFlicker time.Time
 	for {
 		resp, err := client.Recv()
 		if err != nil {
@@ -239,6 +244,21 @@ func haStateStream(ctx context.Context, robot *Robot) {
 			picked:    now.Before(pickedUntil),
 			charging:  rs.Status&statusCharging != 0,
 			onCharger: rs.Status&statusOnCharger != 0,
+		}
+		moving := rs.Status&statusWheels != 0
+		switch {
+		case f.picked || moving:
+			stillCharging, lostAt = time.Time{}, time.Time{}
+		case f.onCharger && f.charging:
+			if !lostAt.IsZero() && now.Sub(lostAt) <= time.Minute && now.Sub(lastFlicker) >= time.Minute {
+				lastFlicker = now
+				go bhFlicker(robot.ESN, now)
+			}
+			lostAt, stillCharging = time.Time{}, now
+		case !f.onCharger:
+			if lostAt.IsZero() && !stillCharging.IsZero() && now.Sub(stillCharging) <= 2*time.Second {
+				lostAt = now
+			}
 		}
 		if last != nil && *last == f {
 			continue

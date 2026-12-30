@@ -138,6 +138,8 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .cmdlist .cmd:last-child { border-bottom: 0; }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; font-size: 14px; }
 .stats span:nth-child(odd) { color: var(--muted); font-size: 13px; }
+.stats .dim { color: var(--muted); }
+.battchart { font: 18px Inter, sans-serif; }
 
 /* drive & camera */
 .cam { aspect-ratio: 16 / 9; border-radius: 10px; background: var(--deep); display: flex; align-items: center; justify-content: center; color: #7d848c; font-size: 14px; overflow: hidden; }

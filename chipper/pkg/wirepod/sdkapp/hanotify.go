@@ -153,6 +153,9 @@ func wallyEventHandler(w http.ResponseWriter, r *http.Request) {
 					}
 				})
 			}
+		case "charger_flicker":
+			// WallyOS: the charger contact dropped while he sat still and charging, and came back
+			go bhFlicker(serial, time.Now())
 		case "button":
 			go wallyButton(serial, v)
 		case "notify":
