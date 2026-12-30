@@ -1154,9 +1154,9 @@ async function loadPhotosNow() {
 let stimTimer = null;
 let stimData = [];
 function initNet() {
-  tabEnter.net = () => { loadStats(); loadBattery(); startStim(); loadExtras(); };
+  tabEnter.net = () => { loadStats(); loadBattery(); loadWhat(); startStim(); loadExtras(); };
   tabLeave.net = stopStim;
-  $("statsRefresh").onclick = () => { loadStats(); loadBattery(); };
+  $("statsRefresh").onclick = () => { loadStats(); loadBattery(); loadWhat(); };
   $("dispSave").onclick = () => saveDisplayName($("dispName").value.trim());
   $("dispReset").onclick = () => saveDisplayName("");
   $("dispName").addEventListener("keydown", (e) => { if (e.key === "Enter") $("dispSave").click(); });
@@ -1270,6 +1270,69 @@ async function loadBattery() {
     el("text", { x: 40, y: 152, fill: "var(--muted)" }, label(first)),
     el("text", { x: 590, y: 152, "text-anchor": "end", fill: "var(--muted)" }, label(new Date())));
   chart.replaceChildren(...kids);
+}
+// What happened: restarts, error numbers and crashes from the log a WallyOS robot sends (wire-pod's robotlog)
+const errorMeaning = [[800, 800, "the program that draws his face and plays his sounds stopped"], [801, 802, "his head couldn't update or talk to his body"],
+  [840, 840, "his camera's calibration is missing"], [850, 852, "his identity or login files couldn't be read"], [870, 873, "a microphone isn't working"],
+  [890, 893, "a cliff sensor isn't working"], [894, 894, "his distance sensor isn't working"], [950, 950, "his distance sensor isn't working"],
+  [895, 895, "his touch sensor isn't working"], [897, 897, "his body reported a fault while starting"], [898, 899, "his head can't reach his body"],
+  [909, 911, "a problem while starting, or with his sound"], [913, 923, "one of his programs stopped or didn't start"], [960, 960, "his motion sensor isn't working"],
+  [970, 970, "his Wi-Fi hardware isn't working"], [980, 981, "his camera isn't working"], [990, 990, "his screen reported a problem"]];
+const programName = { "vic-anim": "face and sound", "vic-engine": "main", "vic-cloud": "voice", "vic-robot": "body", "vic-gateway": "app connection", "vic-switchboard": "Bluetooth setup" };
+function whatText(e) {
+  switch (e.kind) {
+    case "update": return "Restarted to finish an update.";
+    case "asked": return "Restarted because he was asked to.";
+    case "switched_off": return "Switched off and on again.";
+    case "no_warning": return "Restarted without warning: his battery ran out or he froze.";
+    case "crash": return "His " + (programName[e.program] ? programName[e.program] + " program" : "program " + e.program) + " stopped and started again by itself.";
+    case "error": {
+      const m = errorMeaning.find(([a, b]) => e.code >= a && e.code <= b);
+      return "Showed error " + e.code + (m ? ": " + m[2] + "." : ".");
+    }
+  }
+  return "";
+}
+function whatWhen(at) {
+  const d = new Date(at), now = new Date(), y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  const t = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) return "Today " + t;
+  if (d.toDateString() === y.toDateString()) return "Yesterday " + t;
+  return d.toLocaleDateString("en", { weekday: "short" }) + " " + t;
+}
+async function loadWhat() {
+  const card = $("whatCard"), list = $("whatList");
+  let j;
+  try {
+    j = await getJSON("/api-robotlog/events?serial=" + enc(esn));
+  } catch (e) {
+    card.hidden = true;
+    return;
+  }
+  card.hidden = !j.has_log; // only robots that send their log (WallyOS)
+  const rows = [];
+  for (const e of (j.events || []).slice(0, 15)) {
+    const a = document.createElement("span"), b = document.createElement("span");
+    a.textContent = whatWhen(e.at);
+    b.textContent = whatText(e);
+    if (e.kind === "error") {
+      const l = document.createElement("a");
+      l.href = "https://github.com/bornaradusin/WallyOS/wiki/Errors";
+      l.target = "_blank";
+      l.rel = "noopener";
+      l.textContent = " What to do";
+      b.appendChild(l);
+    }
+    rows.push(a, b);
+  }
+  if (!rows.length) {
+    const a = document.createElement("span"), b = document.createElement("span");
+    a.textContent = "Last 7 days";
+    b.textContent = "Nothing: no restarts or errors.";
+    rows.push(a, b);
+  }
+  list.replaceChildren(...rows);
 }
 async function loadStats() {
   const box = $("statsList");

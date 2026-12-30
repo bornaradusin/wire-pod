@@ -25,9 +25,11 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 )
 
+// Dir is where the logs are kept (a variable for the tests)
+var Dir = "./robot-logs"
+
 const (
 	Port     = "8085"
-	Dir      = "./robot-logs"
 	keepDays = 7
 	maxDay   = 50 << 20
 	maxLine  = 64 << 10
@@ -106,7 +108,9 @@ func handle(c net.Conn) {
 				continue
 			}
 		}
-		w.write(name, prefixRe.ReplaceAllString(line, ""))
+		line = prefixRe.ReplaceAllString(line, "")
+		w.write(name, line)
+		noteLine(name, line)
 	}
 }
 
@@ -202,11 +206,14 @@ func WirePodTarget() string {
 	return vars.GetOutboundIP().String() + ":" + Port
 }
 
+// GET /api-robotlog/events?serial=ESN: restarts, error numbers and crashes (events.go)
 // GET /api-robotlog/list: {"robots": {"<esn or address>": ["YYYY-MM-DD", ...newest first]}, "wirepod": "ip:8085"}
 // GET /api-robotlog/get?serial=ESN&day=YYYY-MM-DD[&lines=N][&download=1]: the day's text (the last N lines,
 // 1000 by default; all of it with lines=0 or download=1)
 func apiHandler(w http.ResponseWriter, r *http.Request) {
 	switch strings.TrimPrefix(r.URL.Path, "/api-robotlog/") {
+	case "events":
+		eventsHandler(w, r)
 	case "list":
 		robots := map[string][]string{}
 		sources, _ := os.ReadDir(Dir)

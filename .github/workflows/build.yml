@@ -111,7 +111,7 @@ jobs:
         run: |
           export CGO_CFLAGS="-I$RUNNER_TEMP/vosk" CGO_LDFLAGS="-L$RUNNER_TEMP/vosk" LD_LIBRARY_PATH="$RUNNER_TEMP/vosk"
           go test -tags nolibopusfile ./pkg/webguard ./pkg/vars ./pkg/scripting ./pkg/servers/... ./pkg/wirepod/sdkapp \
-            ./pkg/wirepod/ttr ./pkg/wirepod/preqs ./pkg/wirepod/config-ws ./pkg/wirepod/setup ./pkg/initwirepod
+            ./pkg/wirepod/ttr ./pkg/wirepod/preqs ./pkg/wirepod/config-ws ./pkg/wirepod/setup ./pkg/initwirepod ./pkg/wirepod/robotlog
 
   android:
     needs: prepare
