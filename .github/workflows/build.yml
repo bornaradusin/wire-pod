@@ -11,6 +11,10 @@ on:
       version:
         description: Version number for a test build (nothing is released)
         required: false
+      draft:
+        description: With a version, make a draft release from release-notes/drafts/<version>.md (publish it by hand)
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ['chipper/**', 'apps/**', 'release-notes/**', 'update-release.sh', '.github/workflows/build.yml']
@@ -31,6 +35,7 @@ jobs:
       sha: ${{ steps.v.outputs.sha }}
       version: ${{ steps.v.outputs.version }}
       publish: ${{ steps.v.outputs.publish }}
+      draft: ${{ steps.v.outputs.draft }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,11 +44,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TEST_VERSION: ${{ inputs.version }}
+          DRAFT: ${{ inputs.draft }}
         run: |
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           if [ -n "$TEST_VERSION" ]; then
             [[ "$TEST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version number"; exit 1; }
             echo "version=$TEST_VERSION" >> "$GITHUB_OUTPUT"
+            if [ "$DRAFT" = true ]; then
+              [ -s "release-notes/drafts/$TEST_VERSION.md" ] || { echo "::error::release-notes/drafts/$TEST_VERSION.md is missing"; exit 1; }
+              ! gh release view "v$TEST_VERSION" >/dev/null 2>&1 || { echo "::error::v$TEST_VERSION already exists (a release or a draft)"; exit 1; }
+              echo "publish=true" >> "$GITHUB_OUTPUT"
+              echo "draft=true" >> "$GITHUB_OUTPUT"
+              echo "Building wire-pod $TEST_VERSION as a draft release." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
             echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "Test build $TEST_VERSION, not released." >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -313,6 +327,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.prepare.outputs.version }}
           SHA: ${{ needs.prepare.outputs.sha }}
+          DRAFT: ${{ needs.prepare.outputs.draft }}
         run: |
           cd out
           rm -f installer-test.exe ./*.png   # only for the tests
@@ -320,6 +335,12 @@ jobs:
             [ -s "$f" ] || { echo "missing $f"; exit 1; }
           done
           sha256sum * > SHA256SUMS && cd ..
+          if [ "$DRAFT" = true ]; then
+            # a draft: no announcement, wiki or Docker image until it is published by hand (see release-notes/drafts/README.md)
+            gh release create "v$VERSION" out/* --draft --target "$SHA" --title "wire-pod $VERSION" \
+              --notes-file "release-notes/drafts/$VERSION.md"
+            exit 0
+          fi
           gh release create "v$VERSION" out/* --target "$SHA" --title "wire-pod $VERSION" \
             --notes-file "release-notes/$VERSION.md" --latest --discussion-category Announcements
           gh workflow run wiki-release-notes.yml --ref "${{ github.ref_name }}" -R "$GITHUB_REPOSITORY"
