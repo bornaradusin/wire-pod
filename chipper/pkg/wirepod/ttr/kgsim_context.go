@@ -83,13 +83,11 @@ func MomentContext(esn string) string {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		b, err := robot.Conn.BatteryState(ctx, &vectorpb.BatteryStateRequest{})
 		cancel()
-		if err == nil && b.GetBatteryVolts() > 0 {
-			pct := int((b.GetBatteryVolts() - 3.6) / 0.5 * 100)
-			if pct < 0 {
-				pct = 0
-			} else if pct > 100 {
-				pct = 100
-			}
+		if err == nil && vars.BatteryIsFull(int32(b.GetBatteryLevel())) {
+			// full: the battery is switched off on the charger, so its voltage isn't measured
+			out += ", you are on your charger and your battery is full"
+		} else if err == nil && b.GetBatteryVolts() > 0 {
+			pct := vars.BatteryPercent(float64(b.GetBatteryVolts()))
 			switch {
 			case b.GetIsCharging():
 				out += fmt.Sprintf(", you are on your charger charging (battery %d%%)", pct)

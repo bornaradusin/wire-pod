@@ -20,8 +20,9 @@ import (
 
 type haRobotState struct {
 	Online          bool     `json:"online"`
-	BatteryPercent  *int     `json:"battery_percent"`
-	BatteryVolts    *float64 `json:"battery_volts"`
+	BatteryPercent  *int     `json:"battery_percent"` // nil while the battery is full
+	BatteryVolts    *float64 `json:"battery_volts"`   // last real battery reading (not taken while full)
+	BatteryFull     *bool    `json:"battery_full"`
 	Charging        *bool    `json:"charging"`
 	OnCharger       *bool    `json:"on_charger"`
 	Asleep          *bool    `json:"asleep"`
@@ -48,23 +49,6 @@ var (
 	haStates    = map[string]*haRobotState{}
 	haStateOnce sync.Once
 )
-
-// same curve as the robot page
-var batteryCurve = [][2]float64{{3.6, 0}, {3.7, 20}, {3.8, 40}, {3.9, 60}, {4.0, 80}, {4.1, 100}}
-
-func batteryPercent(v float64) int {
-	if v <= batteryCurve[0][0] {
-		return 0
-	}
-	for i := 1; i < len(batteryCurve); i++ {
-		if v <= batteryCurve[i][0] {
-			v0, p0 := batteryCurve[i-1][0], batteryCurve[i-1][1]
-			v1, p1 := batteryCurve[i][0], batteryCurve[i][1]
-			return int(math.Round(p0 + (p1-p0)*(v-v0)/(v1-v0)))
-		}
-	}
-	return 100
-}
 
 func ptr[T any](v T) *T { return &v }
 
@@ -285,9 +269,16 @@ func haPollRobots() {
 		}
 		haUpdateState(esn, func(s *haRobotState) {
 			s.Online = true
-			volts := math.Round(float64(resp.BatteryVolts)*100) / 100
-			s.BatteryVolts = ptr(volts)
-			s.BatteryPercent = ptr(batteryPercent(volts))
+			full := vars.BatteryIsFull(int32(resp.BatteryLevel))
+			s.BatteryFull = ptr(full)
+			if full {
+				// the battery is switched off on the charger: the voltage is the charger's supply
+				s.BatteryPercent = nil
+			} else {
+				volts := math.Round(float64(resp.BatteryVolts)*100) / 100
+				s.BatteryVolts = ptr(volts)
+				s.BatteryPercent = ptr(vars.BatteryPercent(volts))
+			}
 			s.Charging = ptr(resp.IsCharging)
 			s.OnCharger = ptr(resp.IsOnChargerPlatform)
 		})

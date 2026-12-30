@@ -131,14 +131,6 @@ func TestSplitCustomFitsIntent(t *testing.T) {
 	}
 }
 
-func TestBatteryPercent(t *testing.T) {
-	for v, want := range map[float64]int{3.5: 0, 3.75: 30, 4.0: 80, 4.2: 100} {
-		if got := batteryPercent(v); got != want {
-			t.Fatalf("%v V: got %d want %d", v, got, want)
-		}
-	}
-}
-
 func TestValidActionID(t *testing.T) {
 	for id, want := range map[string]bool{
 		"script.lights_on": true, "scene.movie": true, "switch.fan_1": true,

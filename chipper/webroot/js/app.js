@@ -243,7 +243,12 @@ function batteryPercent(v) {
   }
   return 100;
 }
+// battery_level 3 = full: the battery is switched off on the charger, its voltage isn't measured
+function batteryFull(b) {
+  return !!b && b.battery_level === 3;
+}
 function batteryText(b) {
+  if (batteryFull(b)) return "Full";
   if (!b || !b.battery_volts) return "";
   const lvl = batteryPercent(b.battery_volts) + "%";
   if (b.is_on_charger_platform) return (b.is_charging ? "Charging, " : "Charged, ") + lvl;
@@ -1211,7 +1216,8 @@ async function loadStats() {
   const box = $("statsList");
   const rows = [];
   const r = robots[esn];
-  if (r && r.battery && r.battery.battery_volts) rows.push(["Battery", r.battery.battery_volts.toFixed(2) + " V · " + batteryText(r.battery)]);
+  if (r && batteryFull(r.battery)) rows.push(["Battery", "Full"]);
+  else if (r && r.battery && r.battery.battery_volts) rows.push(["Battery", r.battery.battery_volts.toFixed(2) + " V · " + batteryText(r.battery)]);
   if (r && r.bot && r.bot.ip_address) rows.push(["IP address", r.bot.ip_address]);
   rows.push(["Serial", esn]);
   try {
