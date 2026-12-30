@@ -130,6 +130,11 @@
 		"requiresexact": false
 	},
 	{
+		"name" : "intent_wally_tapgame",
+		"keyphrases": ["tap game", "tapping game", "the tap game", "play the tap game", "play tap game", "let's play the tap game", "lets play the tap game", "play the tapping game"],
+		"requiresexact": false
+	},
+	{
 		"name" : "intent_wally_snakebest",
 		"keyphrases": ["best snake score", "snake high score", "high score in snake", "highest snake score", "best score in snake", "best score at snake", "what is your snake score", "what's your snake score", "snake record", "your high score", "your best score"],
 		"requiresexact": false

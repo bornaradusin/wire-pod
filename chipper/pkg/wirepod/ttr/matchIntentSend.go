@@ -252,6 +252,7 @@ var RobotHas = func(esn string, feature string) bool { return false }
 var intentFeature = map[string]string{
 	"intent_wally_date":      "show_date",
 	"intent_wally_snakebest": "snake_best",
+	"intent_wally_tapgame":   "tap_game",
 }
 
 func intentsFor(esn string, intents []vars.JsonIntent) []vars.JsonIntent {
