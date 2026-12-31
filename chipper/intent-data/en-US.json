@@ -76,7 +76,7 @@
 	},
 	{
 		"name" : "intent_wally_blessyou",
-		"keyphrases": ["bless you", "god bless you", "bless u", "gesundheit", "gesundheit!"],
+		"keyphrases": ["bless you", "god bless you", "bless u", "gesundheit", "gesundheit!", "god bless"],
 		"requiresexact": false
 	},
 	{
@@ -136,7 +136,7 @@
 	},
 	{
 		"name" : "intent_wally_snakebest",
-		"keyphrases": ["best snake score", "snake high score", "high score in snake", "highest snake score", "best score in snake", "best score at snake", "what is your snake score", "what's your snake score", "snake record", "your high score", "your best score"],
+		"keyphrases": ["best snake score", "snake high score", "high score in snake", "highest snake score", "best score in snake", "best score at snake", "what is your snake score", "what's your snake score", "snake record", "your high score", "your best score", "score at snake", "score in snake", "record in snake"],
 		"requiresexact": false
 	},
 	{
@@ -191,12 +191,12 @@
 	},
 	{
 		"name" : "intent_weather_extend",
-		"keyphrases": ["weather", "whether", "the other", "the water", "no other", "weather forecast", "weather tomorrow", "whats the weather"],
+		"keyphrases": ["weather", "whether", "the other", "the water", "no other", "weather forecast", "weather tomorrow", "whats the weather", "umbrella", "will it snow", "how cold will it be", "how warm will it be"],
 		"requiresexact": false
 	},
 	{
 		"name" : "intent_names_ask",
-		"keyphrases": ["my name", "who am", "who am i", "do you remember me", "do you recognize me", "do you recognise me"],
+		"keyphrases": ["my name", "who am", "who am i", "do you remember me", "do you recognize me", "do you recognise me", "who's talking", "who is talking", "who's speaking", "who is speaking", "recognize my face", "recognise my face", "know my name", "say my name"],
 		"requiresexact": false
 	},
 	{
@@ -206,7 +206,7 @@
 	},
 	{
 		"name" : "intent_character_age",
-		"keyphrases": ["older", "how old", "old are you", "old or yo", "how there you", "what is your age", "what's your age", "when is your birthday", "what's your birthday", "what is your birthday"],
+		"keyphrases": ["older", "how old", "old are you", "old or yo", "how there you", "what is your age", "what's your age", "when is your birthday", "what's your birthday", "what is your birthday", "are you old", "what age are you", "what year were you made", "how many birthdays"],
 		"requiresexact": false
 	},
 	{
@@ -216,12 +216,17 @@
 	},
 	{
 		"name" : "intent_system_charger",
-		"keyphrases": ["charge", "home", "go to your", "church", "find your ch", "charger", "go to bed"],
+		"keyphrases": ["charge", "home", "go to your", "church", "find your ch", "charger", "go to bed", "charging station", "your dock", "recharge"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_greeting_goodnight",
+		"keyphrases": ["sleep tight", "sleep well"],
 		"requiresexact": false
 	},
 	{
 		"name" : "intent_system_sleep",
-		"keyphrases": ["flee", "sleep", "sheep", "go to sleep", "take a nap", "get some rest"],
+		"keyphrases": ["flee", "sleep", "sheep", "go to sleep", "take a nap", "get some rest", "bedtime", "snooze", "lie down and rest"],
 		"requiresexact": false
 	},
 	{
@@ -236,12 +241,12 @@
 	},
 	{
 		"name" : "intent_greeting_goodnight",
-		"keyphrases": ["night", "might", "goodnight", "sweet dreams"],
+		"keyphrases": ["night", "might", "goodnight", "sweet dreams", "good nite", "nighty night", "time to say good night", "have a good night"],
 		"requiresexact": false
 	},
 	{
 		"name" : "intent_greeting_goodbye",
-		"keyphrases": ["good bye", "good by", "good buy", "goodbye"],
+		"keyphrases": ["good bye", "good by", "good buy", "goodbye", "see ya", "bye for now", "farewell", "bye bye"],
 		"requiresexact": false
 	},
 	{
@@ -256,7 +261,7 @@
 	},
 	{
 		"name" : "intent_imperative_forward",
-		"keyphrases": ["forward", "for ward", "for word", "move forward", "forwards", "go straight"],
+		"keyphrases": ["forward", "for ward", "for word", "move forward", "forwards", "go straight", "straight ahead", "move ahead"],
 		"requiresexact": false
 	},
 	{
@@ -316,12 +321,12 @@
 	},
 	{
 		"name" : "intent_photo_take_extend",
-		"keyphrases": ["photo", "foto", "selby", "capture", "picture", "take a photo of me", "take a selfie", "say cheese"],
+		"keyphrases": ["photo", "foto", "selby", "capture", "picture", "take a photo of me", "take a selfie", "say cheese", "snapshot", "photograph me"],
 		"requiresexact": false
 	},
 	{
 		"name" : "intent_imperative_praise",
-		"keyphrases": ["good", "awesome", "also", "as some", "of them", "battle", "t rob", "the ro", "amazing", "woodcourt", "good robot", "well done"],
+		"keyphrases": ["good", "awesome", "also", "as some", "of them", "battle", "t rob", "the ro", "amazing", "woodcourt", "good robot", "well done", "great work", "nicely done", "thanks a lot", "that was brilliant", "you're amazing"],
 		"requiresexact": false
 	},
 	{
@@ -331,7 +336,7 @@
 	},
 	{
 		"name" : "intent_imperative_apologize",
-		"keyphrases": ["sorry", "apologize", "apologise", "the tory", "nevermind", "never mind", "im sorry"],
+		"keyphrases": ["sorry", "apologize", "apologise", "the tory", "nevermind", "never mind", "im sorry", "apologies", "my bad", "my mistake"],
 		"requiresexact": false
 	},
 	{
@@ -371,12 +376,12 @@
 	},
 	{
 		"name" : "intent_imperative_come",
-		"keyphrases": ["come to me", "come here", "come over here", "come over"],
+		"keyphrases": ["come to me", "come here", "come over here", "come over", "get over here"],
 		"requiresexact": false
 	},
 	{
 		"name" : "intent_imperative_love",
-		"keyphrases": ["love you", "dove you", "i love you"],
+		"keyphrases": ["love you", "dove you", "i love you", "mean the world to me", "love ya", "i adore you"],
 		"requiresexact": false
 	},
 	{
@@ -401,12 +406,12 @@
 	},
 	{
 		"name" : "intent_clock_time",
-		"keyphrases": ["time is it", "the time", "what time", "clock", "what time is it"],
+		"keyphrases": ["time is it", "the time", "what time", "clock", "what time is it", "how late is it", "is it late", "current time", "what hour is it", "have the time", "got the time", "the thyme", "what tie is it"],
 		"requiresexact": false
 	},
 	{
 		"name" : "intent_imperative_quiet",
-		"keyphrases": ["quiet", "stop", "be quiet"],
+		"keyphrases": ["quiet", "stop", "be quiet", "keep it down", "pipe down"],
 		"requiresexact": false
 	},
 	{
@@ -487,6 +492,46 @@
 	{
 		"name" : "intent_imperative_praise",
 		"keyphrases": ["thank you", "thanks"],
+		"requiresexact": true
+	},
+	{
+		"name" : "intent_wally_date",
+		"keyphrases": ["date today", "today's date", "todays date", "date is today", "day of the month", "the dait"],
+		"requiresexact": false
+	},
+	{
+		"name" : "intent_greeting_hello",
+		"keyphrases": ["hey there", "hiya", "greetings", "how's it going", "how are things", "hey how are things", "nice to see you", "nice to see you again", "good to see you", "yo"],
+		"requiresexact": true
+	},
+	{
+		"name" : "intent_greeting_goodbye",
+		"keyphrases": ["so long", "bye", "bye now", "i'm off"],
+		"requiresexact": true
+	},
+	{
+		"name" : "intent_imperative_praise",
+		"keyphrases": ["cheers", "god job", "brilliant"],
+		"requiresexact": true
+	},
+	{
+		"name" : "intent_imperative_apologize",
+		"keyphrases": ["forget it"],
+		"requiresexact": true
+	},
+	{
+		"name" : "intent_wally_date",
+		"keyphrases": ["what's today"],
+		"requiresexact": true
+	},
+	{
+		"name" : "intent_names_ask",
+		"keyphrases": ["who's this", "who is this"],
+		"requiresexact": true
+	},
+	{
+		"name" : "intent_wally_power_off",
+		"keyphrases": ["power yourself down", "switch yourself off"],
 		"requiresexact": true
 	}
 ]

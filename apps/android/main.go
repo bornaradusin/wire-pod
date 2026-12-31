@@ -19,7 +19,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/initwirepod"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
-	wirepod_vosk "github.com/kercre123/wire-pod/chipper/pkg/wirepod/stt/vosk"
+	wirepod_stt "github.com/kercre123/wire-pod/chipper/pkg/wirepod/stt/pick"
 	"github.com/wlynxg/anet"
 )
 
@@ -105,7 +105,7 @@ func PodWindow(myApp fyne.App) {
 				time.Sleep(15 * time.Second)
 			}
 		}()
-		initwirepod.StartFromProgramInit(wirepod_vosk.Init, wirepod_vosk.STT, wirepod_vosk.Name)
+		initwirepod.StartFromProgramInit(wirepod_stt.Init, wirepod_stt.STT, wirepod_stt.Name)
 		status.SetText("wire-pod stopped. Close the app and open it again.")
 		open.Disable()
 	}()

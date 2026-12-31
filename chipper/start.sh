@@ -42,6 +42,36 @@ fi
 
 export GOLDFLAGS="-X 'github.com/kercre123/wire-pod/chipper/pkg/vars.CommitSHA=${COMMIT_HASH}'"
 
+# the Vosk library for the release build, from the newest release
+fetch_libvosk() {
+    local a u=https://github.com/bornaradusin/wire-pod/releases/latest/download
+    case "$(uname -m)" in x86_64) a=amd64 ;; aarch64) a=arm64 ;; *) return ;; esac
+    if curl -fsSL -o libvosk.so.part "$u/libvosk-linux-$a.so" && curl -fsSL -o SHA256SUMS.part "$u/SHA256SUMS" &&
+        [[ "$(sha256sum libvosk.so.part | cut -d' ' -f1)" == "$(awk -v f="libvosk-linux-$a.so" '$2 == f {print $1}' SHA256SUMS.part)" ]]; then
+        mv libvosk.so.part libvosk.so
+    else
+        echo "Couldn't download the Vosk library; run update-release.sh"
+    fi
+    rm -f libvosk.so.part SHA256SUMS.part
+}
+
+# the Vosk library for building from source, as setup.sh gets it
+fetch_vosk_dir() {
+    local v=0.3.45 z
+    case "$(uname -s)-$(uname -m)" in
+        Darwin-*) v=0.3.42; z=vosk-osx-$v ;;
+        Linux-x86_64) z=vosk-linux-x86_64-$v ;;
+        Linux-aarch64) z=vosk-linux-aarch64-$v ;;
+        Linux-armv7l) z=vosk-linux-armv7l-$v ;;
+        *) return ;;
+    esac
+    echo "Getting the Vosk library"
+    mkdir -p "$(dirname "${VOSK_DIR}")" && rm -rf "${VOSK_DIR}" "/tmp/$z" "/tmp/$z.zip" &&
+        curl -fsSL -o "/tmp/$z.zip" "https://github.com/alphacep/vosk-api/releases/download/v$v/$z.zip" &&
+        unzip -q "/tmp/$z.zip" -d /tmp && mv "/tmp/$z" "${VOSK_DIR}"
+    rm -f "/tmp/$z.zip"
+}
+
 #./chipper
 if [[ ${STT_SERVICE} == "leopard" ]]; then
     if [[ -f ./chipper ]]; then
@@ -61,46 +91,36 @@ if [[ ${STT_SERVICE} == "leopard" ]]; then
     else
         "${GO}" run -tags $GOTAGS -ldflags="${GOLDFLAGS}" cmd/experimental/houndify/main.go
     fi
-    elif [[ ${STT_SERVICE} == "whisper" ]]; then
+    elif [[ ${STT_SERVICE} == "vosk" || ${STT_SERVICE} == "whisper" || ${STT_SERVICE} == "whisper.cpp" ]]; then
+    # Vosk, Whisper on this computer and your own Whisper server are one program: pick one in Voice & AI
+    # (the pick there wins over STT_SERVICE, which only sets the first one).
     if [[ -f ./chipper-whisper ]]; then
+        # the release build from update-release.sh. Its Vosk library comes with the release; an older
+        # update-release.sh doesn't fetch it, so it's fetched here once.
+        [[ -f ./libvosk.so ]] || fetch_libvosk
         ./chipper-whisper
     else
-        "${GO}" run -tags $GOTAGS -ldflags="${GOLDFLAGS}" cmd/experimental/whisper/main.go
-    fi
-    elif [[ ${STT_SERVICE} == "whisper.cpp" ]]; then
-    if [[ -f ./chipper ]]; then
-        export C_INCLUDE_PATH="../whisper.cpp"
-        export LIBRARY_PATH="../whisper.cpp"
-        export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$(pwd)/../whisper.cpp:$(pwd)/../whisper.cpp/build:$(pwd)/../whisper.cpp/build/src"
-        export CGO_LDFLAGS="-L$(pwd)/../whisper.cpp/build_go/src"
-        export CGO_CFLAGS="-I$(pwd)/../whisper.cpp"
-        ./chipper
-    else
-        export C_INCLUDE_PATH="../whisper.cpp"
-        export LIBRARY_PATH="../whisper.cpp"
-        export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$(pwd)/../whisper.cpp:$(pwd)/../whisper.cpp/build:$(pwd)/../whisper.cpp/build_go/src:$(pwd)/../whisper.cpp/build_go/ggml/src"
-        export CGO_LDFLAGS="-L$(pwd)/../whisper.cpp -L$(pwd)/../whisper.cpp/build -L$(pwd)/../whisper.cpp/build/src -L$(pwd)/../whisper.cpp/build_go/ggml/src -L$(pwd)/../whisper.cpp/build_go/src"
-        export CGO_CFLAGS="-I$(pwd)/../whisper.cpp -I$(pwd)/../whisper.cpp/include -I$(pwd)/../whisper.cpp/ggml/include"
-        if [[ ${UNAME} == *"Darwin"* ]]; then
-            export GGML_METAL_PATH_RESOURCES="../whisper.cpp"
-            "${GO}" run -tags $GOTAGS -ldflags "-extldflags '-framework Foundation -framework Metal -framework MetalKit'" cmd/experimental/whisper.cpp/main.go
+        # older installs set up for Whisper have no Vosk library, which the program needs now
+        [[ -f "${VOSK_DIR}/libvosk.so" || -f "${VOSK_DIR}/libvosk.dylib" ]] || fetch_vosk_dir
+        export CGO_ENABLED=1
+        export CGO_CFLAGS="-I${VOSK_DIR}"
+        export CGO_LDFLAGS="-L ${VOSK_DIR} -lvosk -ldl -lpthread"
+        export LD_LIBRARY_PATH="${VOSK_DIR}:$LD_LIBRARY_PATH"
+        if [[ -f ./chipper ]]; then
+            ./chipper
         else
-            "${GO}" run -tags $GOTAGS -ldflags="${GOLDFLAGS}" cmd/experimental/whisper.cpp/main.go
+            TAGS="${GOTAGS}"
+            # Whisper on this computer, if whisper.cpp can be built here (once; it's kept in ../whisper.cpp/wire-pod-lib)
+            WLIB="$(cd .. && pwd)/whisper.cpp/wire-pod-lib"
+            if command -v cmake >/dev/null && bash ./build-whispercpp.sh "${WLIB}" >/dev/null 2>&1; then
+                TAGS="${TAGS},whispercpp"
+                export CGO_CFLAGS="${CGO_CFLAGS} -I${WLIB}/include"
+                export CGO_LDFLAGS="${CGO_LDFLAGS} -L${WLIB}/lib"
+            else
+                echo "whisper.cpp couldn't be built (it needs cmake), so Whisper on this computer won't be available."
+            fi
+            "${GO}" run -tags "${TAGS}" -ldflags="${GOLDFLAGS}" -exec "env DYLD_LIBRARY_PATH=${VOSK_DIR}" cmd/vosk/main.go
         fi
-    fi
-    elif [[ ${STT_SERVICE} == "vosk" ]]; then
-    if [[ -f ./chipper ]]; then
-        export CGO_ENABLED=1
-        export CGO_CFLAGS="-I${VOSK_DIR}"
-        export CGO_LDFLAGS="-L ${VOSK_DIR} -lvosk -ldl -lpthread"
-        export LD_LIBRARY_PATH="${VOSK_DIR}:$LD_LIBRARY_PATH"
-        ./chipper
-    else
-        export CGO_ENABLED=1
-        export CGO_CFLAGS="-I${VOSK_DIR}"
-        export CGO_LDFLAGS="-L ${VOSK_DIR} -lvosk -ldl -lpthread"
-        export LD_LIBRARY_PATH="${VOSK_DIR}:$LD_LIBRARY_PATH"
-        "${GO}" run -tags $GOTAGS -ldflags="${GOLDFLAGS}" -exec "env DYLD_LIBRARY_PATH=${VOSK_DIR}" cmd/vosk/main.go
     fi
 else
     if [[ -f ./chipper ]]; then

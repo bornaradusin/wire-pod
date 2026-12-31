@@ -20,7 +20,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/webguard"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/alarms"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/localization"
-	processreqs "github.com/kercre123/wire-pod/chipper/pkg/wirepod/preqs"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/perf"
 	botsetup "github.com/kercre123/wire-pod/chipper/pkg/wirepod/setup"
 )
 
@@ -85,6 +85,14 @@ func apiHandler(w http.ResponseWriter, r *http.Request) {
 		handleUpdateNow(w, r)
 	case "generate_certs":
 		handleGenerateCerts(w)
+	case "perf_start":
+		perf.HandleStart(w, r)
+	case "perf_status":
+		perf.HandleStatus(w, r)
+	case "perf_cancel":
+		perf.HandleCancel(w, r)
+	case "perf_live":
+		perf.HandleLive(w, r)
 	case "is_api_v3":
 		fmt.Fprintf(w, "it is!")
 	default:
@@ -278,54 +286,9 @@ func handleGetKGAPI(w http.ResponseWriter) {
 	json.NewEncoder(w).Encode(kg)
 }
 
-func handleSetSTTInfo(w http.ResponseWriter, r *http.Request) {
-	if !webguard.RequireJSON(w, r) {
-		return
-	}
-	var request struct {
-		Language string `json:"language"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
-		return
-	}
-	if vars.Config().STT.Service == "vosk" {
-		if !isValidLanguage(request.Language, localization.ValidVoskModels) {
-			http.Error(w, "language not valid", http.StatusBadRequest)
-			return
-		}
-		if !vars.IsVoskModelDownloaded(request.Language) {
-			go localization.DownloadVoskModel(request.Language)
-			fmt.Fprint(w, "downloading language model...")
-			return
-		}
-	} else if vars.Config().STT.Service == "whisper.cpp" {
-		if !isValidLanguage(request.Language, localization.ValidVoskModels) {
-			http.Error(w, "language not valid", http.StatusBadRequest)
-			return
-		}
-	} else {
-		http.Error(w, "service must be vosk or whisper", http.StatusBadRequest)
-		return
-	}
-	vars.UpdateConfig(func(c *vars.APIConfig) {
-		c.STT.Language = request.Language
-		c.PastInitialSetup = true
-	})
-	vars.WriteConfigToDisk()
-	processreqs.ReloadVosk()
-	logger.Println("Reloaded voice processor successfully")
-	fmt.Fprint(w, "Language switched successfully.")
-}
-
 func handleGetDownloadStatus(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/plain")
 	w.Write([]byte(localization.TakeDownloadStatus()))
-}
-
-func handleGetSTTInfo(w http.ResponseWriter) {
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(vars.Config().STT)
 }
 
 func handleGetConfig(w http.ResponseWriter) {

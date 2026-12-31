@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds and signs WirePod-android.apk (arm64 and 32-bit ARM, Android 6 and newer).
 # Usage: ./build.sh 1.3.0
-# Needs: ANDROID_NDK (r23c), BUILD_TOOLS (34), ANDROID_JAR (platform 34), KEYSTORE and KEYSTORE_PASS_FILE, go, java, zip.
+# Needs: ANDROID_NDK (r23c), BUILD_TOOLS (34), ANDROID_JAR (platform 34), KEYSTORE and KEYSTORE_PASS_FILE, go, java, zip, cmake, git.
 set -euo pipefail
 VERSION=${1#v}
 cd "$(dirname "$0")"; HERE=$PWD; WP=$HERE/../..
@@ -18,10 +18,13 @@ trap 'rm -f "$HERE/static.zip"' EXIT
 
 BIN=$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
 build() { # goarch, libs folder, clang prefix, apk folder
-  local d=$HERE/built-libs/$2 pc=$OUT/pc-$2; mkdir -p "$pc"
+  local d=$HERE/built-libs/$2 pc=$OUT/pc-$2 w=$OUT/whispercpp-$2; mkdir -p "$pc"
+  # Whisper on this computer (Voice & AI)
+  bash "$WP/chipper/build-whispercpp.sh" "$w" -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=$4 -DANDROID_PLATFORM=android-23 >/dev/null
   printf 'Name: opus\nDescription: opus\nVersion: 1\nCflags: -I%s/include/opus\nLibs: -L%s/lib -lopus\n' "$d" "$d" > "$pc/opus.pc"
-  PKG_CONFIG_LIBDIR=$pc CC=$BIN/$3-clang CXX=$BIN/$3-clang++ CGO_ENABLED=1 CGO_LDFLAGS="-L$d/lib" CGO_CFLAGS="-I$d/include" \
-    GOOS=android GOARCH=$1 GOARM=7 go build -buildmode=c-shared -tags nolibopusfile \
+  PKG_CONFIG_LIBDIR=$pc CC=$BIN/$3-clang CXX=$BIN/$3-clang++ CGO_ENABLED=1 CGO_LDFLAGS="-L$d/lib -L$w/lib" CGO_CFLAGS="-I$d/include -I$w/include" \
+    GOOS=android GOARCH=$1 GOARM=7 go build -buildmode=c-shared -tags nolibopusfile,whispercpp \
     -ldflags="-s -w -X $V.CommitSHA=$SHA -X $V.Version=$VERSION" -o "$OUT/lib/$4/libWirePod.so" .
   cp "$d/lib/libopus.so" "$d/lib/libvosk.so" "$OUT/lib/$4/"
   rm -f "$OUT/lib/$4/libWirePod.h"

@@ -155,8 +155,13 @@ function getSTT() {
         echo "export STT_SERVICE=leopard" >> ./chipper/source.sh
         echo "export PICOVOICE_APIKEY=${picoKey}" >> ./chipper/source.sh
         echo "export PICOVOICE_APIKEY=${picoKey}" > ./chipper/pico.key
-        elif [[ ${sttService} == "vosk" ]]; then
-        echo "export STT_SERVICE=vosk" >> ./chipper/source.sh
+        elif [[ ${sttService} == "vosk" || ${sttService} == "whisper" ]]; then
+        # Vosk and Whisper are one program (switch in Voice & AI), so both need the Vosk library
+        if [[ ${sttService} == "whisper" ]]; then
+            echo "export STT_SERVICE=whisper.cpp" >> ./chipper/source.sh
+        else
+            echo "export STT_SERVICE=vosk" >> ./chipper/source.sh
+        fi
         origDir="$(pwd)"
         if [[ ! -f ./vosk/completed ]]; then
             echo "Getting VOSK assets"
@@ -190,45 +195,30 @@ function getSTT() {
             "${GO}" install github.com/kercre123/vosk-api/go
             cd ${origDir}
         fi
-        elif [[ ${sttService} == "whisper" ]]; then
-        echo "export STT_SERVICE=whisper.cpp" >> ./chipper/source.sh
-        origDir="$(pwd)"
-        echo "Getting Whisper assets"
-        if [[ ! -d ./whisper.cpp ]]; then
-            mkdir whisper.cpp
-            cd whisper.cpp
-            git clone https://github.com/ggerganov/whisper.cpp.git .
-            git checkout 7fd6fa809749078aa00edf945e959c898f2bd1af
-        else
-            cd whisper.cpp
-        fi
+        if [[ ${sttService} == "whisper" ]]; then
+        # whisper.cpp itself is built when wire-pod starts (chipper/build-whispercpp.sh). Without a choice here
+        # wire-pod downloads the small tiny model itself.
         function whichWhisperModel() {
             availableModels="tiny, base, small, medium, large-v3, large-v3-q5_0"
             echo
             echo "Which Whisper model would you like to use?"
             echo "Options: $availableModels"
-            echo '(tiny is recommended)'
+            echo '(tiny is recommended; press enter to let wire-pod pick)'
             echo
             read -p "Enter preferred model: " whispermodel
-            if [[ ! -n ${whispermodel} ]]; then
-                echo
-                echo "You must enter a key."
-                whichWhisperModel
-            fi
-            if [[ ! ${availableModels} == *"${whispermodel}"* ]]; then
+            if [[ -n ${whispermodel} ]] && [[ ! ${availableModels} == *"${whispermodel}"* ]]; then
                 echo
                 echo "Invalid model."
                 whichWhisperModel
             fi
         }
         whichWhisperModel
-        ./models/download-ggml-model.sh $whispermodel
-        rm -rf build_go
-	cmake -B build_go \
-	-DCMAKE_POSITION_INDEPENDENT_CODE=ON
-	cmake --build build_go --config Release
-        cd ${origDir}
-        echo "export WHISPER_MODEL=$whispermodel" >> ./chipper/source.sh
+        if [[ -n ${whispermodel} ]]; then
+            mkdir -p ./whisper.cpp/models
+            wget -q --show-progress -O "./whisper.cpp/models/ggml-${whispermodel}.bin" "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-${whispermodel}.bin"
+            echo "export WHISPER_MODEL=$whispermodel" >> ./chipper/source.sh
+        fi
+        fi
     else
         echo "export STT_SERVICE=coqui" >> ./chipper/source.sh
         if [[ ! -f ./stt/completed ]]; then

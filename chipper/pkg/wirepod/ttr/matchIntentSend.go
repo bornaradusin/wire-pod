@@ -109,9 +109,7 @@ func customIntentHandler(req interface{}, voiceText string, botSerial string) bo
 			for _, v := range c.Utterances {
 				//if strings.Contains(voiceText, strings.ToLower(strings.TrimSpace(v))) {
 				// Check whether the custom sentence is either at the end of the spoken text or space-separated...
-				var seekText = strings.ToLower(strings.TrimSpace(v))
-				// System intents can also match any utterances (*)
-				if (c.IsSystemIntent && strings.HasPrefix(seekText, "*")) || strings.Contains(voiceText, seekText) {
+				if customUtteranceMatches(c, v, voiceText) {
 					logger.Println("Bot " + botSerial + " Custom Intent Matched: " + c.Name + " - " + c.Description + " - " + c.Intent)
 					var intentParams map[string]string
 					var isParam bool = false
@@ -281,8 +279,6 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 		botSerial = req3.Device
 	}
 	intents = intentsFor(botSerial, intents)
-	var matched int = 0
-	var intentNum int = 0
 	var successMatched bool = false
 	voiceText = strings.ToLower(voiceText)
 	// ignore punctuation around the request, so "spin." or "come here!" match exactly
@@ -317,57 +313,18 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 	}
 	if !customIntentMatched && !pluginMatched {
 		logger.Println("Not a custom intent")
-		// Look for a perfect match first
-		for _, b := range intents {
-			if suppressStockFollowUpIntent(b.Name, pendingFollowUp) {
-				continue
+		if m, ok := stockMatch(voiceText, intents, phrase, gameMode, pendingFollowUp); ok {
+			kind := "Partial"
+			if m.exact {
+				kind = "Perfect"
 			}
-			for _, c := range b.Keyphrases {
-				if voiceText == phrase(c) {
-					logger.Println("Bot " + botSerial + " Perfect match for intent " + b.Name + " (" + strings.ToLower(c) + ")")
-					if isOpus {
-						ParamChecker(req, b.Name, voiceText, botSerial)
-					} else {
-						prehistoricParamChecker(req, b.Name, voiceText)
-					}
-					successMatched = true
-					matched = 1
-					break
-				}
+			logger.Println("Bot " + botSerial + " " + kind + " match for intent " + m.intent + " (" + strings.ToLower(m.phrase) + ")")
+			if isOpus {
+				ParamChecker(req, m.intent, voiceText, botSerial)
+			} else {
+				prehistoricParamChecker(req, m.intent, voiceText)
 			}
-			if matched == 1 {
-				matched = 0
-				break
-			}
-			intentNum = intentNum + 1
-		}
-		// Not found? Then let's be happy with a bare substring search
-		if !successMatched {
-			intentNum = 0
-			matched = 0
-			for _, b := range intents {
-				if suppressStockFollowUpIntent(b.Name, pendingFollowUp) {
-					continue
-				}
-				for _, c := range b.Keyphrases {
-					if p := phrase(c); p != "" && strings.Contains(voiceText, p) && !b.RequireExactMatch && (gameMode || !partOfLongerRequest(voiceText, strings.ToLower(c))) {
-						logger.Println("Bot " + botSerial + " Partial match for intent " + b.Name + " (" + strings.ToLower(c) + ")")
-						if isOpus {
-							ParamChecker(req, b.Name, voiceText, botSerial)
-						} else {
-							prehistoricParamChecker(req, b.Name, voiceText)
-						}
-						successMatched = true
-						matched = 1
-						break
-					}
-				}
-				if matched == 1 {
-					matched = 0
-					break
-				}
-				intentNum = intentNum + 1
-			}
+			successMatched = true
 		}
 	} else {
 		logger.Println("This is a custom intent or plugin!")

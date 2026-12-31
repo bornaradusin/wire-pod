@@ -9,6 +9,7 @@ package localization
 import (
 	"archive/zip"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -59,7 +60,37 @@ func TakeDownloadStatus() string {
 	return s
 }
 
+// DownloadVoskModel downloads the model for a language, then switches Vosk to it (first setup)
 func DownloadVoskModel(language string) {
+	if !BeginDownload() {
+		logger.Println("Not downloading model because download is currently happening")
+		return
+	}
+	defer EndDownload()
+	if err := FetchVoskModel(language); err != nil {
+		setDownloadStatus("error: " + err.Error())
+		return
+	}
+	setDownloadStatus("Reloading voice processor")
+	vars.UpdateConfig(func(c *vars.APIConfig) {
+		c.STT.Language = language
+		c.PastInitialSetup = true
+	})
+	vars.WriteConfigToDisk()
+	ReloadVosk()
+	logger.Println("Reloaded voice processor successfully")
+	setDownloadStatus("success")
+}
+
+// BeginDownload / EndDownload: one model download at a time
+func BeginDownload() bool { return downloading.CompareAndSwap(false, true) }
+func EndDownload()        { downloading.Store(false) }
+
+// SetDownloadStatus: what the page shows while a model downloads
+func SetDownloadStatus(s string) { setDownloadStatus(s) }
+
+// FetchVoskModel downloads and unpacks the Vosk model for a language. The caller holds BeginDownload.
+func FetchVoskModel(language string) error {
 	filename := "vosk-model-small-"
 	if language == "en-US" {
 		filename = filename + "en-us-0.15.zip"
@@ -90,14 +121,8 @@ func DownloadVoskModel(language string) {
 	} else if language == "ko-KR" {
 		filename = filename + "ko-0.22.zip"
 	} else {
-		logger.Println("Language not valid? " + language)
-		return
+		return fmt.Errorf("language not valid: %s", language)
 	}
-	if !downloading.CompareAndSwap(false, true) {
-		logger.Println("Not downloading model because download is currently happening")
-		return
-	}
-	defer downloading.Store(false)
 	os.MkdirAll(vars.VoskModelPath, 0755)
 	url := URLPrefix + filename
 	var filep string
@@ -106,8 +131,7 @@ func DownloadVoskModel(language string) {
 	} else {
 		tmp, err := os.CreateTemp("", "vosk-model-*.zip")
 		if err != nil {
-			setDownloadStatus("error: " + err.Error())
-			return
+			return err
 		}
 		filep = tmp.Name()
 		tmp.Close()
@@ -117,16 +141,14 @@ func DownloadVoskModel(language string) {
 	UnzipFile(filep, destpath)
 	os.Rename(destpath+strings.TrimSuffix(filename, ".zip"), destpath+"model")
 	os.Remove(filep)
+	if _, err := os.Stat(destpath + "model"); err != nil {
+		if st := TakeDownloadStatus(); strings.Contains(st, "error") {
+			return errors.New(strings.TrimPrefix(strings.TrimPrefix(st, "error downloading: "), "error: "))
+		}
+		return errors.New("the model didn't download")
+	}
 	vars.AddDownloadedVoskModel(language)
-	setDownloadStatus("Reloading voice processor")
-	vars.UpdateConfig(func(c *vars.APIConfig) {
-		c.STT.Language = language
-		c.PastInitialSetup = true
-	})
-	vars.WriteConfigToDisk()
-	ReloadVosk()
-	logger.Println("Reloaded voice processor successfully")
-	setDownloadStatus("success")
+	return nil
 }
 
 func PrintDownloadPercent(done chan int64, path string, total int64) {

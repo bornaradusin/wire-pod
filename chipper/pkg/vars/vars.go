@@ -74,6 +74,13 @@ var VoskGrammerEnable bool = false
 // here to prevent import cycle (localization restructure)
 var SttInitFunc func() error
 
+// set by speech recognisers that run on this device, for the performance test:
+// SttBenchFunc transcribes 16 kHz mono PCM through the same recogniser pool robots use (the text is thrown away),
+// SttPoolFunc says how many recognisers exist and how many are busy.
+var SttBenchFunc func(pcm []byte) error
+var SttPoolFunc func() (total, busy int)
+var SttLoadSeconds float64 // how long the speech model took to load (0: not known)
+
 var IntentList []JsonIntent
 
 //var MatchListList [][]string
@@ -259,7 +266,6 @@ func Init() {
 			confDir, _ = os.UserConfigDir()
 		}
 		podDir := join(confDir, PodName)
-		appDir, _ := os.Executable()
 		os.Mkdir(podDir, 0700)
 		JdocsDir = join(podDir, JdocsDir)
 		JdocsPath = JdocsDir + "/jdocs.json"
@@ -267,7 +273,7 @@ func Init() {
 		BotConfigsPath = join(podDir, BotConfigsPath)
 		BotInfoPath = JdocsDir + "/" + BotInfoName
 		VoskModelPath = join(podDir, "./vosk/models/")
-		WhisperModelPath = join(filepath.Dir(appDir), "/../Resources/chipper/whisper.cpp/models/") // macos
+		WhisperModelPath = join(podDir, "./whisper/models/") // downloaded when picked, so where the user can write
 		ApiConfigPath = join(podDir, ApiConfigPath)
 		CertPath = join(podDir, "./certs/cert.crt")
 		KeyPath = join(podDir, "./certs/cert.key")
@@ -325,9 +331,8 @@ func Init() {
 	// load api config (config.go)
 	ReadConfig()
 
-	if Config().STT.Service == "vosk" {
-		GetDownloadedVoskModels()
-	}
+	// every wire-pod can switch to Vosk, so know which of its models are here
+	GetDownloadedVoskModels()
 
 	// load jdocs. if there are any in the old format, conver
 	if _, err := os.Stat(JdocsPath); err == nil {
@@ -359,7 +364,9 @@ func Init() {
 func GetDownloadedVoskModels() {
 	array, err := os.ReadDir(VoskModelPath)
 	if err != nil {
-		logger.Println(err)
+		if !os.IsNotExist(err) {
+			logger.Println(err)
+		}
 		return
 	}
 	for _, dir := range array {

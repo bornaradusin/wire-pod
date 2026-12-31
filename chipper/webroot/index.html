@@ -331,7 +331,10 @@
       <div><h1>Voice &amp; AI</h1><p class="hint">For every robot on this wire-pod.</p></div>
       <div class="grid">
         <div class="card">
-          <div class="h">Speech recognition language</div><p class="hint">The language you speak to him in.</p>
+          <div class="h">Speech recognition</div><p class="hint">What turns your voice into words, and the language you speak to him in. Changing it needs no restart.</p>
+          <div class="seg" id="segSTT"></div>
+          <p class="hint" id="sttAbout"></p>
+          <div class="form" id="sttServer"><label>Server address<input class="field" id="sttURL" type="text" placeholder="http://192.168.1.10:8000/v1/audio/transcriptions" autocomplete="off"></label><label>Key (if it needs one)<input class="field" id="sttKey" type="text" placeholder="" autocomplete="off"></label></div>
           <div class="row" id="sttRow">
             <select class="field grow" id="languageSelection" aria-label="Speech recognition language">
               <option value="en-US">English (US)</option><option value="it-IT">Italian</option><option value="es-ES">Spanish</option>
@@ -485,6 +488,16 @@
           <p class="hint">One file with wire-pod's settings, your robots and their keys, robot settings, alarms, reminders, custom voice commands and the AI setup. Faces stay on the robot. The file has your keys in it: keep it private.</p>
           <div class="row"><button class="btn" id="backupBtn">Download backup</button><button class="btn" id="restoreBtn">Restore…</button><input type="file" id="restoreFile" accept=".zip,application/zip" hidden></div>
           <p class="status" id="backupStatus"></p>
+        </div>
+        <div class="card">
+          <div class="h">Performance</div>
+          <p class="hint" id="perfLive">Reading…</p>
+          <p class="hint">The test checks whether this device is good for wire-pod: it sits idle, matches test sentences to commands and listens to a test recording, alone and as if 3 robots talked at once. Your robots aren’t moved or answered and nothing is sent anywhere. About 3 minutes (quick test: about a minute).</p>
+          <div class="row"><button class="btn primary" id="perfRun">Run performance test</button><button class="btn" id="perfQuick">Quick test</button><button class="btn danger" id="perfStop" style="display: none">Stop</button></div>
+          <p class="status" id="perfStatus"></p>
+          <div id="perfVerdict" style="display: none"><span class="pill" id="perfLevel"></span><ul class="hint" id="perfReasons" style="margin: 8px 0 0; padding-left: 18px"></ul></div>
+          <details id="perfDetails" style="display: none"><summary class="hint">All the numbers</summary><pre class="log" id="perfOut" style="max-height: 22rem; white-space: pre-wrap"></pre>
+          <div class="row"><button class="btn" id="perfCopy">Copy</button><button class="btn" id="perfExport">Save as a file</button></div></details>
         </div>
         <div class="card">
           <div class="h">Restart the listening part</div>

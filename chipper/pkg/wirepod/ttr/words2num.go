@@ -1,7 +1,6 @@
 package wirepod_ttr
 
 import (
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -16,12 +15,18 @@ func whisperSpeechtoNum(input string) string {
 	// ex. "set a timer for 10 minutes and 11 seconds"
 	totalSeconds := 0
 
+	hourPattern := regexp.MustCompile(`(\d+)\s*hour`)
 	minutePattern := regexp.MustCompile(`(\d+)\s*minute`)
 	secondPattern := regexp.MustCompile(`(\d+)\s*second`)
 
 	minutesMatches := minutePattern.FindStringSubmatch(input)
 	secondsMatches := secondPattern.FindStringSubmatch(input)
 
+	if m := hourPattern.FindStringSubmatch(input); len(m) > 1 {
+		if hours, err := strconv.Atoi(m[1]); err == nil {
+			totalSeconds += hours * 3600
+		}
+	}
 	if len(minutesMatches) > 1 {
 		minutes, err := strconv.Atoi(minutesMatches[1])
 		if err == nil {
@@ -77,7 +82,8 @@ func words2num(input string) string {
 	initializeTextToNumberwithCurrentLocalization()
 
 	containsNum, _ := regexp.MatchString(`\b\d+\b`, input)
-	if os.Getenv("STT_SERVICE") == "whisper.cpp" && containsNum {
+	// Whisper (either kind) writes numbers as digits; Vosk never does
+	if containsNum {
 		return whisperSpeechtoNum(input)
 	}
 	totalSeconds := 0

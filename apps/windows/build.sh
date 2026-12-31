@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the Windows app: WirePodInstaller.exe and wire-pod-win-amd64.zip, which the installer downloads.
 # Usage: ./build.sh 1.3.0
-# Needs: go, mingw-w64, make, curl, zip, unzip. The libraries are built into ./libs the first time.
+# Needs: go, mingw-w64, make, cmake, git, curl, zip, unzip. The libraries are built into ./libs the first time.
 set -euo pipefail
 VERSION=${1#v}
 cd "$(dirname "$0")"; HERE=$PWD; WP=$HERE/../..; L=$HERE/libs; V=github.com/kercre123/wire-pod/chipper/pkg/vars
@@ -28,11 +28,15 @@ if [ ! -d "$L/vosk" ]; then
   unzip -q "$L/vosk.zip" -d "$L"; mv "$L/vosk-win64-0.3.45" "$L/vosk"
 fi
 
+# Whisper on this computer (Voice & AI)
+bash "$WP/chipper/build-whispercpp.sh" "$L/whispercpp" -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
+  -DCMAKE_C_COMPILER=$HOST-gcc -DCMAKE_CXX_COMPILER=$HOST-g++ >/dev/null
+
 export CGO_ENABLED=1 GOOS=windows GOARCH=amd64 CC=$HOST-gcc CXX=$HOST-g++
-export CGO_LDFLAGS="-L$L/ogg/lib -L$L/opus/lib -L$L/vosk" CGO_CFLAGS="-I$L/ogg/include -I$L/opus/include -I$L/vosk"
+export CGO_LDFLAGS="-L$L/ogg/lib -L$L/opus/lib -L$L/vosk -L$L/whispercpp/lib" CGO_CFLAGS="-I$L/ogg/include -I$L/opus/include -I$L/vosk -I$L/whispercpp/include"
 export PKG_CONFIG_PATH=$L/opus/lib/pkgconfig
 for p in cmd installer; do $HOST-windres $p/rc/app.rc -O coff -o $p/app.syso 2>/dev/null; done
-go build -tags nolibopusfile -ldflags "-H=windowsgui -w -s -X $V.Version=$VERSION -X $V.CommitSHA=$SHA" -o chipper.exe ./cmd
+go build -tags nolibopusfile,whispercpp -ldflags "-H=windowsgui -w -s -X $V.Version=$VERSION -X $V.CommitSHA=$SHA" -o chipper.exe ./cmd
 go build -ldflags "-H=windowsgui -w -s" -o uninstall.exe ./uninstall
 go build -ldflags "-H=windowsgui -w -s" -o WirePodInstaller.exe ./installer
 go test -c -o installer-test.exe ./installer   # GitHub runs it on Windows

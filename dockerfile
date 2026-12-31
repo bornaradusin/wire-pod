@@ -17,6 +17,7 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends \ 
         build-essential \ 
         ca-certificates \ 
+        cmake \ 
         curl \ 
         git \ 
         libasound2-dev \ 
@@ -59,6 +60,18 @@ COPY chipper/go.mod chipper/go.sum ./chipper/
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     cd chipper && go mod download
+
+# Whisper on this computer (Voice & AI): whisper.cpp for the target, kept in its own layer
+COPY chipper/build-whispercpp.sh /tmp/build-whispercpp.sh
+RUN set -eux; \
+    sed -i 's/\r$//' /tmp/build-whispercpp.sh; \
+    case "${TARGETARCH}" in \
+        amd64) X="" ;; \
+        arm64) X="-DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++" ;; \
+        *) X="skip" ;; \
+    esac; \
+    if [ "$X" != skip ]; then bash /tmp/build-whispercpp.sh /opt/whispercpp $X; fi; \
+    rm /tmp/build-whispercpp.sh
 
 COPY . .
 
@@ -125,8 +138,14 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     export PKG_CONFIG_LIBDIR="${PKG_CONFIG_PATH}"; \
     export CGO_CFLAGS="-I/opt/vosk/libvosk"; \
     export CGO_LDFLAGS="-L/opt/vosk/libvosk -L${LIB_DIR} -lvosk -lopus -lopusfile -lsodium -lasound -ldl -lpthread"; \
+    TAGS="nolibopusfile"; \
+    if [ -f /opt/whispercpp/lib/libwhisper.a ]; then \
+        TAGS="${TAGS},whispercpp"; \
+        CGO_CFLAGS="${CGO_CFLAGS} -I/opt/whispercpp/include"; \
+        CGO_LDFLAGS="${CGO_LDFLAGS} -L/opt/whispercpp/lib"; \
+    fi; \
     GOOS=${GOOS_VALUE} GOARCH=${GOARCH_VALUE} \
-    go build -tags "nolibopusfile" -ldflags "-s -w -X github.com/kercre123/wire-pod/chipper/pkg/vars.CommitSHA=${BUILD_COMMIT} -X github.com/kercre123/wire-pod/chipper/pkg/vars.Version=${VERSION}" \
+    go build -tags "${TAGS}" -ldflags "-s -w -X github.com/kercre123/wire-pod/chipper/pkg/vars.CommitSHA=${BUILD_COMMIT} -X github.com/kercre123/wire-pod/chipper/pkg/vars.Version=${VERSION}" \
         -o /build/chipper ./cmd/vosk; \
     echo "${BUILD_COMMIT}" >/build/.wirepod-version
 

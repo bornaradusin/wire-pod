@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"sync"
 	"time"
 
@@ -21,16 +22,29 @@ var GrammerEnable bool = false
 var Name string = "vosk"
 
 var model *vosk.VoskModel
-var recsmu sync.Mutex
 
-var grmRecs []ARec
-var gpRecs []ARec
+// one pool for the general recogniser and one for the grammar one (VOSK_WITH_GRAMMER)
+var gpPool, grmPool *recPool[*vosk.VoskRecognizer]
 
 var modelLoaded bool
 
-type ARec struct {
-	InUse bool
-	Rec   *vosk.VoskRecognizer
+// idleGrace: how long extra recognisers may sit unused before they're freed (VOSK_IDLE_SECONDS, 0 keeps them all)
+func idleGrace() time.Duration {
+	if v := os.Getenv("VOSK_IDLE_SECONDS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			return time.Duration(n) * time.Second
+		}
+	}
+	return 30 * time.Second
+}
+
+func newPool(make func() (*vosk.VoskRecognizer, error)) *recPool[*vosk.VoskRecognizer] {
+	p := newRecPool(make, idleGrace())
+	p.after = func(freed int) {
+		releaseNativeMemory()
+		logger.Println("Vosk: freed " + strconv.Itoa(freed) + " unused recogniser(s)")
+	}
+	return p
 }
 
 var Grammer string
@@ -44,15 +58,13 @@ func Init() error {
 		vosk.SetLogLevel(-1)
 		if modelLoaded {
 			logger.Println("A model was already loaded, freeing all recognizers and model")
-			for ind, _ := range grmRecs {
-				grmRecs[ind].Rec.Free()
+			// recognisers still listening are freed when they finish; the model stays until its last recogniser is gone
+			gpPool.retire()
+			if grmPool != nil {
+				grmPool.retire()
 			}
-			for ind, _ := range gpRecs {
-				gpRecs[ind].Rec.Free()
-			}
-			gpRecs = []ARec{}
-			grmRecs = []ARec{}
 			model.Free()
+			releaseNativeMemory()
 		}
 		sttLanguage := vars.Config().STT.Language
 		if len(sttLanguage) == 0 {
@@ -63,6 +75,7 @@ func Init() error {
 			fmt.Println("Path does not exist: " + modelPath)
 			return err
 		}
+		loadStart := time.Now()
 		logger.Println("Opening VOSK model (" + modelPath + ")")
 		aModel, err := vosk.NewModel(modelPath)
 		if err != nil {
@@ -76,29 +89,59 @@ func Init() error {
 		}
 
 		logger.Println("Initializing VOSK recognizers")
+		grm := Grammer
+		var newGrm *recPool[*vosk.VoskRecognizer]
 		if GrammerEnable {
-			grmRecognizer, err := vosk.NewRecognizerGrm(aModel, 16000.0, Grammer)
+			newGrm = newPool(func() (*vosk.VoskRecognizer, error) { return vosk.NewRecognizerGrm(aModel, 16000.0, grm) })
+			r, err := vosk.NewRecognizerGrm(aModel, 16000.0, grm)
 			if err != nil {
 				log.Fatal(err)
 			}
-			var grmrec ARec
-			grmrec.Rec = grmRecognizer
-			grmrec.InUse = false
-			grmRecs = append(grmRecs, grmrec)
+			newGrm.warm(r)
 		}
+		recsmu.Lock()
+		grmPool = newGrm
+		recsmu.Unlock()
+		newGp := newPool(func() (*vosk.VoskRecognizer, error) { return vosk.NewRecognizer(aModel, 16000.0) })
 		gpRecognizer, err := vosk.NewRecognizer(aModel, 16000.0)
-		var gprec ARec
-		gprec.Rec = gpRecognizer
-		gprec.InUse = false
-		gpRecs = append(gpRecs, gprec)
 		if err != nil {
 			log.Fatal(err)
 		}
+		newGp.warm(gpRecognizer)
+		recsmu.Lock()
+		gpPool = newGp
+		recsmu.Unlock()
 		modelLoaded = true
+		vars.SttBenchFunc = benchSTT
+		vars.SttPoolFunc = poolSize
 		logger.Println("VOSK initiated successfully")
 		runTest()
+		vars.SttLoadSeconds = time.Since(loadStart).Seconds()
 	}
 	return nil
+}
+
+// ReleaseMemory hands freed memory back to the system (Linux), e.g. after another engine was closed
+func ReleaseMemory() { releaseNativeMemory() }
+
+// Close frees the model when another speech engine is picked. Recognisers still listening finish first.
+func Close() {
+	if !modelLoaded {
+		return
+	}
+	recsmu.Lock()
+	gp, grm := gpPool, grmPool
+	recsmu.Unlock()
+	gp.retire()
+	if grm != nil {
+		grm.retire()
+	}
+	model.Free()
+	modelLoaded = false
+	vars.SttBenchFunc = nil
+	vars.SttPoolFunc = nil
+	releaseNativeMemory()
+	logger.Println("Vosk closed")
 }
 
 func runTest() {
@@ -112,13 +155,9 @@ func runTest() {
 		logger.Println("Using general recognizer")
 		withGrm = false
 	}
-	rec, recind := getRec(withGrm)
-	defer releaseRec(rec, recind, withGrm)
-	sttTestPath := "./stttest.pcm"
-	if runtime.GOOS == "android" {
-		sttTestPath = vars.AndroidPath + "/static/stttest.pcm"
-	}
-	pcmBytes, _ := os.ReadFile(sttTestPath)
+	rec, release := getRec(withGrm)
+	defer release()
+	pcmBytes, _ := os.ReadFile(TestPCMPath())
 	var micData [][]byte
 	cTime := time.Now()
 	micData = sr.SplitVAD(pcmBytes)
@@ -139,57 +178,64 @@ func runTest() {
 
 }
 
-func getRec(withGrm bool) (*vosk.VoskRecognizer, int) {
+// TestPCMPath: the short test sentence shipped with wire-pod
+func TestPCMPath() string {
+	if runtime.GOOS == "android" {
+		return vars.AndroidPath + "/static/stttest.pcm"
+	}
+	return "./stttest.pcm"
+}
+
+// benchSTT transcribes PCM with a recogniser from the same pool robots use, for the performance test.
+// The text is thrown away, so nothing is matched or sent to a robot.
+func benchSTT(pcm []byte) error {
+	if !modelLoaded {
+		return fmt.Errorf("no speech model loaded")
+	}
+	withGrm := GrammerEnable && !vars.Config().Knowledge.IntentGraph
+	rec, release := getRec(withGrm)
+	defer release()
+	for _, sample := range sr.SplitVAD(pcm) {
+		rec.AcceptWaveform(sample)
+	}
+	_, err := recognizeText(rec.FinalResult())
+	return err
+}
+
+// poolSize: recognisers that exist and how many are in use
+func poolSize() (total, busy int) {
+	recsmu.Lock()
+	gp, grm := gpPool, grmPool
+	recsmu.Unlock()
+	for _, p := range []*recPool[*vosk.VoskRecognizer]{gp, grm} {
+		if p != nil {
+			t, b := p.size()
+			total, busy = total+t, busy+b
+		}
+	}
+	return
+}
+
+// recsmu guards which pools are current (a model reload replaces them)
+var recsmu sync.Mutex
+
+func poolFor(withGrm bool) *recPool[*vosk.VoskRecognizer] {
 	recsmu.Lock()
 	defer recsmu.Unlock()
-	if withGrm && GrammerEnable {
-		for ind, rec := range grmRecs {
-			if !rec.InUse {
-				grmRecs[ind].InUse = true
-				return grmRecs[ind].Rec, ind
-			}
-		}
-	} else {
-		for ind, rec := range gpRecs {
-			if !rec.InUse {
-				gpRecs[ind].InUse = true
-				return gpRecs[ind].Rec, ind
-			}
-		}
+	if withGrm && GrammerEnable && grmPool != nil {
+		return grmPool
 	}
-	recsmu.Unlock()
-	var newrec ARec
-	var newRec *vosk.VoskRecognizer
-	var err error
-	newrec.InUse = true
-	if withGrm {
-		newRec, err = vosk.NewRecognizerGrm(model, 16000.0, Grammer)
-	} else {
-		newRec, err = vosk.NewRecognizer(model, 16000.0)
-	}
+	return gpPool
+}
+
+// getRec: a recogniser to use; call the returned function to hand it back
+func getRec(withGrm bool) (*vosk.VoskRecognizer, func()) {
+	p := poolFor(withGrm)
+	l, err := p.get()
 	if err != nil {
 		log.Fatal(err)
 	}
-	newrec.Rec = newRec
-	recsmu.Lock()
-	if withGrm {
-		grmRecs = append(grmRecs, newrec)
-		return grmRecs[len(grmRecs)-1].Rec, len(grmRecs) - 1
-	} else {
-		gpRecs = append(gpRecs, newrec)
-		return gpRecs[len(gpRecs)-1].Rec, len(gpRecs) - 1
-	}
-}
-
-func releaseRec(rec *vosk.VoskRecognizer, index int, withGrammar bool) {
-	rec.Reset()
-	recsmu.Lock()
-	defer recsmu.Unlock()
-	if withGrammar {
-		grmRecs[index].InUse = false
-	} else {
-		gpRecs[index].InUse = false
-	}
+	return l.rec, func() { p.put(l) }
 }
 
 func recognizeText(raw string) (string, error) {
@@ -220,8 +266,8 @@ func STT(req sr.SpeechRequest) (string, error) {
 		logger.Println("Using grammer-optimized recognizer")
 		withGrm = true
 	}
-	rec, recind := getRec(withGrm)
-	defer releaseRec(rec, recind, withGrm)
+	rec, release := getRec(withGrm)
+	defer release()
 	rec.SetWords(1)
 	first := req.FirstReq
 	if req.IsOpus {

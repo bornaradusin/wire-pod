@@ -1,6 +1,6 @@
 name: Build
 
-# Builds chipper-whisper (wire-pod with Whisper speech-to-text) for x86-64 and 64-bit ARM and the Android,
+# Builds chipper-whisper (wire-pod for Linux, with Vosk and Whisper speech-to-text) for x86-64 and 64-bit ARM and the Android,
 # Windows and Mac apps, and runs the tests, on every push to main. Run it by hand with a version number for
 # test builds of the apps (kept 7 days, never released). When the newest release-notes/<version>.md has no release yet, it also
 # publishes release v<version> ("wire-pod <version>", notes from that file) that
@@ -90,19 +90,35 @@ jobs:
         with:
           go-version: '1.22'
           cache-dependency-path: chipper/go.sum
-      - name: Install libopus
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq libopus-dev pkg-config
+      # Vosk, Whisper on this computer and the user's own Whisper server, picked in Voice & AI
+      - name: Install libopus, Vosk and whisper.cpp
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libopus-dev pkg-config cmake
+          case ${{ matrix.arch }} in
+            amd64) V=vosk-linux-x86_64-0.3.45; S=bbdc8ed85c43979f6443142889770ea95cbfbc56cffb5c5dcd73afa875c5fbb2 ;;
+            arm64) V=vosk-linux-aarch64-0.3.45; S=45e95d37755deb07568e79497d7feba8c03aee5a9e071df29961aa023fd94541 ;;
+          esac
+          curl -fsSL --retry 3 -o vosk.zip "https://github.com/alphacep/vosk-api/releases/download/v0.3.45/$V.zip"
+          echo "$S  vosk.zip" | sha256sum -c --quiet -
+          unzip -q vosk.zip -d "$RUNNER_TEMP" && mv "$RUNNER_TEMP/$V" "$RUNNER_TEMP/vosk" && rm vosk.zip
+          bash chipper/build-whispercpp.sh "$RUNNER_TEMP/whispercpp"
       - name: Build
         working-directory: chipper
         run: |
-          go build -tags nolibopusfile \
+          # libvosk.so ships next to the program (update-release.sh puts it there)
+          export CGO_ENABLED=1 CGO_CFLAGS="-I$RUNNER_TEMP/vosk -I$RUNNER_TEMP/whispercpp/include" \
+            CGO_LDFLAGS="-L$RUNNER_TEMP/vosk -L$RUNNER_TEMP/whispercpp/lib -Wl,-rpath,\$ORIGIN"
+          go build -tags nolibopusfile,whispercpp \
             -ldflags="-X 'github.com/kercre123/wire-pod/chipper/pkg/vars.CommitSHA=$(git rev-parse --short HEAD)' -X 'github.com/kercre123/wire-pod/chipper/pkg/vars.Version=${{ needs.prepare.outputs.version }}'" \
             -o ../chipper-whisper-linux-${{ matrix.arch }} ./cmd/experimental/whisper
+          cp "$RUNNER_TEMP/vosk/libvosk.so" ../libvosk-linux-${{ matrix.arch }}.so
       - uses: actions/upload-artifact@v4
         if: needs.prepare.outputs.publish == 'true'
         with:
           name: chipper-whisper-linux-${{ matrix.arch }}
-          path: chipper-whisper-linux-${{ matrix.arch }}
+          path: |
+            chipper-whisper-linux-${{ matrix.arch }}
+            libvosk-linux-${{ matrix.arch }}.so
 
   test:
     needs: prepare
@@ -125,7 +141,8 @@ jobs:
         run: |
           export CGO_CFLAGS="-I$RUNNER_TEMP/vosk" CGO_LDFLAGS="-L$RUNNER_TEMP/vosk" LD_LIBRARY_PATH="$RUNNER_TEMP/vosk"
           go test -tags nolibopusfile ./pkg/webguard ./pkg/vars ./pkg/scripting ./pkg/servers/... ./pkg/wirepod/sdkapp \
-            ./pkg/wirepod/ttr ./pkg/wirepod/preqs ./pkg/wirepod/config-ws ./pkg/wirepod/setup ./pkg/initwirepod ./pkg/wirepod/robotlog
+            ./pkg/wirepod/ttr ./pkg/wirepod/preqs ./pkg/wirepod/config-ws ./pkg/wirepod/setup ./pkg/initwirepod ./pkg/wirepod/robotlog \
+            ./pkg/wirepod/perf ./pkg/wirepod/stt/pick ./pkg/wirepod/stt/vosk ./pkg/wirepod/stt/whisper ./pkg/wirepod/stt/whisper.cpp
 
   android:
     needs: prepare
@@ -192,10 +209,10 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: apps/windows/libs
-          key: windows-libs-${{ hashFiles('apps/windows/build.sh') }}
+          key: windows-libs-${{ hashFiles('apps/windows/build.sh', 'chipper/build-whispercpp.sh') }}
       - name: Build
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq mingw-w64 zip unzip
+          sudo apt-get update -qq && sudo apt-get install -y -qq mingw-w64 zip unzip cmake
           bash apps/windows/build.sh "${{ needs.prepare.outputs.version }}"
       - uses: actions/upload-artifact@v4
         with:
@@ -258,10 +275,11 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: apps/macos/libs
-          key: mac-libs-intel-${{ hashFiles('apps/macos/build.sh') }}
+          key: mac-libs-intel-${{ hashFiles('apps/macos/build.sh', 'chipper/build-whispercpp.sh') }}
       - name: Build
         run: |
           command -v pkg-config >/dev/null || brew install -q pkgconf
+          command -v cmake >/dev/null || brew install -q cmake
           bash apps/macos/build.sh "${{ needs.prepare.outputs.version }}"
       - name: Test the login item
         working-directory: apps
@@ -331,7 +349,7 @@ jobs:
         run: |
           cd out
           rm -f installer-test.exe ./*.png   # only for the tests
-          for f in chipper-whisper-linux-amd64 chipper-whisper-linux-arm64 WirePod-android.apk WirePodInstaller.exe wire-pod-win-amd64.zip WirePod-mac.dmg; do
+          for f in chipper-whisper-linux-amd64 chipper-whisper-linux-arm64 libvosk-linux-amd64.so libvosk-linux-arm64.so WirePod-android.apk WirePodInstaller.exe wire-pod-win-amd64.zip WirePod-mac.dmg; do
             [ -s "$f" ] || { echo "missing $f"; exit 1; }
           done
           sha256sum * > SHA256SUMS && cd ..

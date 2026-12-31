@@ -1433,6 +1433,8 @@ function initAI() {
     await getText("/api/delete_chats").catch(() => "");
     setStatus($("kgStatus"), "Saved chats deleted.", "ok");
   };
+  seg($("segSTT"), [["vosk", "Vosk"], ["whisper.cpp", "Whisper on this computer"], ["whisper", "Your Whisper server"]], null);
+  $("segSTT").addEventListener("change", sttShow);
   $("sttSave").onclick = setSTTLanguage;
   $("backupBtn").onclick = async () => {
     setStatus($("backupStatus"), "Making the backup…");
@@ -1471,12 +1473,100 @@ function initAI() {
     }
     setStatus($("backupStatus"), "Restored, but wire-pod hasn't come back yet. Reload this page in a minute.", "bad");
   };
+  perfInit();
   $("restartBtn").onclick = async () => {
     if (!(await confirmDialog("Restart the voice service? Robots can't be heard for a few seconds.", "Restart"))) return;
     setStatus($("restartStatus"), "Restarting…");
     const t = await getText("/api-chipper/restart").catch(() => "");
     setStatus($("restartStatus"), t === "done" ? "Restarted." : "Couldn't restart: " + t, t === "done" ? "ok" : "bad");
   };
+}
+/* ---------------- performance (Settings) ---------------- */
+// live figures only while Settings is open and visible; the test result stays in this page and in wire-pod's memory
+let perfTimer = null;
+let perfLiveTimer = null;
+let perfResult = null;
+const mb = (v) => Math.round(v) + " MB";
+async function perfLive() {
+  clearTimeout(perfLiveTimer);
+  if (curPage !== "upd" || document.hidden) return;
+  try {
+    const l = await getJSON("/api/perf_live");
+    const parts = [];
+    parts.push("processor " + (l.cpu_pct_of_device == null ? "…" : l.cpu_pct_of_device.toFixed(1) + "%"));
+    if (l.ram_mib != null) parts.push("memory " + mb(l.ram_mib) + (l.ram_pct_of_device != null ? " (" + Math.round(l.ram_pct_of_device) + "% of " + mb(l.device_ram_mib) + ")" : ""));
+    else if (l.peak_mib != null) parts.push("memory at most " + mb(l.peak_mib));
+    $("perfLive").textContent = "wire-pod right now: " + parts.join(", ") + ".";
+  } catch (e) {
+    $("perfLive").textContent = "Couldn't read wire-pod's use right now.";
+  }
+  perfLiveTimer = setTimeout(perfLive, 3000);
+}
+function perfShow(s) {
+  const running = !!(s && s.running);
+  $("perfRun").disabled = running;
+  $("perfQuick").disabled = running;
+  $("perfStop").style.display = running ? "" : "none";
+  if (running) {
+    $("perfVerdict").style.display = "none";
+    $("perfDetails").style.display = "none";
+    setStatus($("perfStatus"), Math.round(s.percent) + "% · " + s.part + " · " + Math.round(s.elapsed_s) + " s");
+    return;
+  }
+  perfResult = s && s.result;
+  $("perfVerdict").style.display = perfResult ? "" : "none";
+  $("perfDetails").style.display = perfResult ? "" : "none";
+  if (!perfResult) return setStatus($("perfStatus"), "");
+  const v = perfResult.verdict || { level: "none", text: "", reasons: [] };
+  setStatus($("perfStatus"), "");
+  $("perfLevel").textContent = v.text;
+  $("perfLevel").className = "pill" + (v.level === "good" ? " ok" : v.level === "bad" ? " bad" : "");
+  $("perfReasons").innerHTML = "";
+  (v.reasons || []).forEach((r) => $("perfReasons").appendChild(el("li", { textContent: r })));
+  $("perfOut").textContent = perfResult.summary;
+}
+async function perfPoll() {
+  clearTimeout(perfTimer);
+  try {
+    const s = await getJSON("/api/perf_status");
+    perfShow(s);
+    if (s.running) perfTimer = setTimeout(perfPoll, 2000);
+  } catch (e) {
+    setStatus($("perfStatus"), "Couldn't reach wire-pod.", "bad");
+    perfTimer = setTimeout(perfPoll, 5000);
+  }
+}
+async function perfStart(quick) {
+  setStatus($("perfStatus"), "Starting…");
+  const t = await postJSON("/api/perf_start", { quick: quick }).catch(() => "error: couldn't reach wire-pod");
+  if (t !== "started") return setStatus($("perfStatus"), t.includes("already running") ? "A test is already running." : "Couldn't start: " + t.replace(/^error:?\s*/, ""), "bad");
+  perfPoll();
+}
+function perfInit() {
+  $("perfRun").onclick = () => perfStart(false);
+  $("perfQuick").onclick = () => perfStart(true);
+  $("perfStop").onclick = async () => {
+    await getText("/api/perf_cancel", { method: "POST" }).catch(() => "");
+    perfPoll();
+  };
+  $("perfCopy").onclick = async () => {
+    if (!perfResult) return;
+    const ok = await copyText(perfResult.summary);
+    setStatus($("perfStatus"), ok ? "Copied." : "Couldn't copy. Use Save as a file instead.", ok ? "ok" : "bad");
+  };
+  $("perfExport").onclick = () => {
+    if (perfResult) download("wire-pod-performance-" + perfResult.date + ".json", JSON.stringify(perfResult, null, 2));
+  };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && curPage === "upd") perfLive(); });
+}
+// Settings opened: live figures, and a test that is running or finished shows up
+function perfEnter() {
+  perfLive();
+  perfPoll();
+}
+function perfLeave() {
+  clearTimeout(perfLiveTimer);
+  clearTimeout(perfTimer);
 }
 async function loadAI() {
   loadTests(); // "The AI can move him" (extras.js)
@@ -1485,11 +1575,18 @@ async function loadAI() {
       async (x) => { const t = await postJSON("/api/end_pause", { value: parseFloat(x) }); return okText(t) ? true : t; });
   }).catch(() => {});
   getJSON("/api/get_stt_info").then((s) => {
-    const ok = s.provider === "vosk" || s.provider === "whisper.cpp";
+    sttInfo = s;
+    const ok = ["vosk", "whisper.cpp", "whisper"].includes(s.provider);
+    $("segSTT").style.display = s.can_switch ? "" : "none";
+    $("segSTT").set(ok ? s.provider : null);
+    [...$("segSTT").children].forEach((b) => (b.disabled = b.dataset.v === "whisper.cpp" && !s.here_available));
+    $("sttURL").value = s.whisper_url || "";
+    $("sttKey").value = s.whisper_key || "";
     $("languageSelection").disabled = !ok;
     $("sttSave").disabled = !ok;
     if (s.language) $("languageSelection").value = s.language;
-    setStatus($("sttStatus"), ok ? "" : "The language can be changed only with Vosk or Whisper.cpp speech recognition. This wire-pod uses " + s.provider + (s.language ? " (" + s.language + ")." : "."));
+    sttShow();
+    setStatus($("sttStatus"), ok ? "" : "This wire-pod uses " + s.provider + " speech recognition, which can't be changed here.");
   }).catch(() => setStatus($("sttStatus"), "Couldn't read the speech settings.", "bad"));
   getJSON("/api/get_weather_api").then((w) => {
     $("segWeather").set(w.enable ? w.provider || "" : "");
@@ -1559,23 +1656,47 @@ async function saveKG() {
     setStatus($("kgStatus"), "Couldn't reach wire-pod.", "bad");
   }
 }
+let sttInfo = {};
+const sttText = {
+  vosk: "Light and quick: works out what you say while you're still talking. Good for a Raspberry Pi.",
+  "whisper.cpp": "Understands the most, but works harder: fine on a PC, slow on a Raspberry Pi. It starts when you stop talking. The model (43 MB) downloads the first time.",
+  whisper: "Sends what you say to a Whisper server you run yourself, or to OpenAI.",
+};
+function sttShow() {
+  const e = $("segSTT").value;
+  $("sttAbout").textContent = (sttText[e] || "") + (e === "whisper.cpp" && !sttInfo.here_available ? " Not available here: not part of this wire-pod build, or the processor is too old for it." : "");
+  $("sttServer").style.display = e === "whisper" ? "" : "none";
+}
 async function setSTTLanguage() {
+  const engine = $("segSTT").value || sttInfo.provider;
+  const body = { engine, language: $("languageSelection").value };
+  if (engine === "whisper") Object.assign(body, { whisper_url: $("sttURL").value, whisper_key: $("sttKey").value });
   setStatus($("sttStatus"), "Saving…");
+  $("sttSave").disabled = true;
   let t;
   try {
-    t = await postJSON("/api/set_stt_info", { language: $("languageSelection").value });
+    t = await postJSON("/api/set_stt_info", body);
   } catch (e) {
+    $("sttSave").disabled = false;
     return setStatus($("sttStatus"), "Couldn't reach wire-pod.", "bad");
   }
-  if (!t.includes("downloading")) return setStatus($("sttStatus"), t, /success/.test(t) ? "ok" : "bad");
-  setStatus($("sttStatus"), "Downloading the language model…");
+  if (!t.includes("downloading")) {
+    $("sttSave").disabled = false;
+    setStatus($("sttStatus"), t, /success/.test(t) ? "ok" : "bad");
+    return loadAI();
+  }
+  setStatus($("sttStatus"), "Starting the download…");
   const iv = setInterval(async () => {
     const s = await getText("/api/get_download_status").catch(() => "");
-    setStatus($("sttStatus"), s.includes("not downloading") ? "Starting the download…" : s);
+    if (!s || s.includes("not downloading")) return;
     if (s.includes("success") || s.includes("error")) {
       clearInterval(iv);
-      setStatus($("sttStatus"), s, s.includes("success") ? "ok" : "bad");
+      $("sttSave").disabled = false;
+      setStatus($("sttStatus"), s.replace(/^success: /, "").replace(/^error: /, "Couldn't change it: "), s.includes("success") ? "ok" : "bad");
+      if (s.includes("success")) loadAI();
+      return;
     }
+    setStatus($("sttStatus"), s.replace(/^Model download status: /, "Downloading the Vosk model: "));
   }, 1000);
 }
 
@@ -1776,7 +1897,9 @@ function initUpd() {
   pageEnter.upd = () => {
     loadPagePassword();
     checkUpdate();
+    perfEnter();
   };
+  pageLeave.upd = perfLeave;
   $("verCheck").onclick = checkUpdate;
   $("updateNowButton").onclick = updateNow;
   seg($("segTheme"), [["dark", "Dark"], ["light", "Light"]], localStorage.getItem("wpTheme") === "light" ? "light" : "dark", async (v) => {

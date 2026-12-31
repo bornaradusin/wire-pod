@@ -2,7 +2,7 @@ package main
 
 import (
 	"github.com/kercre123/wire-pod/chipper/pkg/initwirepod"
-	stt "github.com/kercre123/wire-pod/chipper/pkg/wirepod/stt/vosk"
+	stt "github.com/kercre123/wire-pod/chipper/pkg/wirepod/stt/pick"
 )
 
 func main() {

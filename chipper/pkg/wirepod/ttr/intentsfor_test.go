@@ -23,7 +23,13 @@ func TestIntentsFor(t *testing.T) {
 	old := RobotHas
 	defer func() { RobotHas = old }()
 	RobotHas = func(esn, f string) bool { return esn == "new" && (f == "show_date" || f == "snake_best" || f == "tap_game") }
-	if n, o := len(intentsFor("new", all)), len(intentsFor("old", all)); n != len(all) || o != len(all)-3 {
+	gated := 0
+	for _, i := range all {
+		if intentFeature[i.Name] != "" {
+			gated++
+		}
+	}
+	if n, o := len(intentsFor("new", all)), len(intentsFor("old", all)); n != len(all) || o != len(all)-gated || gated < 3 {
 		t.Fatalf("new robot %d, old robot %d of %d", n, o, len(all))
 	}
 	// no other intent may already own one of the phrases

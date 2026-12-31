@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the Mac app for Intel and Apple chips: WirePod-mac.dmg. Runs on a Mac.
 # Usage: ./build.sh 1.4.0
-# Needs: go, Xcode's command line tools, pkg-config. The libraries are built into ./libs the first time.
+# Needs: go, Xcode's command line tools, pkg-config, cmake. The libraries are built into ./libs the first time.
 set -euo pipefail
 VERSION=${1#v}
 cd "$(dirname "$0")"; HERE=$PWD; WP=$HERE/../..; L=$HERE/libs; V=github.com/kercre123/wire-pod/chipper/pkg/vars
@@ -28,9 +28,11 @@ for arch in arm64 amd64; do
       make -j"$(sysctl -n hw.ncpu)" >/dev/null && make install >/dev/null)
     rm -rf "$L/src"
   fi
+  # Whisper on this computer (Voice & AI)
+  env -u CC -u CXX bash "$WP/chipper/build-whispercpp.sh" "$L/whispercpp-$arch" -DCMAKE_OSX_ARCHITECTURES=$A -DCMAKE_OSX_DEPLOYMENT_TARGET=$MIN >/dev/null
   CGO_ENABLED=1 GOOS=darwin GOARCH=$arch PKG_CONFIG_PATH=$L/opus-$arch/lib/pkgconfig \
-    CGO_CFLAGS="-I$L/opus-$arch/include -I$L/vosk" CGO_LDFLAGS="-L$L/opus-$arch/lib -L$L/vosk" \
-    go build -tags nolibopusfile -ldflags "-w -s -X $V.Version=$VERSION -X $V.CommitSHA=$SHA" -o build/WirePod-$arch ./cmd
+    CGO_CFLAGS="-I$L/opus-$arch/include -I$L/vosk -I$L/whispercpp-$arch/include" CGO_LDFLAGS="-L$L/opus-$arch/lib -L$L/vosk -L$L/whispercpp-$arch/lib" \
+    go build -tags nolibopusfile,whispercpp -ldflags "-w -s -X $V.Version=$VERSION -X $V.CommitSHA=$SHA" -o build/WirePod-$arch ./cmd
 done
 
 C=build/dmg/WirePod.app/Contents; R=$C/Resources

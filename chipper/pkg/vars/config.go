@@ -3,6 +3,7 @@ package vars
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"sync"
 
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
@@ -44,6 +45,9 @@ type APIConfig struct {
 	STT struct {
 		Service  string `json:"provider"`
 		Language string `json:"language"`
+		// the user's own Whisper server (Voice & AI); empty: the WHISPER_URL / OPENAI_KEY settings
+		WhisperURL string `json:"whisper_url,omitempty"`
+		WhisperKey string `json:"whisper_key,omitempty"`
 	} `json:"STT"`
 	Server struct {
 		// false for ip, true for escape pod
@@ -121,6 +125,11 @@ func CreateConfigFromEnv() {
 	WriteFileAtomic(ApiConfigPath, writeBytes, 0600)
 }
 
+// SwitchableSTT: the speech engines that can be swapped in Voice & AI without restarting
+func SwitchableSTT(service string) bool {
+	return service == "vosk" || service == "whisper.cpp" || service == "whisper"
+}
+
 func WriteSTT() {
 	// was not part of the original code, so this is its own function
 	// launched if stt not found in config
@@ -154,8 +163,9 @@ func ReadConfig() {
 			logger.Println(err)
 			return
 		}
-		// stt service is the only thing controlled by shell
-		if apiCfg.STT.Service != os.Getenv("STT_SERVICE") {
+		// STT_SERVICE picks the speech engine the first time. Vosk and both Whispers can then be
+		// switched in Voice & AI, so the saved pick wins over it; other engines follow the shell.
+		if env := os.Getenv("STT_SERVICE"); apiCfg.STT.Service != env && !(SwitchableSTT(env) && SwitchableSTT(apiCfg.STT.Service)) {
 			WriteSTT()
 		}
 		if !apiCfg.HasReadFromEnv {
@@ -174,4 +184,15 @@ func ReadConfig() {
 		WriteFileAtomic(ApiConfigPath, writeBytes, 0600)
 		logger.Println("API config successfully read")
 	}
+}
+
+// WhisperLanguage: the two-letter code Whisper wants for a speech language ("en-US" → "en")
+func WhisperLanguage(language string) string {
+	switch language {
+	case "", "en-US":
+		return "en"
+	case "nt-NL": // wire-pod's old name for Dutch
+		return "nl"
+	}
+	return strings.ToLower(strings.Split(language, "-")[0])
 }

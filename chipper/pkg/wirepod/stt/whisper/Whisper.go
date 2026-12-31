@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/go-audio/audio"
 	"github.com/go-audio/wav"
@@ -24,11 +25,29 @@ type openAiResp struct {
 	Text string `json:"text"`
 }
 
-func Init() error {
-	if os.Getenv("OPENAI_KEY") == "" {
-		logger.Println("This is an early implementation of the Whisper API which has not been implemented into the web interface. You must set the OPENAI_KEY env var.")
-		//os.Exit(1)
+// ServerURL and serverKey: what was typed in Voice & AI, or the old WHISPER_URL / OPENAI_KEY settings
+func ServerURL() string {
+	if u := strings.TrimSpace(vars.Config().STT.WhisperURL); u != "" {
+		return u
 	}
+	if u := os.Getenv("WHISPER_URL"); u != "" {
+		return u
+	}
+	return "https://api.openai.com/v1/audio/transcriptions"
+}
+
+func serverKey() string {
+	if k := strings.TrimSpace(vars.Config().STT.WhisperKey); k != "" {
+		return k
+	}
+	return os.Getenv("OPENAI_KEY")
+}
+
+func Init() error {
+	vars.SttBenchFunc = nil
+	vars.SttPoolFunc = nil
+	vars.SttLoadSeconds = 0
+	logger.Println("Speech goes to the Whisper server at " + ServerURL())
 	return nil
 }
 
@@ -100,17 +119,14 @@ func buildVocabPrompt() string {
 }
 
 func makeOpenAIReq(in []byte) string {
-	url := os.Getenv("WHISPER_URL")
-	if url == "" {
-		url = "https://api.openai.com/v1/audio/transcriptions"
-	}
+	url := ServerURL()
 
 	buf := new(bytes.Buffer)
 	w := multipart.NewWriter(buf)
 	w.WriteField("model", "whisper-1")
 	// Without an explicit language whisper-1 guesses per utterance and gets short
 	// commands wrong, sometimes returning English for German speech.
-	if lang := strings.Split(vars.Config().STT.Language, "-")[0]; lang != "" {
+	if lang := vars.WhisperLanguage(vars.Config().STT.Language); lang != "" {
 		w.WriteField("language", lang)
 	}
 	if vp := buildVocabPrompt(); vp != "" {
@@ -122,9 +138,9 @@ func makeOpenAIReq(in []byte) string {
 
 	httpReq, _ := http.NewRequest("POST", url, buf)
 	httpReq.Header.Set("Content-Type", w.FormDataContentType())
-	httpReq.Header.Set("Authorization", "Bearer "+os.Getenv("OPENAI_KEY"))
+	httpReq.Header.Set("Authorization", "Bearer "+serverKey())
 
-	client := &http.Client{}
+	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(httpReq)
 	if err != nil {
 		logger.Println(err)
