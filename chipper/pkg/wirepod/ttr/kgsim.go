@@ -111,7 +111,9 @@ func CreateAIReq(transcribedText, esn string, gpt3tryagain, isKG bool) openai.Ch
 	smsg := openai.ChatCompletionMessage{
 		Role: openai.ChatMessageRoleSystem,
 	}
-	if strings.TrimSpace(vars.Config().Knowledge.OpenAIPrompt) != "" {
+	if p := strings.TrimSpace(vars.GetBotAIPrompt(esn)); p != "" {
+		smsg.Content = p
+	} else if strings.TrimSpace(vars.Config().Knowledge.OpenAIPrompt) != "" {
 		smsg.Content = strings.TrimSpace(vars.Config().Knowledge.OpenAIPrompt)
 	} else {
 		smsg.Content = defaultPrompt
