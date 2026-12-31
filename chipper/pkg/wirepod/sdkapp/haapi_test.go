@@ -39,33 +39,6 @@ func TestCutTextAtWord(t *testing.T) {
 	}
 }
 
-func TestParseStyles(t *testing.T) {
-	// only Viccyware has a switch: the other two are always on
-	for in, want := range map[string]string{
-		"WallyOS,wireos,wireos": "wireos,wallyos",
-		"viccyware":             "wireos,viccyware,wallyos",
-		"wallyos":               "wireos,wallyos",
-	} {
-		if got, err := parseStyles(strings.Split(in, ",")); err != nil || strings.Join(got, ",") != want {
-			t.Fatalf("%s: got %v %v", in, got, err)
-		}
-	}
-	if got, err := parseStyles([]string{}); err != nil || strings.Join(got, ",") != "wireos,wallyos" {
-		t.Fatalf("got %v %v", got, err)
-	}
-	for _, bad := range [][]string{{"vector"}, {"wireos", ""}} {
-		if _, err := parseStyles(bad); err == nil {
-			t.Fatalf("accepted %v", bad)
-		}
-	}
-	if s := stylesFromReport(""); len(s) != 3 {
-		t.Fatalf("not set should be all on, got %v", s)
-	}
-	if s := stylesFromReport("wireos,viccyware"); len(s) != 3 { // WallyOS could be off before 1.4.5
-		t.Fatalf("got %v", s)
-	}
-}
-
 func TestSleepTimes(t *testing.T) {
 	if v, err := sleepTimesValue("22:30", "07:00"); err != nil || v != "22:30-07:00" {
 		t.Fatalf("got %q %v", v, err)
@@ -142,10 +115,9 @@ func TestValidActionID(t *testing.T) {
 	}
 }
 
-
 func TestWallyReportLongFeatures(t *testing.T) {
 	useReports(t, map[string]map[string]string{})
-	feat := "notify,button_press,light_packs,events,habitat,state_push,styles,sleep_times,power"
+	feat := "notify,button_press,light_packs,events,habitat,state_push,sleep_times,power"
 	req := httptest.NewRequest(http.MethodPost, "/api-sdk/wally_report?serial=00800581", strings.NewReader("version=1.3.6\nfeatures="+feat+"\n"))
 	wallyReportHandler(httptest.NewRecorder(), req)
 	if got := wallyReports["00800581"]["features"]; got != feat {

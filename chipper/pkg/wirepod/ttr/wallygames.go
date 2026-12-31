@@ -98,6 +98,32 @@ func simonStage(req interface{}, voiceText, botSerial string) bool {
 	return true
 }
 
+// ---- robot friends (WallyOS 1.4.9, test feature): "tell my friend I love you" ----
+
+// FriendMessage passes a message to another robot on this wire-pod (set by sdkapp): rest is what came after
+// "tell"; handled false when rest doesn't start with a robot's name
+var FriendMessage = func(fromESN, rest string) (reply string, handled bool) { return "", false }
+
+var friendTellStart = regexp.MustCompile(`^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?(?:tell|send a message to|give a message to|pass a message to)\s+(.+)$`)
+
+// friendStage: "tell <robot> <message>" while robot friends is on. true: answered.
+func friendStage(req interface{}, voiceText, botSerial string) bool {
+	if !vars.Config().Tests.Friends {
+		return false
+	}
+	m := friendTellStart.FindStringSubmatch(strings.Trim(strings.ReplaceAll(voiceText, "’", "'"), " ,.!?"))
+	if m == nil {
+		return false
+	}
+	reply, handled := FriendMessage(botSerial, m[1])
+	if !handled {
+		return false
+	}
+	logger.Println("Bot " + botSerial + " robot friends message")
+	speakLocalReply(req, voiceText, botSerial, reply)
+	return true
+}
+
 // okayStage: "don't dance" when nothing else took the sentence. true: answered.
 func okayStage(req interface{}, voiceText, botSerial string, intents []vars.JsonIntent) bool {
 	if !notCheck || !RobotHas(botSerial, "okay_wont") || !saysNot(voiceText) {

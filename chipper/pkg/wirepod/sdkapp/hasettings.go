@@ -1,6 +1,6 @@
 package sdkapp
 
-// Back-button option, back-light packs, habitat mode, style switches and bedtime for WallyOS robots (WallyOS 1.3.4
+// Back-button option, back-light packs, habitat mode and bedtime for WallyOS robots (WallyOS 1.3.4
 // or later, see docs/wirepod-interface.md in the WallyOS repo). Set with the app intent intent_wally_setting
 // (param "key=value", at most 255 bytes); the robot reports them back in wally_report. The robot's "features"
 // line says which ones it has, so older robots don't show options they can't do.
@@ -24,54 +24,77 @@ import (
 const maxIntentParam = 255
 
 type lightPack struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Credit string `json:"credit"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	About string `json:"about"`
 }
 
 var lightPacks = []lightPack{
-	{"wallyos", "WallyOS", "WallyOS, on Viccyware patterns"},
-	{"anki", "Anki (original)", "Anki Vector original lights"},
-	{"wireos", "WireOS", "os-vector/wire-os-victor (kercre123, Switch-modder)"},
-	{"viccyware", "Viccyware", "The Viccyware Group"},
-	{"purplos", "purplOS", "purpl-org/purplOS (froggitti)"},
-	{"redos", "redOS", "purpl-org/redOS (froggitti)"},
-	{"rainbos", "RainbOS", "gamingtimevr/new-victor, RainbOS branch"},
-	{"claudos", "ClaudOS", "Claudix29/claud-os-victor"},
+	{"wallyos", "WallyOS", "Wally's own lights"},
+	{"anki", "Original", "The lights he came with"},
+	{"wireos", "Colourful", "Red, green and blue when he charges, dances or gets petted"},
+	{"viccyware", "Ocean", "Blue and cyan"},
+	{"purplos", "Purple", "Pink and purple"},
+	{"redos", "Red", "Red almost everywhere"},
+	{"rainbos", "Rainbow", "Warm colours, blue while he sleeps"},
+	{"claudos", "Night glow", "Colourful, and lit while he sleeps"},
 	{"custom", "Custom", "Your colour and pattern per state"},
 }
 
-const lightCredits = "Light packs from Anki, WireOS (kercre123, Switch-modder), Viccyware (The Viccyware Group), " +
-	"purplOS and redOS (froggitti), RainbOS (gamingtimevr) and ClaudOS (claudix29). GPL-3.0 except the Anki originals."
+// who made each pack: WallyOS's Credits page and lightPacks/CREDITS.md on the robot
+const lightCredits = "Who made each pack is on the Credits page of the WallyOS wiki."
 
 type lightPattern struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Credit string `json:"credit"`
-	Swap   bool   `json:"swap,omitempty"` // colour-swap pattern: color2 is the second colour
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Group string `json:"group"`
+	Swap  bool   `json:"swap,omitempty"` // colour-swap pattern: color2 is the second colour
 }
 
+// grouped by how they move
 var lightPatterns = []lightPattern{
-	{"p001", "Off", "Anki", false}, {"p002", "Steady", "Anki", false}, {"p003", "Shimmer", "Anki", false},
-	{"p004", "Fill up", "Anki", false}, {"p005", "Top light pulse", "Anki", false}, {"p006", "Slow blink", "Anki", false},
-	{"p007", "Beat flash", "Anki", false}, {"p008", "Ripple", "Anki", false}, {"p009", "Steady, no fade", "Anki", false},
-	{"p010", "Dim with a flash", "Anki", false}, {"p011", "Middle flicker", "WireOS", false},
-	{"p012", "Slow alternate", "WireOS", false}, {"p013", "Rare wink", "WireOS", false},
-	{"p014", "Outer sweep", "Viccyware", false}, {"p015", "Soft alternate", "Viccyware", false},
-	{"p016", "Chase", "Viccyware", false}, {"p017", "Slow sweep", "Viccyware", false},
-	{"p018", "Fast sweep", "Viccyware", false}, {"p019", "Soft steady", "Viccyware", false},
-	{"p020", "Gentle wave", "Viccyware", false}, {"p021", "Slow pulse", "Viccyware", false},
-	{"p022", "Soft middle flicker", "purplOS", false}, {"p023", "Reverse chase", "purplOS", false},
-	{"p024", "Ends blink", "purplOS", false}, {"p025", "Quick chase", "purplOS", false},
-	{"p026", "Long sweep", "redOS", false}, {"p027", "Snappy sweep", "redOS", false},
-	{"p028", "Gentle sweep", "redOS", false}, {"p029", "Breathe", "redOS", false},
-	{"p030", "Colour wave", "RainbOS", true}, {"p031", "Strong middle flicker", "RainbOS", false},
-	{"p032", "Fill up, dimmed", "RainbOS", false}, {"p033", "Colour chase", "RainbOS", true},
-	{"p034", "Very slow breathe", "RainbOS", false}, {"p035", "Fade pulse", "RainbOS", false},
-	{"p036", "Half pulse", "RainbOS", false}, {"p037", "Slow bounce", "ClaudOS", false},
-	{"p038", "Seesaw", "ClaudOS", false}, {"p039", "Slow alternate glow", "ClaudOS", false},
-	{"p040", "Running lights", "WallyOS", false}, {"p041", "Colour flicker", "WallyOS", true},
-	{"p042", "Sleepy pulse", "WallyOS", false},
+	{"p001", "Off", "Steady", false},
+	{"p002", "Steady", "Steady", false},
+	{"p004", "Fill up", "Steady", false},
+	{"p009", "Steady, no fade", "Steady", false},
+	{"p019", "Soft steady", "Steady", false},
+	{"p032", "Fill up, dimmed", "Steady", false},
+	{"p003", "Shimmer", "Pulse and glow", false},
+	{"p005", "Top light pulse", "Pulse and glow", false},
+	{"p008", "Ripple", "Pulse and glow", false},
+	{"p020", "Gentle wave", "Pulse and glow", false},
+	{"p021", "Slow pulse", "Pulse and glow", false},
+	{"p029", "Breathe", "Pulse and glow", false},
+	{"p034", "Very slow breathe", "Pulse and glow", false},
+	{"p035", "Fade pulse", "Pulse and glow", false},
+	{"p036", "Half pulse", "Pulse and glow", false},
+	{"p039", "Slow alternate glow", "Pulse and glow", false},
+	{"p042", "Sleepy pulse", "Pulse and glow", false},
+	{"p006", "Slow blink", "Blink and flicker", false},
+	{"p007", "Beat flash", "Blink and flicker", false},
+	{"p010", "Dim with a flash", "Blink and flicker", false},
+	{"p011", "Middle flicker", "Blink and flicker", false},
+	{"p012", "Slow alternate", "Blink and flicker", false},
+	{"p013", "Rare wink", "Blink and flicker", false},
+	{"p015", "Soft alternate", "Blink and flicker", false},
+	{"p022", "Soft middle flicker", "Blink and flicker", false},
+	{"p024", "Ends blink", "Blink and flicker", false},
+	{"p031", "Strong middle flicker", "Blink and flicker", false},
+	{"p038", "Seesaw", "Blink and flicker", false},
+	{"p014", "Outer sweep", "Sweep and chase", false},
+	{"p016", "Chase", "Sweep and chase", false},
+	{"p017", "Slow sweep", "Sweep and chase", false},
+	{"p018", "Fast sweep", "Sweep and chase", false},
+	{"p023", "Reverse chase", "Sweep and chase", false},
+	{"p025", "Quick chase", "Sweep and chase", false},
+	{"p026", "Long sweep", "Sweep and chase", false},
+	{"p027", "Snappy sweep", "Sweep and chase", false},
+	{"p028", "Gentle sweep", "Sweep and chase", false},
+	{"p037", "Slow bounce", "Sweep and chase", false},
+	{"p040", "Running lights", "Sweep and chase", false},
+	{"p030", "Colour wave", "Two colours", true},
+	{"p033", "Colour chase", "Two colours", true},
+	{"p041", "Colour flicker", "Two colours", true},
 }
 
 type lightState struct {
@@ -87,43 +110,6 @@ var lightStates = []lightState{
 }
 
 var buttonOptions = []string{"listen", "home_assistant", "mute", "time_weather"}
-
-// style switches (WallyOS 1.3.6): the groups of animations and sounds on the robot, by where they came from
-type styleGroup struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
-// WireOS (with Vector's own) and WallyOS are always on and have no switch
-var styleGroups = []styleGroup{{"viccyware", "Viccyware"}}
-
-// parseStyles checks a list of style groups (wireos and wallyos are accepted and always added); returns them in
-// the usual order
-func parseStyles(in []string) ([]string, error) {
-	out := []string{"wireos", "wallyos"}
-	for _, v := range in {
-		switch strings.ToLower(strings.TrimSpace(v)) {
-		case "wireos", "wallyos":
-		case "viccyware":
-			out = []string{"wireos", "viccyware", "wallyos"}
-		default:
-			return nil, errors.New("unknown style " + v)
-		}
-	}
-	return out, nil
-}
-
-// stylesFromReport: what the robot reported ("" = not set = all on)
-func stylesFromReport(v string) []string {
-	if v == "" {
-		return []string{"wireos", "viccyware", "wallyos"}
-	}
-	s, err := parseStyles(strings.Split(v, ","))
-	if err != nil {
-		return []string{"wireos", "viccyware", "wallyos"}
-	}
-	return s
-}
 
 // face overlays (WallyOS 1.3.7): pictures shown inside his eyes, shipped with WireOS (os-vector/wire-os-victor #17)
 type faceOverlay struct {
@@ -313,11 +299,6 @@ type robotLightSettings struct {
 		Value     string `json:"value"`     // on / off
 		Available bool   `json:"available"` // the robot has habitat mode (WallyOS 1.3.5 or later)
 	} `json:"habitat"`
-	Styles struct {
-		Value     []string     `json:"value"` // groups that are on (all three = as he always was)
-		Options   []styleGroup `json:"options"`
-		Available bool         `json:"available"` // the robot has style switches (WallyOS 1.3.6 or later)
-	} `json:"styles"`
 	SleepTimes struct {
 		Bedtime   string `json:"bedtime"` // HH:MM, "" when not set
 		Wakeup    string `json:"wakeup"`
@@ -390,12 +371,6 @@ func robotSettings(esn string) robotLightSettings {
 		s.Habitat.Value = "off"
 	}
 	s.Habitat.Available = hasFeature(rep, "habitat")
-	s.Styles.Value = stylesFromReport(rep["styles"])
-	s.Styles.Options = []styleGroup{}
-	s.Styles.Available = hasFeature(rep, "styles")
-	if s.Styles.Available {
-		s.Styles.Options = styleGroups
-	}
 	s.SleepTimes.Bedtime, s.SleepTimes.Wakeup = sleepTimesFromReport(rep["sleep_times"])
 	s.SleepTimes.Available = hasFeature(rep, "sleep_times")
 	s.Power.Available = hasFeature(rep, "power")
@@ -496,7 +471,6 @@ type settingsChange struct {
 	DeepSleep        *string                 `json:"deep_sleep"`
 	Mic              *string                 `json:"mic"`
 	Habitat          *string                 `json:"habitat"`
-	Styles           *[]string               `json:"styles"`
 	SleepTimes       *struct {
 		Bedtime string `json:"bedtime"`
 		Wakeup  string `json:"wakeup"`
@@ -590,20 +564,6 @@ func applySettings(esn string, ch settingsChange) error {
 		if err := setHATestFeatures(esn, *ch.TestFeatures); err != nil {
 			return err
 		}
-	}
-	if ch.Styles != nil {
-		v, err := parseStyles(*ch.Styles)
-		if err != nil {
-			return err
-		}
-		if !hasFeature(rep, "styles") {
-			return errors.New("this robot doesn't have style switches (needs WallyOS 1.3.6 or later)")
-		}
-		val := strings.Join(v, ",")
-		if err := sendWallySetting(esn, "styles", val); err != nil {
-			return err
-		}
-		noteWallySetting(esn, "styles", val)
 	}
 	if ch.SleepTimes != nil {
 		v, err := sleepTimesValue(ch.SleepTimes.Bedtime, ch.SleepTimes.Wakeup)

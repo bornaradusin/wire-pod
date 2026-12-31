@@ -21,10 +21,6 @@ tabEnter.behave = loadExtras;
 tabEnter.test = () => { loadExtras(); loadTests(); };
 tabEnter.region = loadExtras;
 tabEnter.look = loadExtras;
-const styleHints = {
-  viccyware: "The animations and sounds Viccyware added or changed.",
-};
-
 async function extrasPost(change) {
   const t = await postJSON("/api-sdk/robot_extras", Object.assign({ serial: esn }, change));
   let j;
@@ -94,9 +90,9 @@ function fillExtras() {
   // light packs
   const box = $("packList");
   box.innerHTML = "";
-  const packs = hasLights ? s.light_pack.options : [{ id: "wallyos", name: "WallyOS", credit: "" }];
+  const packs = hasLights ? s.light_pack.options : [{ id: "wallyos", name: "WallyOS", about: "" }];
   packs.forEach((p) => {
-    const b = el("button", { type: "button", className: "pack" + (p.id === s.light_pack.value ? " on" : "") }, [el("b", { textContent: p.name }), el("small", { textContent: p.credit })]);
+    const b = el("button", { type: "button", className: "pack" + (p.id === s.light_pack.value ? " on" : "") }, [el("b", { textContent: p.name }), el("small", { textContent: p.about })]);
     b.setAttribute("role", "radio");
     b.setAttribute("aria-checked", p.id === s.light_pack.value ? "true" : "false");
     b.disabled = !hasLights;
@@ -117,7 +113,6 @@ function fillExtras() {
   $("customBox").style.display = hasLights ? "" : "none";
   fillCustom();
   fillSleepTimes();
-  fillStyles();
   fillPowerAndTest();
   fillUpdate();
   fillFace();
@@ -271,36 +266,6 @@ async function saveSleepTimes(bedtime, wakeup) {
   }
 }
 
-/* style switches (Test features) */
-function fillStyles() {
-  const s = extras.styles || { value: [], options: [], available: false };
-  const box = $("styleList");
-  box.innerHTML = "";
-  const groups = s.options.length ? s.options : [{ id: "viccyware", name: "Viccyware" }];
-  const on = new Set(s.value && s.value.length ? s.value : groups.map((g) => g.id));
-  groups.forEach((g) => {
-    const cb = el("input", { type: "checkbox", checked: on.has(g.id), disabled: !s.available });
-    cb.dataset.style = g.id;
-    cb.onchange = saveStyles;
-    box.appendChild(el("label", { className: "check" }, [cb, el("span", {}, [el("b", { textContent: g.name }), el("br"), el("small", { className: "hint", textContent: styleHints[g.id] || "" })])]));
-  });
-}
-
-async function saveStyles() {
-  const st = statusOf($("styleList"));
-  const boxes = [...$("styleList").querySelectorAll("input[type=checkbox]")];
-  const on = boxes.filter((b) => b.checked).map((b) => b.dataset.style);
-  setStatus(st, "Saving…");
-  const r = await extrasPost({ styles: on }).catch(() => "couldn't reach wire-pod");
-  if (r === true) {
-    fillStyles();
-    setStatus(st, "Saved.", "ok");
-  } else {
-    fillStyles();
-    setStatus(st, "Couldn't save: " + r, "bad");
-  }
-}
-
 /* test features for every robot on this wire-pod */
 let tests = null;
 async function loadTests() {
@@ -312,6 +277,7 @@ async function loadTests() {
   const t = tests, sw = (id, on, change) => seg($(id), [["off", "Off"], ["on", "On"]], on ? "on" : "off", (v) => saveTests(change(v === "on")));
   sw("segFollow", t.follow_up, (on) => ({ follow_up: on }));
   sw("segMotion", t.motion, (on) => ({ motion: on }));
+  sw("segFriends", t.friends, (on) => ({ friends: on }));
   sw("segTasks", t.tasks.enable, (on) => ({ tasks: Object.assign(tasksForm(), { enable: on }) }));
   sw("segGuess", t.guesser.enable, (on) => ({ guesser: Object.assign(guessForm(), { enable: on }) }));
   $("tkUrl").value = t.tasks.url; $("tkKey").value = t.tasks.token; $("tkList").value = (t.tasks.targets || {})[esn] || ""; $("tkRem").checked = t.tasks.reminders;
@@ -399,10 +365,10 @@ function patternSelect(cur) {
   const sel = el("select", { className: "field" });
   sel.setAttribute("aria-label", "Pattern");
   sel.appendChild(el("option", { value: "", textContent: "WallyOS (not changed)" }));
-  const byCredit = {};
-  extras.patterns.forEach((p) => (byCredit[p.credit] = byCredit[p.credit] || []).push(p));
-  Object.entries(byCredit).forEach(([credit, list]) => {
-    const g = el("optgroup", { label: credit });
+  const byGroup = {};
+  extras.patterns.forEach((p) => (byGroup[p.group] = byGroup[p.group] || []).push(p));
+  Object.entries(byGroup).forEach(([group, list]) => {
+    const g = el("optgroup", { label: group });
     list.forEach((p) => g.appendChild(el("option", { value: p.id, textContent: p.name + (p.swap ? " ⇄" : "") })));
     sel.appendChild(g);
   });

@@ -7,10 +7,10 @@ package sdkapp
 //   GET  /api-ha/state                 sensor state of every robot
 //   POST /api-ha/message   {serial, text}
 //   POST /api-ha/announce  {serial, text, urgent}
-//   GET  /api-ha/settings?serial=      back button, back lights, habitat, styles, bedtime, test features, scan lines,
+//   GET  /api-ha/settings?serial=      back button, back lights, habitat, bedtime, test features, scan lines,
 //                                      face overlay, WallyOS version and the newest release (update)
 //   POST /api-ha/settings  {serial, back_button?, back_button_action?, light_pack?, custom_lights?, habitat?,
-//                           styles?, sleep_times?: {bedtime, wakeup}, test_features?, scanlines?, face_overlay?,
+//                           sleep_times?: {bedtime, wakeup}, test_features?, scanlines?, face_overlay?,
 //                           face_overlay_opacity?}
 //   POST /api-ha/update    {serial, action: "update" | "check"}   start the update on the robot (he restarts by himself), or read the
 //                                      newest release again; answers with the update part of the settings

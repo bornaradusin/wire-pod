@@ -176,4 +176,3 @@ func TestQuietModePreservesUnreadableState(t *testing.T) {
 		t.Fatalf("changed unreadable state: %q, %v", data, err)
 	}
 }
-

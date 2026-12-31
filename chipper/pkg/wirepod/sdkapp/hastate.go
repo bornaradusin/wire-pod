@@ -63,6 +63,7 @@ func haUpdateState(esn string, fn func(s *haRobotState)) {
 		haStates[esn] = s
 	}
 	before, _ := json.Marshal(s)
+	prev := *s
 	fn(s)
 	if s.Online {
 		s.reached = time.Now()
@@ -77,6 +78,7 @@ func haUpdateState(esn string, fn func(s *haRobotState)) {
 	haStateMu.Unlock()
 	if changed {
 		haPublish("state", map[string]any{"serial": esn, "state": cp})
+		friendsOnState(esn, prev, cp)
 	}
 	bhNote(esn, cp, time.Now())
 }
@@ -101,6 +103,7 @@ func haGetStates() map[string]haRobotState {
 // haStateStart starts the battery check and the live state streams (once). The battery check runs once a
 // minute for the robot page's Battery card; the state streams only while Home Assistant is connected.
 func haStateStart() {
+	friendsStart()
 	haStateOnce.Do(func() {
 		go func() {
 			var lastPoll time.Time

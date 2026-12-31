@@ -17,4 +17,6 @@ type TestFeatures struct {
 	} `json:"guesser"`
 	FollowUp bool `json:"follow_up"`
 	Motion   bool `json:"motion"`
+	// robot friends (WallyOS 1.4.9): the robots on this wire-pod hear about each other (sdkapp/friends.go)
+	Friends bool `json:"friends"`
 }

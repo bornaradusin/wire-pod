@@ -318,6 +318,10 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 		if gameMode && simonStage(req, voiceText, botSerial) {
 			return true
 		}
+		// WallyOS 1.4.9 robot friends: "tell my friend hello" before "hello" can match a command
+		if !gameMode && friendStage(req, voiceText, botSerial) {
+			return true
+		}
 		if m, ok := stockMatch(voiceText, intents, phrase, gameMode, pendingFollowUp); ok {
 			kind := "Partial"
 			if m.exact {

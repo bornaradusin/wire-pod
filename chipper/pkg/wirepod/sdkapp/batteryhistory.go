@@ -27,9 +27,9 @@ const (
 	bhMinRun      = 3 * time.Minute // shorter: picked up and put back, or a re-dock
 	bhMaxRun      = 4 * time.Hour
 	bhMaxCharge   = 4 * time.Hour
-	bhFullVolts   = 4.0  // left the charger at or above this: a full run
-	bhLowVolts    = 3.7  // docked at or below this: a full charge
-	bhFlickerNote = 5    // contact drops in a day before the card mentions them
+	bhFullVolts   = 4.0 // left the charger at or above this: a full run
+	bhLowVolts    = 3.7 // docked at or below this: a full charge
+	bhFlickerNote = 5   // contact drops in a day before the card mentions them
 )
 
 type bhEntry struct {
@@ -214,13 +214,13 @@ type bhDay struct {
 }
 
 type bhSummary struct {
-	RunMinutes      *float64 `json:"run_minutes"`    // average of the last 5 full runs
-	ChargeMinutes   *float64 `json:"charge_minutes"` // the last full charge
-	Days            []bhDay  `json:"days"`           // average full run per day, last 30 days
-	FlickersToday   int      `json:"flickers_today"`
-	FlickerNote     bool     `json:"flicker_note"`
-	AnkiRunMinutes  int      `json:"anki_run_minutes"`
-	AnkiChargeMinutes int    `json:"anki_charge_minutes"`
+	RunMinutes        *float64 `json:"run_minutes"`    // average of the last 5 full runs
+	ChargeMinutes     *float64 `json:"charge_minutes"` // the last full charge
+	Days              []bhDay  `json:"days"`           // average full run per day, last 30 days
+	FlickersToday     int      `json:"flickers_today"`
+	FlickerNote       bool     `json:"flicker_note"`
+	AnkiRunMinutes    int      `json:"anki_run_minutes"`
+	AnkiChargeMinutes int      `json:"anki_charge_minutes"`
 }
 
 func bhSummarize(esn string, now time.Time, loc *time.Location) bhSummary {

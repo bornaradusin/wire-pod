@@ -153,6 +153,11 @@ func wallyEventHandler(w http.ResponseWriter, r *http.Request) {
 					}
 				})
 			}
+		case "face":
+			// WallyOS 1.4.9 robot friends: he recognised this person (only sent while robot friends is on)
+			if utf8.ValidString(v) && len(v) <= 64 {
+				go friendsFaceSeen(serial, v)
+			}
 		case "charger_flicker":
 			// WallyOS: the charger contact dropped while he sat still and charging, and came back
 			go bhFlicker(serial, time.Now())

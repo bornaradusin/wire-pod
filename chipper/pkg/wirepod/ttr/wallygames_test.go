@@ -104,3 +104,23 @@ func TestSimonGameMode(t *testing.T) {
 		}
 	}
 }
+
+func TestFriendTellStart(t *testing.T) {
+	for in, want := range map[string]string{
+		"tell buddy i love you":                       "buddy i love you",
+		"please tell my friend dinner is ready":       "my friend dinner is ready",
+		"can you tell sparky good night":              "sparky good night",
+		"could you please send a message to buddy hi": "buddy hi",
+		"tell me a joke":                              "me a joke",
+		"what did you tell buddy":                     "",
+	} {
+		m := friendTellStart.FindStringSubmatch(in)
+		got := ""
+		if m != nil {
+			got = m[1]
+		}
+		if got != want {
+			t.Fatalf("%q: got %q", in, got)
+		}
+	}
+}

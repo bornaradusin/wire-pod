@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	wirepod_ttr "github.com/kercre123/wire-pod/chipper/pkg/wirepod/ttr"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
+	wirepod_ttr "github.com/kercre123/wire-pod/chipper/pkg/wirepod/ttr"
 )
 
 const wallyReportFile = "./wally-settings.json"
@@ -25,8 +25,8 @@ var (
 	wallySerialRe  = regexp.MustCompile(`^[0-9a-fA-F]{8}$`)
 	wallyReportKey = map[string]bool{"brightness": true, "eye_size": true, "fps60": true, "speech_glow": true,
 		"question_len": true, "net_name": true, "remote_log": true, "speech_level": true,
-		"button_press": true, "light_pack": true, "habitat": true, "version": true, "features": true,
-		"os_version": true, "styles": true, "sleep_times": true, "scanlines": true, "face_overlay": true,
+		"button_press": true, "light_pack": true, "habitat": true, "friends": true, "version": true, "features": true,
+		"os_version": true, "sleep_times": true, "scanlines": true, "face_overlay": true,
 		"face_overlay_opacity": true, "update": true, "startle_wait": true,
 		"alarm": true, "deep_sleep": true, "mic": true}
 )
@@ -95,8 +95,8 @@ func wallyReportHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func settingsChanged(a, b map[string]string) bool {
-	for _, k := range []string{"button_press", "light_pack", "light_custom", "habitat", "features", "version",
-		"styles", "sleep_times", "scanlines", "face_overlay", "face_overlay_opacity", "update", "deep_sleep", "mic"} {
+	for _, k := range []string{"button_press", "light_pack", "light_custom", "habitat", "friends", "features", "version",
+		"sleep_times", "scanlines", "face_overlay", "face_overlay_opacity", "update", "deep_sleep", "mic"} {
 		if a[k] != b[k] {
 			return true
 		}
