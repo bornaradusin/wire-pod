@@ -22,7 +22,9 @@ func TestIntentsFor(t *testing.T) {
 	}
 	old := RobotHas
 	defer func() { RobotHas = old }()
-	RobotHas = func(esn, f string) bool { return esn == "new" && (f == "show_date" || f == "snake_best" || f == "tap_game") }
+	RobotHas = func(esn, f string) bool {
+		return esn == "new" && (f == "show_date" || f == "snake_best" || f == "tap_game" || f == "simon_says")
+	}
 	gated := 0
 	for _, i := range all {
 		if intentFeature[i.Name] != "" {

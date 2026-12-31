@@ -19,6 +19,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/initwirepod"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/autostart"
 	wirepod_stt "github.com/kercre123/wire-pod/chipper/pkg/wirepod/stt/pick"
 	"github.com/wlynxg/anet"
 )
@@ -48,6 +49,9 @@ func main() {
 	}
 	vars.AndroidPath = DataPath
 	vars.Packaged = true
+	// Android doesn't let an app open by itself after the phone restarts (wire-pod lives in its window)
+	autostart.App = &autostart.Hook{Kind: "android",
+		Note: "Android doesn't let apps start by themselves after the phone restarts: open Wally WirePod once after a restart. While it's open it keeps running in the background, also with the screen off."}
 	PodWindow(myApp)
 	myApp.Run()
 }

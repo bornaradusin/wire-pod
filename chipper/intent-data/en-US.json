@@ -135,6 +135,11 @@
 		"requiresexact": false
 	},
 	{
+		"name" : "intent_wally_simonsays",
+		"keyphrases": ["simon says", "play simon says", "let's play simon says", "lets play simon says", "simon said", "game of simon says", "play a game of simon says", "simon says game"],
+		"requiresexact": false
+	},
+	{
 		"name" : "intent_wally_snakebest",
 		"keyphrases": ["best snake score", "snake high score", "high score in snake", "highest snake score", "best score in snake", "best score at snake", "what is your snake score", "what's your snake score", "snake record", "your high score", "your best score", "score at snake", "score in snake", "record in snake"],
 		"requiresexact": false

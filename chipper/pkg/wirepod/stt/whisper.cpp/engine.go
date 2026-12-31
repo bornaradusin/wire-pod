@@ -8,7 +8,8 @@ package wirepod_whispercpp
 /*
 #cgo CFLAGS: -O2
 #cgo LDFLAGS: -lwhisper -lggml -lggml-cpu -lggml-base
-#cgo linux,!android LDFLAGS: -lstdc++ -lm -lpthread
+// Linux: the C++ library goes into the program, so it runs on older systems than the build machine (Debian 12, Pi OS)
+#cgo linux,!android LDFLAGS: -Wl,-Bstatic -lstdc++ -Wl,-Bdynamic -static-libgcc -lm -lpthread
 #cgo android LDFLAGS: -lc++_static -lc++abi -lm -llog
 #cgo darwin LDFLAGS: -lc++ -framework Accelerate
 #cgo windows LDFLAGS: -Wl,-Bstatic -lstdc++ -lwinpthread -Wl,-Bdynamic

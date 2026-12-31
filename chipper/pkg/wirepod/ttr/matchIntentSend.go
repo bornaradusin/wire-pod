@@ -251,6 +251,7 @@ var intentFeature = map[string]string{
 	"intent_wally_date":      "show_date",
 	"intent_wally_snakebest": "snake_best",
 	"intent_wally_tapgame":   "tap_game",
+	"intent_wally_simonsays": "simon_says",
 }
 
 func intentsFor(esn string, intents []vars.JsonIntent) []vars.JsonIntent {
@@ -313,6 +314,10 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 	}
 	if !customIntentMatched && !pluginMatched {
 		logger.Println("Not a custom intent")
+		// WallyOS 1.4.8: his Simon says game hears "Simon says turn around" before "turn around" is a command
+		if gameMode && simonStage(req, voiceText, botSerial) {
+			return true
+		}
 		if m, ok := stockMatch(voiceText, intents, phrase, gameMode, pendingFollowUp); ok {
 			kind := "Partial"
 			if m.exact {
@@ -325,6 +330,9 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 				prehistoricParamChecker(req, m.intent, voiceText)
 			}
 			successMatched = true
+		} else if !gameMode && okayStage(req, voiceText, botSerial, intents) {
+			// WallyOS 1.4.8: "don't dance" -> he nods, "Okay!"
+			return true
 		}
 	} else {
 		logger.Println("This is a custom intent or plugin!")

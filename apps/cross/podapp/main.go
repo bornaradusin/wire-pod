@@ -13,6 +13,7 @@ import (
 	all "github.com/kercre123/WirePod/cross/all"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/autostart"
 	stt "github.com/kercre123/wire-pod/chipper/pkg/wirepod/stt/pick"
 	"github.com/ncruces/zenity"
 )
@@ -177,6 +178,30 @@ func onReady() {
 		mStartup.Check()
 	} else {
 		mStartup.Uncheck()
+	}
+	// the same choice on wire-pod's Settings page; the tray tick follows it
+	kind := "windows"
+	if runtime.GOOS == "darwin" {
+		kind = "mac"
+	}
+	autostart.App = &autostart.Hook{
+		Kind: kind,
+		Note: "wire-pod keeps running in the background, with its icon in the " + map[string]string{"windows": "system tray", "mac": "menu bar"}[kind] + ".",
+		Get: func() bool {
+			c, err := cross.ReadConfig()
+			return err == nil && c.RunAtStartup
+		},
+		Set: func(on bool) error {
+			if err := cross.RunPodAtStartup(on); err != nil {
+				return err
+			}
+			if on {
+				mStartup.Check()
+			} else {
+				mStartup.Uncheck()
+			}
+			return nil
+		},
 	}
 
 	go func() {

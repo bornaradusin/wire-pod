@@ -57,6 +57,10 @@ func apiHandler(w http.ResponseWriter, r *http.Request) {
 		handleSetKGAPI(w, r)
 	case "get_kg_api":
 		handleGetKGAPI(w)
+	case "get_autostart":
+		handleGetAutostart(w)
+	case "set_autostart":
+		handleSetAutostart(w, r)
 	case "set_test_features":
 		handleSetTestFeatures(w, r)
 	case "get_test_features":

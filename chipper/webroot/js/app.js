@@ -1895,6 +1895,7 @@ async function loadRobotLog() {
 const accents = [["#f2b33d", "Amber"], ["#00c8be", "Teal"], ["#ff7a2e", "Orange"], ["#f5d63d", "Yellow"], ["#9be05a", "Lime"], ["#4aa3ff", "Sapphire"], ["#b07cff", "Purple"], ["#3ddc84", "Green"]];
 function initUpd() {
   pageEnter.upd = () => {
+    loadAutostart();
     loadPagePassword();
     checkUpdate();
     perfEnter();
@@ -1912,6 +1913,34 @@ function initUpd() {
     document.documentElement.style.setProperty("--accent", v);
     return true;
   });
+}
+// Settings: whether wire-pod starts by itself when the computer (or Raspberry Pi) starts
+async function loadAutostart() {
+  let i;
+  try {
+    i = await getJSON("/api/get_autostart");
+  } catch (e) {
+    $("autoLine").textContent = "Couldn't reach wire-pod.";
+    return;
+  }
+  const lines = {
+    windows: "On: wire-pod starts by itself when Windows starts.",
+    mac: "On: wire-pod starts by itself when the Mac starts.",
+    service: "On: wire-pod starts by itself in the background when this computer starts.",
+    docker: "Always on: Docker starts wire-pod again by itself.",
+    android: "Not possible on Android.",
+    manual: "Not possible here.",
+  };
+  $("autoLine").textContent = lines[i.kind] || "";
+  $("autoNote").textContent = i.note || "";
+  const s = $("segAuto");
+  s.style.display = i.can_switch ? "" : "none";
+  if (i.can_switch) {
+    seg(s, [["on", "On"], ["off", "Off"]], i.on ? "on" : "off", async (v) => {
+      const t = await postJSON("/api/set_autostart", { on: v === "on" });
+      return okText(t) ? true : t.replace(/^error:?\s*/, "");
+    });
+  }
 }
 let appDownloadURL = ""; // set in the Android, Windows and Mac apps, which are updated with a new download
 async function checkUpdate() {
