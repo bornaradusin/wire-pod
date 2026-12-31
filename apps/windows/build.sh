@@ -29,8 +29,10 @@ if [ ! -d "$L/vosk" ]; then
 fi
 
 # Whisper on this computer (Voice & AI)
+# Windows 7 level headers: older mingw (GitHub's) lacks the Windows 8+ thread power setting ggml uses
 bash "$WP/chipper/build-whispercpp.sh" "$L/whispercpp" -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
-  -DCMAKE_C_COMPILER=$HOST-gcc -DCMAKE_CXX_COMPILER=$HOST-g++ >/dev/null
+  -DCMAKE_C_COMPILER=$HOST-gcc -DCMAKE_CXX_COMPILER=$HOST-g++ \
+  -DCMAKE_C_FLAGS=-D_WIN32_WINNT=0x0601 -DCMAKE_CXX_FLAGS=-D_WIN32_WINNT=0x0601 >/dev/null
 
 export CGO_ENABLED=1 GOOS=windows GOARCH=amd64 CC=$HOST-gcc CXX=$HOST-g++
 export CGO_LDFLAGS="-L$L/ogg/lib -L$L/opus/lib -L$L/vosk -L$L/whispercpp/lib" CGO_CFLAGS="-I$L/ogg/include -I$L/opus/include -I$L/vosk -I$L/whispercpp/include"
