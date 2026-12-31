@@ -150,7 +150,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     echo "${BUILD_COMMIT}" >/build/.wirepod-version
 
 
-FROM ubuntu:22.04 AS runtime
+# the same Debian as the builder: the program needs its system library (whisper.cpp)
+FROM debian:bookworm-slim AS runtime
 
 ARG COMMIT_SHA=unknown
 
