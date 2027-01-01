@@ -8,15 +8,20 @@ package sdkapp
 //   POST /api-ha/message   {serial, text}
 //   POST /api-ha/announce  {serial, text, urgent}
 //   GET  /api-ha/settings?serial=      back button, back lights, habitat, bedtime, test features, scan lines,
-//                                      face overlay, WallyOS version and the newest release (update)
+//                                      face overlay, WallyOS version and the newest release (update), volume and
+//                                      eye colour (basics), and the commands he takes
 //   POST /api-ha/settings  {serial, back_button?, back_button_action?, light_pack?, custom_lights?, habitat?,
 //                           sleep_times?: {bedtime, wakeup}, test_features?, scanlines?, face_overlay?,
-//                           face_overlay_opacity?}
+//                           face_overlay_opacity?, volume?, eye_color?}
 //   POST /api-ha/update    {serial, action: "update" | "check"}   start the update on the robot (he restarts by himself), or read the
 //                                      newest release again; answers with the update part of the settings
 //   POST /api-ha/power     {serial, action: "restart" | "power_off"}   restart or power off the robot
 //                                      (WallyOS 1.3.6 or later, the settings' power.available)
 //   POST /api-ha/actions   {actions: [{entity_id, name}]}   scripts, scenes and switches HA offers
+//   POST /api-ha/command   {serial, command}   one of the settings' commands: explore, dance, fetch_cube, go_home,
+//                                      sleep, listen (the robot page's buttons)
+//   GET  /api-ha/camera?serial=        one picture from his camera (JPEG)
+//   GET  /api-ha/stats?serial=         lifetime statistics (he is asked at most every 30 minutes)
 //   GET  /api-ha/events                live events (server-sent events)
 
 import (
@@ -337,6 +342,12 @@ func haHandler(w http.ResponseWriter, r *http.Request) {
 		wallyUpdateHandlerFor(w, r, haKnownRobot)
 	case "power":
 		haPowerHandlerFor(w, r, haKnownRobot, sendWallyIntent)
+	case "command":
+		haCommandHandlerFor(w, r, haKnownRobot, haSendCommand)
+	case "camera":
+		haCameraHandlerFor(w, r, haKnownRobot, haCameraPicture)
+	case "stats":
+		haStatsHandler(w, r)
 	case "actions":
 		if r.Method != http.MethodPost {
 			haJSON(w, http.StatusOK, map[string]any{"actions": haActionList()})
