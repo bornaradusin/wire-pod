@@ -308,11 +308,11 @@ jobs:
               gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" >/dev/null && echo "deleted old cache $id"
           done
 
-  # the same on a Mac with an Apple chip. The release does not wait for it. macos-14: macos-15 Apple Macs were often
-  # all busy for a long time
+  # the same on a Mac with an Apple chip. The release does not wait for it. macos-latest: macos-15 Apple Macs were
+  # often all busy for a long time (macos-14 is retired)
   mac-test:
     needs: [prepare, mac]
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
