@@ -786,6 +786,7 @@ func BeginServer() {
 	haStateStart() // the battery check for the robot page's Battery card
 	http.HandleFunc("/api-sdk/", SdkapiHandler)
 	http.HandleFunc("/api-sdk/robot_state", robotStateHandler)
+	http.HandleFunc("/api-sdk/nav_map", navMapHandler)
 	http.HandleFunc("/api-sdk/quiet_mode", handleQuietMode)
 	go startQuietModeFromDisk()
 	http.HandleFunc("/api-ha/", haHandler)
