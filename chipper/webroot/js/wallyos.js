@@ -401,10 +401,9 @@ function wsAskKey() {
 function wsUnlockOffer() {
   wsStep("unlock", "active");
   wsPanel(
-    "This robot is locked. WallyOS needs an unlocked robot, so wire-pod unlocks it first with the community " +
-      "Unlock-Prod update from websetup.skittle.dev (by Froggitti and kercre123). The robot downloads it straight from there.",
+    "This robot is locked. WallyOS needs an unlocked robot, so wire-pod unlocks it first.",
     "Keep the robot on the charger the whole time. Unlocking takes about 7 minutes; after it, WallyOS is installed. " +
-      "Digital Dream Labs' own app and cloud won't work while he is unlocked. Unlocking can be undone with Revert-To-Prod on websetup.skittle.dev.",
+      "Digital Dream Labs' own app and cloud won't work while he is unlocked.",
     wsButton("Unlock this robot", wsUnlock),
     wsButton("Start over", wallySetupStart, true)
   );
@@ -418,7 +417,7 @@ function wsUnlock() {
 }
 
 // one Bluetooth update (url key for /api-ble/start_ota), with a progress bar until the robot has it
-function wsOTA(step, key, label, done, retry) {
+function wsOTA(step, key, label, done, retry, again) {
   wsProgress("Starting the download...", 0);
   wsText("/api-ble/start_ota?url=" + key)
     .then((r) => {
@@ -426,17 +425,28 @@ function wsOTA(step, key, label, done, retry) {
         throw new Error(r);
       }
       clearInterval(ws.poll);
+      // only real progress counts: a stalled download keeps reporting the same percentage
+      let best = -1, moved = Date.now();
       const t = (ws.poll = setInterval(() => {
         wsText("/api-ble/get_ota_status").then((s) => {
           const m = s.match(/([\d.]+)%/);
+          const pct = m ? parseFloat(m[1]) : 0;
+          if (pct > best) { best = pct; moved = Date.now(); }
           if (s.includes("complete")) {
             clearInterval(t);
             done();
           } else if (s.includes("Error")) {
             clearInterval(t);
             wsFail(step, s, retry);
+          } else if (Date.now() - moved > 120000) {
+            // no progress for 2 minutes: cancel it on the robot and start once more
+            clearInterval(t);
+            wsText("/api-ble/cancel_ota").catch(() => {});
+            if (again) return wsFail(step, "The download got stuck twice.", retry);
+            wsProgress("The download got stuck, starting it again...", 0);
+            setTimeout(() => wsOTA(step, key, label, done, retry, true), 10000);
           } else {
-            wsProgress(label, m ? parseFloat(m[1]) : 0);
+            wsProgress(label, pct);
           }
         }).catch(() => {});
       }, 2000));
@@ -455,7 +465,9 @@ function wsNeedInstall() {
   const how = ws.mode === "ble" ? "over Bluetooth" : "over SSH";
   wsPanel(
     `WallyOS ${ws.release.version} (${Math.round(ws.release.size / 1048576)} MB) will be installed ${how}. Keep the robot on the charger. ` +
-      "The robot downloads it, installs it and restarts, which takes about 10 minutes. Settings, faces and photos are kept.",
+      "The robot downloads it, installs it and restarts, which takes about 10 minutes.",
+    "Coming from other firmware, WallyOS starts him fresh: his name, the faces he knows, photos and settings from it are cleared. " +
+      "Wi-Fi and wire-pod stay, and this setup connects him again.",
     wsButton("Install WallyOS", ws.mode === "ble" ? wsInstallBLE : wsInstallSSH)
   );
 }

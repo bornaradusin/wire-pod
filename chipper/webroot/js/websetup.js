@@ -311,7 +311,16 @@
       if (!S.steps.install || S.steps.install.state !== "done") step("install", "skip", "newest WallyOS already");
       return connectPod();
     }
-    install();
+    have ? install() : freshOffer();
+  }
+
+  // other firmware on the robot: WallyOS starts him fresh (the robot clears its data once, on his first WallyOS start)
+  function freshOffer() {
+    step("install", "active");
+    panel(
+      mk("p", { textContent: "This robot runs other firmware. WallyOS starts him fresh: his name, the faces he knows, photos and settings from it are cleared. " +
+        "Wi-Fi and wire-pod stay, and this setup connects him again." }),
+      mk("div", { className: "row" }, [big("Install WallyOS", install), btn("Cancel", startOver, "")]));
   }
 
   /* ---------- Wi-Fi ---------- */
@@ -386,7 +395,7 @@
   // one ota-start; resolves when the robot reports the download is done (he then restarts by himself)
   function otaOnce(url, label) {
     return new Promise((resolve, reject) => {
-      let last = Date.now(), done = false, frac = 0;
+      let moved = Date.now(), lastCur = -1, done = false, frac = 0;
       const finish = (err) => {
         if (done) return;
         done = true;
@@ -396,8 +405,9 @@
         err ? reject(err) : resolve();
       };
       S.onOta = (p) => {
-        last = Date.now();
         const st = Number(p.status), cur = Number(p.current), exp = Number(p.expected);
+        // only real progress counts: a stalled download keeps sending the same byte count
+        if (cur > lastCur) { lastCur = cur; moved = Date.now(); }
         if (st === 3) return finish();
         if (st === 1 || st === 2) {
           if (exp > 0) frac = cur / exp;
@@ -408,41 +418,51 @@
       };
       // the robot restarts right after a finished download, which ends the Bluetooth connection
       S.onDropped = () => (frac > 0.98 ? finish() : finish(new Error("the Bluetooth connection was lost")));
+      // no progress for 2 minutes: cancel it on the robot so a new download can start
       const watch = setInterval(() => {
-        if (Date.now() - last > 120000) finish(new Error("the robot stopped reporting progress"));
+        if (Date.now() - moved < 120000) return;
+        S.rts.doOtaCancel().catch(() => {});
+        const e = new Error("the download got stuck");
+        e.stalled = true;
+        finish(e);
       }, 5000);
       progress(label, null, "Starting the download...");
       S.rts.doOtaStart(url).catch((m) => finish(new Error("the robot refused the download (" + ((m && m.value && m.value.status) || "?") + ")")));
     });
+  }
+  // otaOnce, started once more by itself if the first download stalled
+  async function ota(url, label) {
+    try {
+      return await otaOnce(url, label);
+    } catch (e) {
+      if (!e.stalled) throw e;
+      progress(label, null, "The download got stuck, starting it again...");
+      await new Promise((r) => setTimeout(r, 10000));
+      return otaOnce(url, label);
+    }
   }
   const OTA_TIPS = ["Keep the robot on the charger and this computer close to him.", "Check the robot's Wi-Fi reaches the internet.", "Press Try again; the download starts over."];
 
   function unlockOffer() {
     step("unlock", "active");
     panel(
-      mk("p", { textContent: "This robot is locked. WallyOS needs an unlocked robot, so he is unlocked first with the community Unlock-Prod " +
-        "update from websetup.skittle.dev (by Froggitti and kercre123). Unlocking takes about 7 minutes; then WallyOS is installed." }),
-      mk("p", { className: "hint", textContent: "Digital Dream Labs' own app and cloud won't work while he is unlocked. Unlocking can be undone with Revert-To-Prod on websetup.skittle.dev." }),
+      mk("p", { textContent: "This robot is locked. WallyOS needs an unlocked robot, so he is unlocked first. " +
+        "Unlocking takes about 7 minutes; then WallyOS is installed." }),
+      mk("p", { className: "hint", textContent: "Digital Dream Labs' own app and cloud won't work while he is unlocked." }),
       mk("div", { className: "row" }, [big("Unlock this robot", unlock), btn("Cancel", startOver, "")]));
   }
 
   async function unlock() {
     step("unlock", "active");
-    let urls = (S.latest && S.latest.unlock && S.latest.unlock.urls) || ["http://websetup.skittle.dev/static/firmware/utility/Unlock-Prod.ota", "http://wallyos-dl.pc5-results.workers.dev/unlock/Unlock-Prod.ota"];
-    // the original first; if it's down, only our copy
-    const check = await fetch(MIRROR + "/unlock/check").then((r) => r.json()).catch(() => null);
-    if (check && check.froggitti === false && urls.length > 1) urls = urls.slice(1);
-    let err;
-    for (const url of urls) {
-      try {
-        await otaOnce(url, "Downloading the unlock...");
-        step("unlock", "done", "unlocked");
-        return waitForRestart("The unlock was downloaded. The robot installs it and restarts, which takes a few minutes.");
-      } catch (e) {
-        err = e;
-      }
+    // the robot downloads over plain http
+    const url = (S.latest && S.latest.unlock && S.latest.unlock.url) || MIRROR.replace("https:", "http:") + "/unlock/Unlock-Prod.ota";
+    try {
+      await ota(url, "Downloading the unlock...");
+    } catch (e) {
+      return fail("unlock", "The unlock didn't work: " + e.message + ".", OTA_TIPS, unlock);
     }
-    fail("unlock", "The unlock didn't work: " + err.message + ".", OTA_TIPS, unlock);
+    step("unlock", "done", "unlocked");
+    waitForRestart("The unlock was downloaded. The robot installs it and restarts, which takes a few minutes.");
   }
 
   async function install() {
@@ -454,7 +474,7 @@
     }
     const L = S.latest;
     try {
-      await otaOnce(L.url, `Downloading WallyOS ${L.version}...`);
+      await ota(L.url, `Downloading WallyOS ${L.version}...`);
     } catch (e) {
       return fail("install", "Installing WallyOS didn't work: " + e.message + ".", OTA_TIPS, install);
     }

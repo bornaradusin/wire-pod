@@ -364,7 +364,7 @@ func BluetoothSetupAPI(w http.ResponseWriter, r *http.Request) {
 			otaUrl = WallyOSLocalOTAURL()
 			logger.Println("Starting WallyOS install over BLE (" + otaUrl + ")")
 		} else if otaUrl == "unlock" {
-			otaUrl = unlockOTAURL()
+			otaUrl = UnlockProdOTAURL
 			logger.Println("Starting the production unlock over BLE (" + otaUrl + ")")
 		}
 		if strings.Contains(otaUrl, "https://") {
@@ -389,6 +389,24 @@ func BluetoothSetupAPI(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			fmt.Fprint(w, res.resp.Status)
+		case <-time.After(15 * time.Second):
+			fmt.Fprint(w, "likely success")
+		}
+	case "/api-ble/cancel_ota":
+		// stops a download that got stuck, so a new one can start
+		done := make(chan error, 1)
+		client := bleClient
+		go func() {
+			_, err := client.OTACancel()
+			done <- err
+		}()
+		select {
+		case err := <-done:
+			if err != nil {
+				fmt.Fprint(w, "error: "+err.Error())
+				return
+			}
+			fmt.Fprint(w, "success")
 		case <-time.After(15 * time.Second):
 			fmt.Fprint(w, "likely success")
 		}

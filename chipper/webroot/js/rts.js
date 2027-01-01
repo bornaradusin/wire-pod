@@ -1,7 +1,6 @@
 /*
  * Vector BLE / RTS protocol code from Digital Dream Labs' vector-web-setup
- * (https://github.com/digital-dream-labs/vector-web-setup, folder rts-js), as also used by
- * websetup.froggitti.net (Froggitti and kercre123). The modules below are unchanged; they are only
+ * (https://github.com/digital-dream-labs/vector-web-setup, folder rts-js). The modules below are unchanged; they are only
  * wrapped into one file for the WallyOS setup page.
  *
  * MIT License

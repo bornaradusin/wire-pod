@@ -4,8 +4,7 @@ Code from others used by the WallyOS setup page
 rts.js
   Vector Bluetooth (RTS) protocol code from Digital Dream Labs' vector-web-setup
   https://github.com/digital-dream-labs/vector-web-setup (folder rts-js), unchanged,
-  wrapped into one file. The same code runs websetup.froggitti.net / websetup.skittle.dev
-  by Froggitti and kercre123. MIT License, Copyright (c) 2019-2020 Digital Dream Labs.
+  wrapped into one file. MIT License, Copyright (c) 2019-2020 Digital Dream Labs.
   The full licence text is at the top of rts.js.
 
 sodium.js
@@ -27,5 +26,5 @@ sodium.js
   OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 Unlock-Prod.ota (not part of this page; the robot downloads it)
-  The community unlock by Froggitti and kercre123 from websetup.skittle.dev. The setup
-  tries their copy first and falls back to a copy at wallyos-dl.pc5-results.workers.dev.
+  The community unlock, made by Froggitti and kercre123. The robot downloads it from
+  wallyos-dl.pc5-results.workers.dev.
