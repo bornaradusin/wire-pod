@@ -273,7 +273,12 @@ func pullStats(esn string) (haStats, error) {
 	if err != nil {
 		return haStats{}, err
 	}
-	return parseStats(doc.GetJsonDoc())
+	s, err := parseStats(doc.GetJsonDoc())
+	if err == nil && s.TimeOnS == nil && s.PettedS == nil && s.DistanceM == nil && s.WakeWords == nil {
+		// not his statistics (the robot sometimes answers with another doc); keep the last good ones
+		return haStats{}, errors.New("no statistics in his answer")
+	}
+	return s, err
 }
 
 // statsCache keeps each robot's last statistics; they stay readable while he is off
@@ -298,11 +303,15 @@ func (c *statsCache) get(esn string, online bool, now time.Time, pull func(strin
 	c.mu.Unlock()
 	// the robot is asked without the lock, so one slow robot doesn't hold up the others
 	if due {
-		if s, err := pull(esn); err == nil {
-			c.mu.Lock()
+		s, err := pull(esn)
+		c.mu.Lock()
+		if err == nil {
 			c.stats[esn] = s
-			c.mu.Unlock()
+		} else {
+			// try again in a minute, not after the full wait
+			c.asked[esn] = now.Add(time.Minute - haStatsEvery)
 		}
+		c.mu.Unlock()
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 
@@ -107,6 +108,14 @@ func handleSetSTTInfo(w http.ResponseWriter, r *http.Request) {
 	if req.WhisperKey != nil {
 		// the page shows the key in use masked, which can be one from the OPENAI_KEY setting
 		newKey = unmaskKey(strings.TrimSpace(*req.WhisperKey), remote.ConfiguredKey())
+	}
+	// What came from the WHISPER_URL / OPENAI_KEY settings stays there and isn't copied into the config,
+	// so changing the setting later still works.
+	if cur.WhisperURL == "" && newURL == os.Getenv("WHISPER_URL") {
+		newURL = ""
+	}
+	if cur.WhisperKey == "" && newKey == os.Getenv("OPENAI_KEY") {
+		newKey = ""
 	}
 	if !sttSwitchMu.TryLock() {
 		http.Error(w, "A change is already being made. Wait a moment.", http.StatusConflict)

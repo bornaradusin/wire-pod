@@ -533,6 +533,10 @@ func applySettings(esn string, ch settingsChange) error {
 		if *ch.Quiet != "on" && *ch.Quiet != "off" {
 			return errors.New("quiet mode is on or off")
 		}
+		// a bad volume or eye colour is refused before Quiet mode changes
+		if _, err := basicChange(ch, false); err != nil {
+			return err
+		}
 		if *ch.Quiet == "off" {
 			if err := SetQuietEnabled(esn, false); err != nil {
 				return err

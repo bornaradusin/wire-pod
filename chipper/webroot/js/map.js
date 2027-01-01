@@ -33,8 +33,13 @@ async function mapLoad() {
       got.cells = got.cells || (mapData && mapData.cells) || [];
       const fresh = !mapData || mapData.origin !== got.origin;
       mapData = got;
-      // A map of only his charger (or cube) is what he has right after a restart on the charger.
-      const little = got.cells.every(([, , , kind]) => mapLayer[kind] === "thing" || mapLayer[kind] === "floor");
+      // Right after a restart on the charger his map is his charger and a little floor around it:
+      // nothing in the way, no edges, and under half a square metre of floor.
+      let floor = 0;
+      const little = got.cells.every(([, , size, kind]) => {
+        if (mapLayer[kind] === "floor") floor += size * size;
+        return mapLayer[kind] === "thing" || mapLayer[kind] === "floor";
+      }) && floor < 500000;
       setStatus($("mapStatus"), !got.cells.length || little ? "He hasn't mapped much yet. The map fills in while he drives around." : got.age > 10 ? "Nothing new from him for " + got.age + " seconds." : "");
       if (fresh) mapFit();
       else if (mapView.follow && got.pose) mapKeepInView();
@@ -195,6 +200,11 @@ function mapRobot(g, x, y, angle, s, accent) {
 }
 
 function mapZoom(by, px, py) {
+  if (mapView.follow && mapData && mapData.pose) {
+    // zooming keeps following him, with him in the middle
+    mapView.zoom = Math.min(4, Math.max(0.01, mapView.zoom * by));
+    return mapCenter();
+  }
   const [w, h] = mapSize(), dx = (px === undefined ? w / 2 : px) - w / 2, dy = h / 2 - (py === undefined ? h / 2 : py), old = mapView.zoom;
   mapView.zoom = Math.min(4, Math.max(0.01, old * by));
   mapMove(dx / old - dx / mapView.zoom, dy / old - dy / mapView.zoom);
