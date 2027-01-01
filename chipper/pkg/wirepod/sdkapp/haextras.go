@@ -287,16 +287,25 @@ var haStatsCache = &statsCache{}
 
 func (c *statsCache) get(esn string, online bool, now time.Time, pull func(string) (haStats, error)) (haStats, bool) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.stats == nil {
 		c.stats, c.asked = map[string]haStats{}, map[string]time.Time{}
 	}
-	if last, ok := c.asked[esn]; online && (!ok || now.Sub(last) >= haStatsEvery) {
+	last, asked := c.asked[esn]
+	due := online && (!asked || now.Sub(last) >= haStatsEvery)
+	if due {
 		c.asked[esn] = now
+	}
+	c.mu.Unlock()
+	// the robot is asked without the lock, so one slow robot doesn't hold up the others
+	if due {
 		if s, err := pull(esn); err == nil {
+			c.mu.Lock()
 			c.stats[esn] = s
+			c.mu.Unlock()
 		}
 	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	s, ok := c.stats[esn]
 	return s, ok
 }

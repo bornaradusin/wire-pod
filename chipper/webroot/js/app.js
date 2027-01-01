@@ -1390,7 +1390,9 @@ async function loadStats() {
     rows.push(["Heard the wake word", (j["BStat.ReactedToTriggerWord"] || 0) + " times"]);
     rows.push(["Utility features used", j["FeatureType.Utility"] || 0]);
     rows.push(["Petted", Math.round((j["Pet.ms"] || 0) / 1000) + " s"]);
-    rows.push(["Distance moved", Math.round((j["Stim.CumlPosDelta"] || 0) / 100) + " cm"]);
+    // Odom.Body is millimetres times 100000 (robotStatsTracker.cpp in the robot's engine)
+    const metres = (j["Odom.Body"] || 0) / 1e8;
+    rows.push(["Distance driven", (metres < 10 ? metres.toFixed(1) : Math.round(metres)) + " m"]);
   } catch (e) {
     rows.push(["Stats", "couldn't be read"]);
   }

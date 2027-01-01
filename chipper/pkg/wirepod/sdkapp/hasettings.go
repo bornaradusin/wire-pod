@@ -527,6 +527,18 @@ func applySettings(esn string, ch settingsChange) error {
 		}
 		noteWallySetting(esn, "light_pack", v)
 	}
+	// Quiet mode goes off before a volume change in the same request, and on after it,
+	// so {"quiet":"off","volume":3} works.
+	if ch.Quiet != nil {
+		if *ch.Quiet != "on" && *ch.Quiet != "off" {
+			return errors.New("quiet mode is on or off")
+		}
+		if *ch.Quiet == "off" {
+			if err := SetQuietEnabled(esn, false); err != nil {
+				return err
+			}
+		}
+	}
 	if basics, err := basicChange(ch, QuietEnabled(esn)); err != nil {
 		return err
 	} else if basics != nil {
@@ -534,11 +546,8 @@ func applySettings(esn string, ch settingsChange) error {
 			return err
 		}
 	}
-	if ch.Quiet != nil {
-		if *ch.Quiet != "on" && *ch.Quiet != "off" {
-			return errors.New("quiet mode is on or off")
-		}
-		if err := SetQuietEnabled(esn, *ch.Quiet == "on"); err != nil {
+	if ch.Quiet != nil && *ch.Quiet == "on" {
+		if err := SetQuietEnabled(esn, true); err != nil {
 			return err
 		}
 	}
