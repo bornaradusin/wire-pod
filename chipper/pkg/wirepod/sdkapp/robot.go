@@ -33,6 +33,9 @@ type Robot struct {
 
 	camMu   sync.Mutex
 	camFeed *camFeed
+
+	navMu sync.Mutex
+	nav   *navWatch
 }
 
 type robotTask struct {
