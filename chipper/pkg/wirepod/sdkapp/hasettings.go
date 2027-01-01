@@ -317,6 +317,8 @@ type robotLightSettings struct {
 		Overlays           []faceOverlay `json:"overlays"`
 		CustomImage        bool          `json:"custom_image"` // a picture for "custom" is uploaded
 	} `json:"face"`
+	Basics       basicSettings          `json:"basics"`        // volume and eye colour (any robot)
+	Commands     []string               `json:"commands"`      // what /api-ha/command takes
 	TestFeatures bool                   `json:"test_features"` // the robot page shows its Test features section
 	LightCustom  map[string]customLight `json:"light_custom"`
 	Patterns     []lightPattern         `json:"patterns"`
@@ -391,6 +393,8 @@ func robotSettings(esn string) robotLightSettings {
 	s.Face.OverlayAvailable = hasFeature(rep, "face_overlay")
 	s.Face.Overlays = faceOverlays
 	s.Face.CustomImage = hasFaceOverlayImage(esn)
+	s.Basics = robotBasics(esn)
+	s.Commands = haCommandList()
 	s.TestFeatures = haTestFeatures(esn)
 	s.LightCustom = map[string]customLight{}
 	if c, err := parseLightCustom(rep["light_custom"]); err == nil {
@@ -479,6 +483,8 @@ type settingsChange struct {
 	Scanlines          *string `json:"scanlines"`
 	FaceOverlay        *string `json:"face_overlay"`
 	FaceOverlayOpacity *int    `json:"face_overlay_opacity"`
+	Volume             *int    `json:"volume"`
+	EyeColor           *string `json:"eye_color"`
 }
 
 func applySettings(esn string, ch settingsChange) error {
@@ -520,6 +526,13 @@ func applySettings(esn string, ch settingsChange) error {
 			return err
 		}
 		noteWallySetting(esn, "light_pack", v)
+	}
+	if basics, err := basicChange(ch, QuietEnabled(esn)); err != nil {
+		return err
+	} else if basics != nil {
+		if err := applyBasics(esn, basics); err != nil {
+			return err
+		}
 	}
 	if ch.Quiet != nil {
 		if *ch.Quiet != "on" && *ch.Quiet != "off" {
