@@ -114,7 +114,7 @@ func writeSDKJdoc(w http.ResponseWriter, r *http.Request, robot *Robot, kind vec
 			storeSDKSettings(robot.ESN, doc)
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
-		fmt.Fprint(w, doc.GetJsonDoc())
+		fmt.Fprint(w, vars.StripJSONComments(doc.GetJsonDoc()))
 		return
 	}
 }
@@ -123,7 +123,7 @@ func storeSDKSettings(serial string, doc *vectorpb.Jdoc) {
 	next := vars.AJdoc{
 		DocVersion: doc.GetDocVersion(),
 		FmtVersion: doc.GetFmtVersion(),
-		JsonDoc:    doc.GetJsonDoc(),
+		JsonDoc:    vars.StripJSONComments(doc.GetJsonDoc()),
 	}
 	thing := "vic:" + serial
 	if old, ok := vars.GetJdoc(thing, "vic.RobotSettings"); !ok || old != next {

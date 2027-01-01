@@ -340,6 +340,10 @@ func Init() {
 		jsonBytes, _ := os.ReadFile(JdocsPath)
 		jdocsMu.Lock()
 		json.Unmarshal(jsonBytes, &botJdocs)
+		// A robot's comment kept from before wire-pod took them out (WallyOS issue 37).
+		for i := range botJdocs {
+			botJdocs[i].Jdoc.JsonDoc = StripJSONComments(botJdocs[i].Jdoc.JsonDoc)
+		}
 		jdocsMu.Unlock()
 		logger.Println("Loaded jdocs file")
 	}
@@ -473,6 +477,7 @@ func UpdateJdoc(thing string, name string, fn func(jdoc *AJdoc, exists bool)) AJ
 }
 
 func AddJdoc(thing string, name string, jdoc AJdoc) uint64 {
+	jdoc.JsonDoc = StripJSONComments(jdoc.JsonDoc)
 	jdocsMu.Lock()
 	defer jdocsMu.Unlock()
 	var latestVersion uint64 = 0
