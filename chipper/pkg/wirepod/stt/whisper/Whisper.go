@@ -36,6 +36,17 @@ func ServerURL() string {
 	return "https://api.openai.com/v1/audio/transcriptions"
 }
 
+// ConfiguredURL and ConfiguredKey: the server and key wire-pod would use, typed in Voice & AI or
+// from the WHISPER_URL / OPENAI_KEY settings, without OpenAI's default; Voice & AI shows them.
+func ConfiguredURL() string {
+	if u := strings.TrimSpace(vars.Config().STT.WhisperURL); u != "" {
+		return u
+	}
+	return os.Getenv("WHISPER_URL")
+}
+
+func ConfiguredKey() string { return serverKey() }
+
 func serverKey() string {
 	if k := strings.TrimSpace(vars.Config().STT.WhisperKey); k != "" {
 		return k

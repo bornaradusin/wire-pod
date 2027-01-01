@@ -18,6 +18,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/localization"
 	processreqs "github.com/kercre123/wire-pod/chipper/pkg/wirepod/preqs"
 	pick "github.com/kercre123/wire-pod/chipper/pkg/wirepod/stt/pick"
+	remote "github.com/kercre123/wire-pod/chipper/pkg/wirepod/stt/whisper"
 	local "github.com/kercre123/wire-pod/chipper/pkg/wirepod/stt/whisper.cpp"
 )
 
@@ -37,11 +38,13 @@ type sttInfo struct {
 func handleGetSTTInfo(w http.ResponseWriter) {
 	c := vars.Config().STT
 	w.Header().Set("Content-Type", "application/json")
+	// The Whisper server and key shown are the ones in use, also when they come from the
+	// WHISPER_URL / OPENAI_KEY settings.
 	json.NewEncoder(w).Encode(sttInfo{
 		Provider:      c.Service,
 		Language:      c.Language,
-		WhisperURL:    c.WhisperURL,
-		WhisperKey:    maskKey(c.WhisperKey),
+		WhisperURL:    remote.ConfiguredURL(),
+		WhisperKey:    maskKey(remote.ConfiguredKey()),
 		CanSwitch:     processreqs.CanSwitchSpeech(),
 		HereAvailable: pick.WhisperHereAvailable(),
 		HereReady:     pick.WhisperHereReady(c.Language),
@@ -102,7 +105,8 @@ func handleSetSTTInfo(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.WhisperKey != nil {
-		newKey = unmaskKey(strings.TrimSpace(*req.WhisperKey), cur.WhisperKey)
+		// the page shows the key in use masked, which can be one from the OPENAI_KEY setting
+		newKey = unmaskKey(strings.TrimSpace(*req.WhisperKey), remote.ConfiguredKey())
 	}
 	if !sttSwitchMu.TryLock() {
 		http.Error(w, "A change is already being made. Wait a moment.", http.StatusConflict)
