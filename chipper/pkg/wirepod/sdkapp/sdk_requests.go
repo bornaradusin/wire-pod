@@ -128,5 +128,7 @@ func storeSDKSettings(serial string, doc *vectorpb.Jdoc) {
 	thing := "vic:" + serial
 	if old, ok := vars.GetJdoc(thing, "vic.RobotSettings"); !ok || old != next {
 		vars.AddJdoc(thing, "vic.RobotSettings", next)
+		// volume or eye colour changed on the robot (by voice, say): Home Assistant hears it right away
+		haPublishSettings(serial)
 	}
 }
