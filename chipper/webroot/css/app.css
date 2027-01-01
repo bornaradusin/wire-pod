@@ -153,9 +153,13 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .photos img { width: 100%; border-radius: 8px; background: var(--deep); }
 canvas.map { width: 100%; height: clamp(300px, 60vh, 640px); background: var(--deep); border-radius: 10px; touch-action: none; cursor: grab; }
 canvas.map:active { cursor: grabbing; }
-.mapkey { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 13px; }
-.mapkey li::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 7px; border-radius: 3px; vertical-align: -1px; background: var(--key); }
+.mapkey { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mapkey button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text2); font: inherit; font-size: 13px; cursor: pointer; }
+.mapkey button::before { content: ""; width: 12px; height: 12px; border-radius: 3px; background: var(--key); }
+.mapkey button[aria-pressed="false"] { opacity: 0.45; text-decoration: line-through; }
+#mapFollow[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #1a1407; }
 .mapkey .floor { --key: #3f5664; }
+.mapkey .thing { --key: #5cc8b8; }
 .mapkey .wall { --key: #e8eaed; }
 .mapkey .bump { --key: #c58af9; }
 .mapkey .drop { --key: #ff5c5c; }

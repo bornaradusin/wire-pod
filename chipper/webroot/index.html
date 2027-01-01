@@ -225,10 +225,10 @@
 
       <div class="panel grid" id="t-map">
         <div class="card wide">
-          <div class="headrow"><div class="h">Map</div><div class="row"><button class="btn small" id="mapIn" aria-label="Zoom in">+</button><button class="btn small" id="mapOut" aria-label="Zoom out">−</button><button class="btn small" id="mapFit">Show all</button><button class="btn small" id="mapSave">Save picture</button></div></div>
+          <div class="headrow"><div class="h">Map</div><div class="row"><button class="btn small" id="mapFollow" aria-pressed="true">Follow him</button><button class="btn small" id="mapIn" aria-label="Zoom in">+</button><button class="btn small" id="mapOut" aria-label="Zoom out">−</button><button class="btn small" id="mapFit">Show all</button><button class="btn small" id="mapSave">Save picture</button></div></div>
           <p class="hint">The map he keeps of the floor around him, live while this tab is open. Drag to move it, scroll or pinch to zoom. He starts a new map when you pick him up.</p>
           <canvas class="map" id="mapCanvas" tabindex="0" role="img" aria-label="Map of the floor around him"></canvas>
-          <ul class="mapkey" id="mapKey"><li class="floor">Floor</li><li class="wall">Something in the way</li><li class="bump">Felt, not seen</li><li class="drop">Edge or drop</li><li class="way">His way since you opened this tab</li></ul>
+          <ul class="mapkey" id="mapKey" aria-label="Key, press one to hide or show it"><li><button class="floor" data-layer="floor" aria-pressed="true">Floor</button></li><li><button class="thing" data-layer="thing" aria-pressed="true">Charger or cube</button></li><li><button class="wall" data-layer="wall" aria-pressed="true">Something in the way</button></li><li><button class="bump" data-layer="bump" aria-pressed="true">Felt, not seen</button></li><li><button class="drop" data-layer="drop" aria-pressed="true">Edge or drop</button></li><li><button class="way" data-layer="way" aria-pressed="true">His way since you opened this tab</button></li></ul>
           <p class="status" id="mapStatus"></p>
         </div>
       </div>

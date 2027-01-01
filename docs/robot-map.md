@@ -2,7 +2,7 @@
 
 The **Map** tab shows the map Vector keeps of the floor around him, where he is on it and the way he took. It is read only: looking at the map doesn't move him, wake him or take control of him.
 
-Open it on the page: **Robots → your robot → Map**. Drag to move the map, scroll or pinch to zoom, and use **Save picture** to keep what you see as a PNG. The robot only sends his map while the tab is open.
+Open it on the page: **Robots → your robot → Map**. Drag to move the map, scroll or pinch to zoom, and use **Save picture** to keep what you see as a PNG. **Follow him** keeps him in view while he drives; dragging the map turns it off. Press an entry in the key to hide or show that part of the map. His charger and cube show in their own colour, and his way fades out the older it gets. He doesn't send a map while he's asleep, so the map shows up when he wakes. The robot only sends his map while the tab is open.
 
 - **Something in the way**: what he saw with his distance sensor, or an object he knows.
 - **Felt, not seen**: he bumped into something the sensor missed.

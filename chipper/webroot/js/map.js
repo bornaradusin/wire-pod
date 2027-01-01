@@ -3,14 +3,17 @@
 "use strict";
 
 const mapPoll = 2000;
-const mapLayer = { 1: "floor", 2: "floor", 3: "wall", 4: "wall", 5: "wall", 6: "bump", 7: "drop", 8: "floor", 9: "floor" };
-const mapView = { x: 0, y: 0, zoom: 0.2, moved: false };
+const mapLayer = { 1: "floor", 2: "floor", 3: "thing", 4: "wall", 5: "wall", 6: "bump", 7: "drop", 8: "floor", 9: "floor" };
+const mapView = { x: 0, y: 0, zoom: 0.2, moved: false, follow: true };
+const mapHidden = new Set();
 let mapOn = false, mapTimer = 0, mapData = null, mapDue = 0;
 
 tabEnter.map = () => {
   mapOn = true;
   mapData = null;
   mapView.moved = false;
+  mapView.follow = true;
+  mapButtons();
   setStatus($("mapStatus"), "Asking him for his map…");
   mapDraw();
   mapLoad();
@@ -30,14 +33,20 @@ async function mapLoad() {
       got.cells = got.cells || (mapData && mapData.cells) || [];
       const fresh = !mapData || mapData.origin !== got.origin;
       mapData = got;
-      setStatus($("mapStatus"), !got.cells.length ? "His map is empty. It fills in while he drives around." : got.age > 10 ? "Nothing new from him for " + got.age + " seconds." : "");
-      if (fresh || !mapView.moved) mapFit();
+      // A map of only his charger (or cube) is what he has right after a restart on the charger.
+      const little = got.cells.every(([, , , kind]) => mapLayer[kind] === "thing" || mapLayer[kind] === "floor");
+      setStatus($("mapStatus"), !got.cells.length || little ? "He hasn't mapped much yet. The map fills in while he drives around." : got.age > 10 ? "Nothing new from him for " + got.age + " seconds." : "");
+      if (fresh) mapFit();
+      else if (mapView.follow && got.pose) mapKeepInView();
+      else if (!mapView.moved) mapFit();
       else mapDraw();
     } catch (e) {
       if (!still()) return;
       const old = mapData ? " This is the last map he sent." : "";
       if (mapData) mapData.pose = null, mapData.seq = -1;
-      setStatus($("mapStatus"), "Couldn't get his map: " + (e.message || "no answer") + "." + old, "bad");
+      // He sends no map while he's asleep, so that's not an error.
+      if (/sent no map/.test(e.message || "")) setStatus($("mapStatus"), "No map from him right now. He doesn't send one while he's asleep, so it shows up when he wakes." + old);
+      else setStatus($("mapStatus"), "Couldn't get his map: " + (e.message || "no answer") + "." + old, "bad");
       mapDraw();
     }
   }
@@ -70,6 +79,25 @@ function mapFit() {
   mapDraw();
 }
 
+// mapKeepInView moves the picture only when he gets near its edge.
+function mapKeepInView() {
+  const [w, h] = mapSize(), k = mapView.zoom, p = mapData.pose;
+  if (Math.abs(p[0] - mapView.x) * k > w * 0.35 || Math.abs(p[1] - mapView.y) * k > h * 0.35) mapCenter();
+  else mapDraw();
+}
+
+// mapCenter keeps him in the middle at the zoom the picture has.
+function mapCenter() {
+  mapView.x = mapData.pose[0];
+  mapView.y = mapData.pose[1];
+  mapDraw();
+}
+
+function mapButtons() {
+  $("mapFollow").setAttribute("aria-pressed", String(mapView.follow));
+  document.querySelectorAll("#mapKey button").forEach((b) => b.setAttribute("aria-pressed", String(!mapHidden.has(b.dataset.layer))));
+}
+
 function mapDraw() {
   if (!mapDue) mapDue = requestAnimationFrame(mapPaint);
 }
@@ -81,43 +109,89 @@ function mapPaint() {
   g.setTransform(d, 0, 0, d, 0, 0);
   g.fillStyle = getComputedStyle($("mapCanvas")).backgroundColor;
   g.fillRect(0, 0, w, h);
+  // faint dots that move with the map, so dragging it feels like moving over a floor
+  const gap = 24, ox = ((-mapView.x * k) % gap + gap) % gap, oy = ((mapView.y * k) % gap + gap) % gap;
+  g.fillStyle = "rgba(255,255,255,0.06)";
+  for (let x = (w / 2 + ox) % gap; x < w; x += gap) for (let y = (h / 2 + oy) % gap; y < h; y += gap) g.fillRect(x - 1, y - 1, 2, 2);
   if (mapData) {
     // floor first, so that an edge or a wall is never hidden under it
-    for (const layer of ["floor", "wall", "bump", "drop"]) {
+    for (const layer of ["floor", "thing", "wall", "bump", "drop"]) {
+      if (mapHidden.has(layer)) continue;
       g.fillStyle = color(layer);
+      // the floor gets soft edges; the rest stays sharp so it's easy to see
+      g.filter = layer === "floor" ? "blur(" + Math.min(6, Math.max(1, 12 * k)) + "px)" : "none";
+      // one shape per layer, so no thin lines show between neighbouring squares
+      g.beginPath();
       for (const [x, y, size, kind] of mapData.cells) {
         if (mapLayer[kind] !== layer) continue;
         const p = Math.max(layer === "floor" ? 1 : 3, size * k);
-        g.fillRect(X(x) - p / 2, Y(y) - p / 2, p + 0.5, p + 0.5);
+        g.rect(X(x) - p / 2, Y(y) - p / 2, p, p);
       }
-    }
-    const way = color("way"), pose = mapData.pose;
-    g.strokeStyle = way;
-    g.lineWidth = 2;
-    g.lineJoin = "round";
-    g.beginPath();
-    mapData.path.concat(pose ? [pose] : []).forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))));
-    g.stroke();
-    if (pose) {
-      const r = Math.max(9, 45 * k);
-      g.save();
-      g.translate(X(pose[0]), Y(pose[1]));
-      g.rotate(-pose[2]);
-      g.beginPath();
-      g.moveTo(r * 1.3, 0); g.lineTo(-r * 0.8, r * 0.85); g.lineTo(-r * 0.4, 0); g.lineTo(-r * 0.8, -r * 0.85);
-      g.closePath();
-      g.fillStyle = "#fff";
       g.fill();
-      g.lineWidth = 3;
-      g.stroke();
-      g.restore();
     }
+    g.filter = "none";
+    const pose = mapData.pose, way = mapData.path.concat(pose ? [pose] : []);
+    if (!mapHidden.has("way")) {
+      // his way fades out, the oldest part faintest
+      g.strokeStyle = color("way");
+      g.lineWidth = 3;
+      g.lineCap = "butt"; // round ends would show as dots where two pieces meet
+      g.lineJoin = "round";
+      // in 12 pieces, each a little brighter; one stroke per piece keeps the line smooth
+      const piece = Math.max(1, Math.ceil((way.length - 1) / 12));
+      for (let i = 0; i < way.length - 1; i += piece) {
+        g.globalAlpha = 0.15 + 0.85 * ((i + piece) / (way.length - 1));
+        g.beginPath();
+        way.slice(i, i + piece + 1).forEach(([x, y], j) => (j ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))));
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+    }
+    if (pose) mapRobot(g, X(pose[0]), Y(pose[1]), pose[2], Math.max(0.35, 1.1 * k), color("way"));
   }
   const mm = [50, 100, 200, 500, 1000, 2000, 5000, 10000].find((v) => v * k >= 60) || 20000;
   g.fillStyle = "#e8eaed";
   g.fillRect(14, h - 16, mm * k, 2);
   g.font = "12px Inter, system-ui, sans-serif";
   g.fillText(mm < 1000 ? mm / 10 + " cm" : mm / 1000 + " m", 14, h - 22);
+}
+
+// mapRobot draws him from above, facing along his angle: treads, body, face and lift.
+// s is pixels per mm of robot, so he keeps his real size when zoomed in.
+function mapRobot(g, x, y, angle, s, accent) {
+  const k = Math.max(s, 0.35);
+  g.save();
+  g.translate(x, y);
+  g.rotate(-angle);
+  g.fillStyle = accent;
+  g.globalAlpha = 0.09;
+  g.beginPath();
+  g.moveTo(25 * k, 0);
+  g.arc(0, 0, 110 * k, -0.5, 0.5);
+  g.closePath();
+  g.fill();
+  g.globalAlpha = 0.12;
+  g.beginPath();
+  g.arc(0, 0, 40 * k, 0, Math.PI * 2);
+  g.fill();
+  g.globalAlpha = 1;
+  const box = (bx, by, bw, bh, r) => { g.beginPath(); g.roundRect ? g.roundRect(bx, by, bw, bh, r) : g.rect(bx, by, bw, bh); };
+  g.fillStyle = "#5a5e65";
+  box(-20 * k, -24 * k, 40 * k, 8 * k, 3 * k); g.fill();
+  box(-20 * k, 16 * k, 40 * k, 8 * k, 3 * k); g.fill();
+  g.fillStyle = "#2b2e33";
+  g.strokeStyle = "#e9e7e2";
+  g.lineWidth = 1.5;
+  box(-24 * k, -18 * k, 48 * k, 36 * k, 10 * k); g.fill(); g.stroke();
+  g.fillStyle = accent;
+  box(8 * k, -12 * k, 9 * k, 24 * k, 2.5 * k); g.fill();
+  g.lineWidth = Math.max(2, 4 * k);
+  g.lineJoin = "round";
+  g.lineCap = "round";
+  g.beginPath();
+  g.moveTo(24 * k, -13 * k); g.lineTo(38 * k, -13 * k); g.lineTo(38 * k, 13 * k); g.lineTo(24 * k, 13 * k);
+  g.stroke();
+  g.restore();
 }
 
 function mapZoom(by, px, py) {
@@ -129,6 +203,10 @@ function mapMove(x, y) {
   mapView.x += x;
   mapView.y += y;
   mapView.moved = true;
+  if (mapView.follow) {
+    mapView.follow = false;
+    mapButtons();
+  }
   mapDraw();
 }
 
@@ -136,7 +214,22 @@ function initMap() {
   const c = $("mapCanvas"), fingers = new Map();
   $("mapIn").onclick = () => mapZoom(1.4);
   $("mapOut").onclick = () => mapZoom(1 / 1.4);
-  $("mapFit").onclick = mapFit;
+  $("mapFit").onclick = () => {
+    mapView.follow = false;
+    mapButtons();
+    mapFit();
+  };
+  $("mapFollow").onclick = () => {
+    mapView.follow = !mapView.follow;
+    mapButtons();
+    if (mapView.follow && mapData && mapData.pose) mapCenter();
+  };
+  document.querySelectorAll("#mapKey button").forEach((b) => (b.onclick = () => {
+    const layer = b.dataset.layer;
+    mapHidden.has(layer) ? mapHidden.delete(layer) : mapHidden.add(layer);
+    mapButtons();
+    mapDraw();
+  }));
   $("mapSave").onclick = () => c.toBlob((blob) => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -164,6 +257,6 @@ function initMap() {
     else return;
     e.preventDefault();
   });
-  new ResizeObserver(() => { if (mapOn) mapView.moved ? mapDraw() : mapFit(); }).observe(c);
+  new ResizeObserver(() => { if (mapOn) mapView.moved || mapView.follow ? mapDraw() : mapFit(); }).observe(c);
 }
 initMap();
