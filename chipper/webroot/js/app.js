@@ -526,6 +526,7 @@ async function loadRobotLine() {
       $("botWiredCard").hidden = true;
     }
   }
+  if ($("botPrompt")) $("botPrompt").value = b.ai_prompt || "";
 }
 
 // temperatures the robot reported (WallyOS): battery, CPU and, when it sends it, head
@@ -1180,6 +1181,8 @@ function initNet() {
   $("statsRefresh").onclick = () => { loadStats(); loadBattery(); loadWhat(); };
   $("dispSave").onclick = () => saveDisplayName($("dispName").value.trim());
   $("dispReset").onclick = () => saveDisplayName("");
+  if ($("botPromptSave")) $("botPromptSave").onclick = () => saveBotPrompt($("botPrompt").value.trim());
+  if ($("botPromptReset")) $("botPromptReset").onclick = () => saveBotPrompt("");
   $("dispName").addEventListener("keydown", (e) => { if (e.key === "Enter") $("dispSave").click(); });
   $("netSave").onclick = async () => {
     const v = $("netName").value.trim();
@@ -1228,6 +1231,24 @@ async function saveDisplayName(name) {
     const t = await getText("/api-sdk/set_bot_name?serial=" + enc(esn) + "&name=" + enc(name), { method: "POST" });
     if (t !== "success") return setStatus(st, "Couldn't save: " + t.replace(/^error:?\s*/, ""), "bad");
     setStatus(st, name ? "Saved." : "Back to his own name.", "ok");
+    await loadRobotLine();
+  } catch (e) {
+    setStatus(st, "Couldn't reach wire-pod.", "bad");
+  }
+}
+async function saveBotPrompt(prompt) {
+  const st = statusOf($("botPrompt"));
+  setStatus(st, "Saving…");
+  try {
+    const body = new URLSearchParams({ serial: esn, prompt });
+    const t = await getText("/api-sdk/set_bot_prompt", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+    });
+    if (t !== "success") return setStatus(st, "Couldn't save: " + t.replace(/^error:?\s*/, ""), "bad");
+    $("botPrompt").value = prompt;
+    setStatus(st, prompt ? "Saved for " + robotName() + "." : "Using server-wide personality.", "ok");
     await loadRobotLine();
   } catch (e) {
     setStatus(st, "Couldn't reach wire-pod.", "bad");

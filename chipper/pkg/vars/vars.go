@@ -101,6 +101,7 @@ type BotInfoRobot struct {
 	GUID      string `json:"guid"`
 	Activated bool   `json:"activated"`
 	Name      string `json:"name,omitempty"`
+	AIPrompt  string `json:"ai_prompt,omitempty"`
 	// CertFP is the sha256 (hex) of the robot's TLS certificate, remembered the first time he
 	// connects. Later connections claiming to be this robot must present the same certificate, so
 	// another device on the network can't impersonate him. Empty for robots last seen before this.
@@ -578,6 +579,37 @@ func SetBotDisplayName(esn, name string) error {
 	for i, bot := range botInfo.Robots {
 		if strings.EqualFold(bot.Esn, esn) {
 			botInfo.Robots[i].Name = name
+			found = true
+		}
+	}
+	if !found {
+		return fmt.Errorf("unknown bot: %s", esn)
+	}
+	return writeBotInfoLocked()
+}
+
+const MaxBotAIPromptLen = 4000
+
+// GetBotAIPrompt returns the custom AI system prompt for a bot, or empty string if unset.
+func GetBotAIPrompt(esn string) string {
+	botInfoMu.Lock()
+	defer botInfoMu.Unlock()
+	for _, bot := range botInfo.Robots {
+		if strings.EqualFold(bot.Esn, esn) {
+			return bot.AIPrompt
+		}
+	}
+	return ""
+}
+
+// SetBotAIPrompt sets (or, if prompt is empty, clears) the custom AI system prompt of a known bot.
+func SetBotAIPrompt(esn, prompt string) error {
+	botInfoMu.Lock()
+	defer botInfoMu.Unlock()
+	found := false
+	for i, bot := range botInfo.Robots {
+		if strings.EqualFold(bot.Esn, esn) {
+			botInfo.Robots[i].AIPrompt = prompt
 			found = true
 		}
 	}

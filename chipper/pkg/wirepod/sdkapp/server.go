@@ -49,6 +49,10 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		setBotNameHandler(w, r)
 		return
 	}
+	if r.URL.Path == "/api-sdk/set_bot_prompt" {
+		setBotPromptHandler(w, r)
+		return
+	}
 	if r.URL.Path == "/api-sdk/wally_report" {
 		wallyReportHandler(w, r)
 		return

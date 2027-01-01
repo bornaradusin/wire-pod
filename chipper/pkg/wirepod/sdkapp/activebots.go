@@ -14,6 +14,7 @@ type activeBot struct {
 	ESN         string `json:"esn"`
 	Name        string `json:"name"`         // what to show: display name, else the robot's own name
 	DisplayName string `json:"display_name"` // user-set display name only (empty if unset)
+	AIPrompt    string `json:"ai_prompt,omitempty"`
 	IP          string `json:"ip_address"`
 	Active      bool   `json:"active"`
 	SecondsSeen int64  `json:"seconds_since_seen"`
@@ -32,6 +33,7 @@ func activeBotsHandler(w http.ResponseWriter) {
 			ESN:         robot.Esn,
 			Name:        name,
 			DisplayName: robot.Name,
+			AIPrompt:    robot.AIPrompt,
 			IP:          robot.IPAddress,
 			Active:      vars.BotIsActive(robot.Esn),
 			SecondsSeen: -1,
@@ -65,6 +67,29 @@ func setBotNameHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := vars.SetBotDisplayName(serial, name); err != nil {
+		fmt.Fprint(w, "error: "+err.Error())
+		return
+	}
+	fmt.Fprint(w, "success")
+}
+
+// setBotPromptHandler sets or clears a bot's custom AI system prompt.
+func setBotPromptHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "must use POST", http.StatusMethodNotAllowed)
+		return
+	}
+	serial := strings.TrimSpace(r.FormValue("serial"))
+	prompt := strings.TrimSpace(r.FormValue("prompt"))
+	if serial == "" {
+		fmt.Fprint(w, "error: serial is required")
+		return
+	}
+	if len([]rune(prompt)) > vars.MaxBotAIPromptLen {
+		fmt.Fprintf(w, "error: prompt must be at most %d characters", vars.MaxBotAIPromptLen)
+		return
+	}
+	if err := vars.SetBotAIPrompt(serial, prompt); err != nil {
 		fmt.Fprint(w, "error: "+err.Error())
 		return
 	}
