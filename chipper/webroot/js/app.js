@@ -459,6 +459,8 @@ async function openRobot(serial) {
   $("rName").textContent = robotName();
   $("rLine").textContent = "";
   $("rTemps").hidden = true;
+  if ($("rWiredWrap")) $("rWiredWrap").hidden = true;
+  if ($("botWiredCard")) $("botWiredCard").hidden = true;
   setStatus($("quickStatus"), "");
   document.querySelectorAll("#p-robot .status").forEach((s) => setStatus(s, ""));
   $("faceList").innerHTML = "";
@@ -505,6 +507,25 @@ async function loadRobotLine() {
   loadTemps();
   $("dispName").value = b.display_name || "";
   $("dispName").placeholder = b.display_name ? "Display name" : b.name || "Display name";
+  const hasWired = Boolean(b.ip_address) && (/^WallyOS\b/i.test(b.version || "") || /^3\./.test(b.os_version || "") || Boolean(wallyReport && wallyReport.updated));
+  const wiredUrl = hasWired ? "http://" + b.ip_address + ":8080" : "";
+  if ($("rWiredLink") && $("rWiredWrap")) {
+    if (wiredUrl) {
+      $("rWiredLink").href = wiredUrl;
+      $("rWiredLink").textContent = "On-robot page (" + b.ip_address + ":8080) — wake word & mods ↗";
+      $("rWiredWrap").hidden = false;
+    } else {
+      $("rWiredWrap").hidden = true;
+    }
+  }
+  if ($("botWiredBtn") && $("botWiredCard")) {
+    if (wiredUrl) {
+      $("botWiredBtn").href = wiredUrl;
+      $("botWiredCard").hidden = false;
+    } else {
+      $("botWiredCard").hidden = true;
+    }
+  }
 }
 
 // temperatures the robot reported (WallyOS): battery, CPU and, when it sends it, head
