@@ -8,6 +8,7 @@ package robotlog
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -42,6 +43,8 @@ var (
 	prefixRe  = regexp.MustCompile(`^<\d{1,3}>wally: `)
 	writeMu   sync.Mutex
 	startOnce sync.Once
+
+	errBadName = errors.New("bad serial or day")
 )
 
 // Start registers the HTTP endpoints and starts the listener and the daily clean-up.
@@ -201,6 +204,38 @@ func listDays(source string) []string {
 	return days
 }
 
+// List gives the days with a log for every robot, newest first.
+func List() map[string][]string {
+	robots := map[string][]string{}
+	sources, _ := os.ReadDir(Dir)
+	for _, s := range sources {
+		if s.IsDir() && sourceRe.MatchString(s.Name()) {
+			if days := listDays(s.Name()); len(days) > 0 {
+				robots[s.Name()] = days
+			}
+		}
+	}
+	return robots
+}
+
+func openDay(source, day string) (*os.File, error) {
+	source = strings.ToLower(source)
+	if !sourceRe.MatchString(source) || strings.Contains(source, "..") || !dayRe.MatchString(day) {
+		return nil, errBadName
+	}
+	return os.Open(filepath.Join(Dir, source, day+".log"))
+}
+
+// Last gives the last n lines of a robot's day.
+func Last(source, day string, n int) ([]byte, error) {
+	f, err := openDay(source, day)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return tail(f, n), nil
+}
+
 // WirePodTarget is the host:port a robot's remote log points at to send its log here.
 func WirePodTarget() string {
 	return vars.GetOutboundIP().String() + ":" + Port
@@ -215,25 +250,16 @@ func apiHandler(w http.ResponseWriter, r *http.Request) {
 	case "events":
 		eventsHandler(w, r)
 	case "list":
-		robots := map[string][]string{}
-		sources, _ := os.ReadDir(Dir)
-		for _, s := range sources {
-			if s.IsDir() && sourceRe.MatchString(s.Name()) {
-				if days := listDays(s.Name()); len(days) > 0 {
-					robots[s.Name()] = days
-				}
-			}
-		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{"robots": robots, "wirepod": WirePodTarget()})
+		json.NewEncoder(w).Encode(map[string]any{"robots": List(), "wirepod": WirePodTarget()})
 	case "get":
 		source := strings.ToLower(r.FormValue("serial"))
 		day := r.FormValue("day")
-		if !sourceRe.MatchString(source) || strings.Contains(source, "..") || !dayRe.MatchString(day) {
-			http.Error(w, "bad serial or day", http.StatusBadRequest)
+		f, err := openDay(source, day)
+		if err == errBadName {
+			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		f, err := os.Open(filepath.Join(Dir, source, day+".log"))
 		if err != nil {
 			http.Error(w, "no log for that day", http.StatusNotFound)
 			return

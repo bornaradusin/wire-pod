@@ -77,7 +77,7 @@ func DecodeAndCompare(tokenHashes string, token string) {
 	for _, tokenHash := range ctm.ClientTokens {
 		err := CompareHashAndToken(tokenHash.Hash, token)
 		if err == nil {
-			logger.Println(tokenHash.Hash + " matched " + token)
+			logger.Println("Token matched")
 		} else {
 			logger.Println(err)
 		}

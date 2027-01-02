@@ -276,7 +276,7 @@ func CreatePrompt(origPrompt string, model string, isKG bool) string {
 		}
 	}
 	if os.Getenv("DEBUG_PRINT_PROMPT") == "true" {
-		logger.Println(prompt)
+		logger.Println("LLM prompt: " + prompt)
 	}
 	return prompt
 }
@@ -824,7 +824,7 @@ func DoGetImage(msgs []openai.ChatCompletionMessage, param string, robot *vector
 				break
 			}
 		}
-		logger.Println(respSlice[numInResp])
+		logger.Println("LLM says: " + respSlice[numInResp])
 		acts := GetActionsFromString(respSlice[numInResp])
 		withoutMotion := acts[:0]
 		for _, action := range acts {

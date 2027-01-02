@@ -22,6 +22,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/localization"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/perf"
 	botsetup "github.com/kercre123/wire-pod/chipper/pkg/wirepod/setup"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/sharelog"
 )
 
 var SttInitFunc func() error
@@ -79,6 +80,8 @@ func apiHandler(w http.ResponseWriter, r *http.Request) {
 		handleGetLogs(w)
 	case "get_debug_logs":
 		handleGetDebugLogs(w)
+	case "share_log":
+		sharelog.Handler(w, r)
 	case "is_running":
 		handleIsRunning(w)
 	case "delete_chats":

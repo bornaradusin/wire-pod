@@ -1850,6 +1850,15 @@ function initLog() {
     setTimeout(() => ($("logCopy").textContent = "Copy"), 1500);
   };
   $("logDownload").onclick = () => download("wire-pod.log", $("logBox").textContent);
+  $("logShare").onclick = () => {
+    const q = new URLSearchParams();
+    if (logTab === "robot" && $("rlRobot").value && $("rlDay").value) {
+      q.set("serial", $("rlRobot").value);
+      q.set("day", $("rlDay").value);
+    }
+    if ($("logShareSpeech").checked) q.set("speech", "1");
+    $("logShare").href = "/api/share_log?" + q;
+  };
   $("logDebug").onchange = pollWpLog;
   $("rlRobot").onchange = () => { fillDays(); loadRobotLog(); };
   $("rlDay").onchange = loadRobotLog;

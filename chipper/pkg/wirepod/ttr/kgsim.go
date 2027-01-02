@@ -488,7 +488,7 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 			if interrupted.Load() {
 				break
 			}
-			logger.Println(respSlice[numInResp])
+			logger.Println("LLM says: " + respSlice[numInResp])
 			acts := boundLLMMotion(GetActionsFromString(respSlice[numInResp]), &motionBudget)
 			for _, a := range acts {
 				if a.Action == ActionDoAction {

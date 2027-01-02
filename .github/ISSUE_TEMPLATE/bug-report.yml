@@ -48,5 +48,4 @@ body:
     id: log
     attributes:
       label: Log
-      description: Optional. Paste any log lines (they're formatted as code automatically).
-      render: text
+      description: Optional. On wire-pod's Log page, press "Make a file to share" (your private details are taken out) and drop the file here.

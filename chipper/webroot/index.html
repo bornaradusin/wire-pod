@@ -458,6 +458,11 @@
         </div>
       </div>
       <div class="tabs" id="logTabs"><button class="tab on" data-log="wp">wire-pod</button><button class="tab" data-log="robot">Robot</button></div>
+      <div class="row">
+        <a class="btn" id="logShare" href="/api/share_log" download>Make a file to share</a>
+        <label class="check" style="align-items: center"><input type="checkbox" id="logShareSpeech">Include what was said</label>
+      </div>
+      <p class="hint">For bug reports: the wire-pod and robot logs in one file, without your Wi-Fi name, passwords, keys, serials, addresses or location. Have a quick look before you post it.</p>
       <p class="hint" id="rlNote" style="display: none"></p>
       <pre class="log" id="logBox">loading…</pre>
     </section>
