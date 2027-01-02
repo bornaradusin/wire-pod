@@ -6,7 +6,7 @@
   "use strict";
 
   const MIRROR = "https://wallyos-dl.pc5-results.workers.dev"; // robots get its plain-http addresses from latest.json
-  const SETUP_PAGE = "https://bornaradusin.github.io/WallyOS/setup/";
+  const SETUP_PAGE = "https://wallyos-count.pc5-results.workers.dev/setup/";
   const WIREPOD_KEY = "2vMhFgktH3Jrbemm2WHkfGN"; // the session key wire-pod accepts (same as wire-pod's own setup)
   const STEPS = [
     ["pair", "Pair with the robot"],

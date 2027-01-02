@@ -16,7 +16,7 @@ const wsLocales = [
   ["en-US", "English (US)"], ["en-GB", "English (GB)"], ["en-AU", "English (AU)"],
   ["de-DE", "German"], ["fr-FR", "French"], ["ja-JP", "Japanese"],
 ];
-const wallySetupPage = "https://bornaradusin.github.io/WallyOS/setup/";
+const wallySetupPage = "https://wallyos-count.pc5-results.workers.dev/setup/";
 const wsVolumes = ["Mute", "Low", "Medium low", "Medium", "Medium high", "High"];
 const wsRecoveryText = [
   "This robot runs locked production software. wire-pod can unlock it, but only from recovery mode:",
